@@ -129,6 +129,26 @@
     });
   }
 
+  /**
+   * Escaped HTML-Vorschau des Markdowns; Bildverweise werden gegen die
+   * data:-URL-Map ersetzt, Überschriften/Formeln leicht formatiert.
+   */
+  function previewHtml(md, dataUrls) {
+    let html = esc(String(md || ''));
+    html = html.replace(/!\[([^\]]*)\]\((images\/[^)\s]+)\)/g, function (whole, alt, p) {
+      const u = dataUrls && dataUrls[p];
+      return u ? '<img src="' + u + '" alt="' + alt + '" style="max-width:100%">' : '<em>[Bild]</em>';
+    });
+    return html.split('\n').map(function (l) {
+      if (l.indexOf('### ') === 0) return '<div style="font-weight:600;margin:6px 0 2px">' + l.slice(4) + '</div>';
+      if (l.indexOf('## ') === 0) return '<div style="font-weight:700;margin:8px 0 2px">' + l.slice(3) + '</div>';
+      if (l.indexOf('# ') === 0) return '<div style="font-weight:700;font-size:1.1em;margin:4px 0 8px">' + l.slice(2) + '</div>';
+      if (l.indexOf('$') === 0) return '<div style="font-family:monospace;color:#666;white-space:pre-wrap">' + l + '</div>';
+      if (!l) return '<div style="height:6px"></div>';
+      return '<div>' + l + '</div>';
+    }).join('');
+  }
+
   /* ---------- UI / Orchestrierung (hängt sich an app.js an) ---------- */
 
   R.features.push(function (app) {
@@ -169,9 +189,13 @@
         app.choice('radio', 'trlang', 'de', t('trDe'), '', true) +
         app.choice('radio', 'trlang', 'en', t('trEn'), '', false) + '</fieldset>' +
         '<label class="responsive-body-md" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tr-debug"> ' + esc(t('trDebug')) + '</label>' +
+        '<label class="responsive-body-md" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tr-preview" checked> ' + esc(t('trPreview')) + '</label>' +
+        '<label class="responsive-body-md" style="display:flex;gap:8px;align-items:center">' + esc(t('trStroke')) +
+        '<select id="tr-stroke"><option value="0.7">' + esc(t('trStrokeThin')) + '</option><option value="1" selected>' + esc(t('trStrokeNormal')) + '</option><option value="1.5">' + esc(t('trStrokeThick')) + '</option></select></label>' +
         '</div>' +
         '<div id="tr-run" class="rmx-run" hidden><div class="name responsive-body-md" id="tr-status"></div>' +
         '<div class="rmx-progress" id="tr-bar"><i></i></div><ul class="rmx-errlist" id="tr-errors" hidden></ul></div>' +
+        '<div id="tr-preview-box" style="max-height:40vh;overflow:auto;border:1px solid rgba(0,0,0,.15);padding:10px;border-radius:8px;margin-top:12px" hidden></div>' +
         '<div id="tr-actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px" hidden></div>' +
         '</div>' +
         '<div class="rmx-dialog__foot">' +
@@ -269,6 +293,9 @@
       const id = session.lastId;
       const name = app.stripExt(app.state.items.get(id).VissibleName);
       const lang = trxVal();
+      const strokeWidth = parseFloat(($('#tr-stroke') && $('#tr-stroke').value) || '1') || 1;
+      const pbox = $('#tr-preview-box');
+      if (pbox) pbox.hidden = true;
       const ctrl = session.ctrl;
       const errors = [];
       const dbg = $('#tr-debug') && $('#tr-debug').checked ? { page: 0, entries: [] } : null;
@@ -341,7 +368,7 @@
         if (dbg) dbg.page = i + 1;
         try {
           const rmBuf = await zip.file(pages[i]).async('arraybuffer');
-          const res = await R.ocrPipeline.recognizePage(rmBuf, { rmdocFile: blob, pageId: pageId, lang: lang, renderFormulas: false, debugSink: dbg ? dbg.sink : null });
+          const res = await R.ocrPipeline.recognizePage(rmBuf, { rmdocFile: blob, pageId: pageId, lang: lang, renderFormulas: false, debugSink: dbg ? dbg.sink : null, strokeWidth: strokeWidth });
           let files = null;
           if (res.markdown.indexOf('blob:') >= 0) {
             try { files = await R.rmimages.extractEmbeddedImages(blob, pageId); } catch (e) { files = null; }
@@ -406,7 +433,13 @@
       for (const f of imageFiles) dataUrls['images/' + f.name] = await blobToDataUrl(f.blob);
       session.result = { md: md, mdBlob: mdBlob, zipBlob: imageFiles.length ? outBlob : null,
         base: base, images: imageFiles.slice(), dataUrls: dataUrls };
-      app.saveBlob(outBlob, filename);
+      if ($('#tr-preview') && $('#tr-preview').checked) {
+        const box = $('#tr-preview-box');
+        box.innerHTML = previewHtml(md, dataUrls);
+        box.hidden = false;
+      } else {
+        app.saveBlob(outBlob, filename);
+      }
 
       if (errors.length) {
         showErrors('<li><strong>' + esc(t('trFailedSome', { n: errors.length })) + '</strong></li>' +
@@ -452,6 +485,7 @@
     remapImages: remapImages,
     assembleDocument: assembleDocument,
     outputName: outputName,
-    inlineImages: inlineImages
+    inlineImages: inlineImages,
+    previewHtml: previewHtml
   };
 })();

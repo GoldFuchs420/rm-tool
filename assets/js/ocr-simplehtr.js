@@ -16,8 +16,8 @@
   const R = (window.RMX = window.RMX || {});
 
   const MODEL_URL = '/assets/models/simple-htr/model.onnx';
-  const INPUT_NAME = 'image';      // Modell-I/O per ONNX-Inspektion verifiziert (feeds [1,1,32,128]).
-  const OUTPUT_NAME = 'log_probs'; // Zeit-hauptig [T, batch, K]; decode(out.data, T, K) passt so.
+  const INPUT_NAME = 'input';    // TODO: mit Netron gegenprüfen
+  const OUTPUT_NAME = 'output';  // TODO: mit Netron gegenprüfen
   const TARGET_W = 128, TARGET_H = 32;
 
   // IAM-Standard-Zeichensatz (Platzhalter) - bei erkennbar verschobener
@@ -61,11 +61,11 @@
    * @param {string[]} [alphabet] Zeichensatz in Modell-Reihenfolge (Default: IAM_ALPHABET)
    * @returns {Promise<string>}
    */
-  async function recognizeWord(wordStrokes, alphabet) {
+  async function recognizeWord(wordStrokes, alphabet, opts) {
     const [ort, session] = await Promise.all([R.load.ort(), loadSession()]);
     const bounds = R.rmlines.bounds(wordStrokes);
     if (!bounds) return '';
-    const raw = R.rmrender.toCanvas(wordStrokes, bounds, { scale: 2 });
+    const raw = R.rmrender.toCanvas(wordStrokes, bounds, { scale: 2 , strokeWidth: (opts && opts.strokeWidth) || 1 });
     const prepped = prepareInput(raw);
     const tensor = new ort.Tensor('float32', prepped.data, [1, 1, prepped.height, prepped.width]);
     const feeds = {};
