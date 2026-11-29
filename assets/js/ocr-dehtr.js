@@ -82,7 +82,7 @@
     return groups.filter(function (g) { return g[1] >= g[0]; });
   }
 
-  async function recognizeLine(lineStrokes, preCanvas, opts) {
+  async function recognizeLine(lineStrokes, preCanvas) {
     const [ort, session, config] = await Promise.all([R.load.ort(), loadSession(), loadConfig()]);
     const bounds = R.rmlines.bounds(lineStrokes);
     if (!bounds || !(bounds.height > 0)) return '';
@@ -109,7 +109,7 @@
     for (let i = 0; i < parts.length; i++) {
       const b = parts.length === 1 ? bounds : R.rmlines.bounds(parts[i]);
       if (!b || !(b.height > 0)) continue;
-      const raw = (preCanvas && parts.length === 1) ? preCanvas : R.rmrender.toCanvas(parts[i], b, { scale: 2, strokeWidth: opts && opts.strokeWidth });
+      const raw = (preCanvas && parts.length === 1) ? preCanvas : R.rmrender.toCanvas(parts[i], b, { scale: 2 });
       const prepped = prepareInput(raw);
       const tensor = new ort.Tensor('float32', prepped.data, [1, 1, prepped.height, prepped.width]);
       const result = await session.run({ image: tensor });
