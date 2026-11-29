@@ -1063,6 +1063,36 @@ check("outputName: bereinigt über RMXShared.sanitizeFilename", function () {
   assert(TRX.outputName("a/b\\c", ".zip").indexOf("/") < 0 && TRX.outputName("a/b\\c", ".zip").indexOf("\\") < 0, "Pfadzeichen entfernt");
 });
 
+check("Transcript: inlineImages ersetzt nur vorhandene Bildverweise", function () {
+  const out = TRX.inlineImages('a ![](images/p1-1.png) b ![](images/x.png)', { 'images/p1-1.png': 'data:image/png;base64,AAA' });
+  assert(out.indexOf('](data:image/png;base64,AAA)') >= 0, 'vorhandenes Bild ersetzt');
+  assert(out.indexOf('![](images/x.png)') >= 0, 'unbekanntes Bild bleibt unveraendert');
+});
+
+console.log("\n[20c] DE·HTR: Zeilen-Zerlegung (ocr-dehtr.js)");
+
+const deSandbox = { console: console };
+deSandbox.window = deSandbox;
+vm.createContext(deSandbox);
+vm.runInContext(read("assets/js/ocr-dehtr.js"), deSandbox, { filename: "assets/js/ocr-dehtr.js" });
+const DE = deSandbox.RMX.ocrDeHtr;
+assert(DE && DE.planChunks, "R.ocrDeHtr.planChunks fehlt");
+
+check("planChunks: teilt breite Zeilen an Wortlücken, übergroße Einzelwörter bleiben", function () {
+  const groups = DE.planChunks([0, 300, 700, 1100], [250, 500, 900, 1300], 1024);
+  assert(groups.length === 2 && groups[0][0] === 0 && groups[0][1] === 2, "Gruppe 1: " + JSON.stringify(groups));
+  assert(groups[1][0] === 3 && groups[1][1] === 3, "Gruppe 2: " + JSON.stringify(groups));
+  assert(JSON.stringify(DE.planChunks([0], [2000], 1024)) === "[[0,0]]", "einzelnes uebergrosses Wort bleibt");
+});
+
+check("previewHtml: escapt HTML, bettet Bilder ein, formatiert Überschriften", function () {
+  const html = TRX.previewHtml('# Titel\n\nHallo <b>\n\n![](images/p1-1.png)', { 'images/p1-1.png': 'data:image/png;base64,AAA' });
+  assert(html.indexOf('<b>') < 0 && html.indexOf('&lt;b&gt;') >= 0, 'HTML escapt: ' + html.slice(0, 80));
+  assert(html.indexOf('src="data:image/png;base64,AAA"') >= 0, 'Bild eingebettet');
+  assert(html.indexOf('font-weight:700') >= 0, 'Überschrift formatiert');
+  assert(TRX.previewHtml('x', null).indexOf('<div>x</div>') === 0, 'ohne Bilder ok');
+});
+
 check("veralteter Setup-Workflow ist entfernt (Dateien, HTML, Doku)", function () {
   assert(!exists("setup.html"), "setup.html liegt noch im Repo");
   assert(!exists("assets/js/ocr-setup.js"), "assets/js/ocr-setup.js liegt noch im Repo");

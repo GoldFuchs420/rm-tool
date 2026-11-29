@@ -61,11 +61,11 @@
    * @param {string[]} [alphabet] Zeichensatz in Modell-Reihenfolge (Default: IAM_ALPHABET)
    * @returns {Promise<string>}
    */
-  async function recognizeWord(wordStrokes, alphabet) {
+  async function recognizeWord(wordStrokes, alphabet, opts) {
     const [ort, session] = await Promise.all([R.load.ort(), loadSession()]);
     const bounds = R.rmlines.bounds(wordStrokes);
     if (!bounds) return '';
-    const raw = R.rmrender.toCanvas(wordStrokes, bounds, { scale: 2 });
+    const raw = R.rmrender.toCanvas(wordStrokes, bounds, { scale: 2 , strokeWidth: (opts && opts.strokeWidth) || 1 });
     const prepped = prepareInput(raw);
     const tensor = new ort.Tensor('float32', prepped.data, [1, 1, prepped.height, prepped.width]);
     const feeds = {};
