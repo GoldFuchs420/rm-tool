@@ -5,24 +5,22 @@
  * zentriert, Normalisierung auf [-0.5, 0.5].
  * Siehe docs/ocr-pipeline.md, Stufe 4.
  *
- * ACHTUNG - zwei Platzhalter, die vor Produktivnutzung verifiziert werden
- * müssen (Netron + Testwort, siehe docs/ocr-pipeline.md):
- *   - INPUT_NAME/OUTPUT_NAME: exakte Tensor-Namen per Netron prüfen
- *   - IAM_ALPHABET: Zeichensatz-Reihenfolge, falls nicht in der ONNX-Datei
- *     eingebettet, gegen ein bekanntes Testwort verifizieren
+ * Tensor-Namen ('image'/'log_probs') per ONNX-Inspektion verifiziert;
+ * Zeichensatz und Blank-Position (letzte Klasse) stammen aus der
+ * config.json des Modell-Repos (PellelNitram/xournalpp-htr-simple-htr).
  */
 (function () {
   'use strict';
   const R = (window.RMX = window.RMX || {});
 
   const MODEL_URL = '/assets/models/simple-htr/model.onnx';
-  const INPUT_NAME = 'input';    // TODO: mit Netron gegenprüfen
-  const OUTPUT_NAME = 'output';  // TODO: mit Netron gegenprüfen
+  const INPUT_NAME = 'image';      // per ONNX-Inspektion verifiziert
+  const OUTPUT_NAME = 'log_probs'; // per ONNX-Inspektion verifiziert
   const TARGET_W = 128, TARGET_H = 32;
 
-  // IAM-Standard-Zeichensatz (Platzhalter) - bei erkennbar verschobener
-  // Ausgabe ist die Reihenfolge falsch (siehe docs/ocr-pipeline.md).
-  const IAM_ALPHABET = ' !"#&\'()*+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.split('');
+  // Zeichensatz exakt aus config.json des Modell-Repos: 78 Zeichen, OHNE
+  // Leerzeichen. CTC-Blank ist die LETZTE Klasse (Index 78), nicht 0.
+  const IAM_ALPHABET = '!"#&\'()*+,-./0123456789:;?ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.split('');
 
   let sessionPromise = null;
 
@@ -72,7 +70,9 @@
     feeds[INPUT_NAME] = tensor;
     const result = await session.run(feeds);
     const out = result[OUTPUT_NAME];
-    return R.ocrCtc.decode(out.data, out.dims[0], out.dims[out.dims.length - 1], alphabet || IAM_ALPHABET);
+    const numClasses = out.dims[out.dims.length - 1];
+    // Blank ist die letzte Klasse (Index numClasses - 1), siehe Modellkarte.
+    return R.ocrCtc.decode(out.data, out.dims[0], numClasses, alphabet || IAM_ALPHABET, numClasses - 1);
   }
 
   R.ocrSimpleHtr = { recognizeWord: recognizeWord, prepareInput: prepareInput, IAM_ALPHABET: IAM_ALPHABET };

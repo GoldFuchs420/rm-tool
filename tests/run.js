@@ -1099,6 +1099,33 @@ check("Regression: veraltete Hoehe/Breite-Felder an bounds werden nicht verwende
   assert(read("assets/js/ocrpipeline.js").indexOf("recognizeWord(w.strokes, null, opts)") >= 0, "recognizeWord ohne alphabet-Platzhalter aufgerufen");
 });
 
+const ctcSandbox = { console: console };
+ctcSandbox.window = ctcSandbox;
+vm.createContext(ctcSandbox);
+vm.runInContext(read("assets/js/ocr-ctc.js"), ctcSandbox, { filename: "assets/js/ocr-ctc.js" });
+const CTC = ctcSandbox.RMX.ocrCtc;
+assert(CTC && CTC.decode, "R.ocrCtc fehlt");
+
+check("ctcDecode: Blank vorne (DE) und hinten (EN) dekodieren korrekt", function () {
+  const d1 = new Float32Array([9,0,0, 0,9,0, 0,9,0, 0,0,9]);
+  assert(CTC.decode(d1, 4, 3, ["a","b"]) === "ab", "blank zuerst: " + CTC.decode(d1, 4, 3, ["a","b"]));
+  const d2 = new Float32Array([9,0,0, 9,0,0, 0,0,9, 0,9,0]);
+  assert(CTC.decode(d2, 4, 3, ["a","b"], 2) === "ab", "blank zuletzt: " + CTC.decode(d2, 4, 3, ["a","b"], 2));
+  const d3 = new Float32Array([9,0,0, 0,0,9, 9,0,0]);
+  assert(CTC.decode(d3, 3, 3, ["a","b"], 2) === "aa", "blank trennt Wiederholung: " + CTC.decode(d3, 3, 3, ["a","b"], 2));
+  const d4 = new Float32Array([9,0,0, 9,0,0]);
+  assert(CTC.decode(d4, 2, 3, ["a","b"], 2) === "a", "Wiederholung ohne Blank kollabiert");
+});
+
+check("Regression: SimpleHTR-Tensornamen + Zeichensatz sind verifiziert", function () {
+  const s = read("assets/js/ocr-simplehtr.js");
+  assert(s.indexOf("INPUT_NAME = 'image'") >= 0, "INPUT_NAME nicht auf image");
+  assert(s.indexOf("OUTPUT_NAME = 'log_probs'") >= 0, "OUTPUT_NAME nicht auf log_probs");
+  assert(s.indexOf("= '!\"") >= 0, "Alphabet beginnt mit ! (kein Leerzeichen vorne)");
+  assert(s.indexOf("= ' ") < 0, "Alphabet darf nicht mit Leerzeichen beginnen");
+  assert(s.indexOf("numClasses - 1") >= 0, "Blank-Position letzte Klasse wird nicht uebergeben");
+});
+
 check("veralteter Setup-Workflow ist entfernt (Dateien, HTML, Doku)", function () {
   assert(!exists("setup.html"), "setup.html liegt noch im Repo");
   assert(!exists("assets/js/ocr-setup.js"), "assets/js/ocr-setup.js liegt noch im Repo");

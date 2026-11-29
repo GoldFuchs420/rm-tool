@@ -12,11 +12,14 @@
   /**
    * @param {Float32Array} logitsData Werte im Format [time, classes]
    * @param {number} timeSteps Anzahl Zeitschritte
-   * @param {number} numClasses Anzahl Klassen (inkl. Blank an Index 0)
-   * @param {string[]} alphabet Zeichensatz in Modell-Reihenfolge
+   * @param {number} numClasses Anzahl Klassen (inkl. Blank)
+   * @param {string[]} alphabet Zeichensatz in Modell-Reihenfolge (ohne Blank)
+   * @param {number} [blankIndex] Position des Blank: 0 (Default, DE·HTR)
+   *   oder numClasses-1 (letzte Klasse, SimpleHTR)
    * @returns {string} dekodierter Text
    */
-  function ctcDecode(logitsData, timeSteps, numClasses, alphabet) {
+  function ctcDecode(logitsData, timeSteps, numClasses, alphabet, blankIndex) {
+    blankIndex = blankIndex || 0;
     let out = '';
     let prev = -1;
     for (let t = 0; t < timeSteps; t++) {
@@ -25,7 +28,9 @@
         const v = logitsData[t * numClasses + c];
         if (v > bestVal) { bestVal = v; best = c; }
       }
-      if (best !== 0 && best !== prev) out += alphabet[best - 1];
+      if (best !== blankIndex && best !== prev) {
+        out += (blankIndex === 0 ? alphabet[best - 1] : alphabet[best]);
+      }
       prev = best;
     }
     return out;
