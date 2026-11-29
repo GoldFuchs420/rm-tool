@@ -1063,6 +1063,12 @@ check("outputName: bereinigt über RMXShared.sanitizeFilename", function () {
   assert(TRX.outputName("a/b\\c", ".zip").indexOf("/") < 0 && TRX.outputName("a/b\\c", ".zip").indexOf("\\") < 0, "Pfadzeichen entfernt");
 });
 
+check("Transcript: inlineImages ersetzt nur vorhandene Bildverweise", function () {
+  const out = TRX.inlineImages('a ![](images/p1-1.png) b ![](images/x.png)', { 'images/p1-1.png': 'data:image/png;base64,AAA' });
+  assert(out.indexOf('](data:image/png;base64,AAA)') >= 0, 'vorhandenes Bild ersetzt');
+  assert(out.indexOf('![](images/x.png)') >= 0, 'unbekanntes Bild bleibt unveraendert');
+});
+
 check("veralteter Setup-Workflow ist entfernt (Dateien, HTML, Doku)", function () {
   assert(!exists("setup.html"), "setup.html liegt noch im Repo");
   assert(!exists("assets/js/ocr-setup.js"), "assets/js/ocr-setup.js liegt noch im Repo");
