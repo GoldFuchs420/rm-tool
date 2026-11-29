@@ -12,6 +12,13 @@
 (function () {
   'use strict';
   const R = (window.RMX = window.RMX || {});
+
+  /** HTML-Escaping (lokal definiert, damit die Datei ohne app.js lauffaehig und testbar ist). */
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
   R.features = R.features || [];
 
   /* Lokale Pipeline-Dateien (Diagnose, siehe checkAssets). Im Fehlerfall
