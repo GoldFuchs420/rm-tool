@@ -85,8 +85,11 @@
   async function recognizeLine(lineStrokes, preCanvas, opts) {
     const [ort, session, config] = await Promise.all([R.load.ort(), loadSession(), loadConfig()]);
     const bounds = R.rmlines.bounds(lineStrokes);
-    if (!bounds || !(bounds.height > 0)) return '';
-    const scale = TARGET_H / bounds.height;
+    // Achtung: R.rmlines.bounds hat keine Hoehe/Breite-Felder - Zeilenhoehe
+    // muss aus maxY-minY berechnet werden!
+    if (!bounds) return '';
+    const lineH = Math.max(1, bounds.maxY - bounds.minY);
+    const scale = TARGET_H / lineH;
 
     // Breite Zeilen werden an Wortlücken in Passagen <= MAX_W geteilt,
     // statt sie horizontal zu stauchen (Qualitätskiller bei vollen
@@ -108,7 +111,7 @@
     const texts = [];
     for (let i = 0; i < parts.length; i++) {
       const b = parts.length === 1 ? bounds : R.rmlines.bounds(parts[i]);
-      if (!b || !(b.height > 0)) continue;
+      if (!b) continue;
       const raw = (preCanvas && parts.length === 1) ? preCanvas : R.rmrender.toCanvas(parts[i], b, { scale: 2, strokeWidth: opts && opts.strokeWidth });
       const prepped = prepareInput(raw);
       const tensor = new ort.Tensor('float32', prepped.data, [1, 1, prepped.height, prepped.width]);

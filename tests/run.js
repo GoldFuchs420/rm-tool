@@ -1093,6 +1093,12 @@ check("previewHtml: escapt HTML, bettet Bilder ein, formatiert Überschriften", 
   assert(TRX.previewHtml('x', null).indexOf('<div>x</div>') === 0, 'ohne Bilder ok');
 });
 
+check("Regression: veraltete Hoehe/Breite-Felder an bounds werden nicht verwendet", function () {
+  assert(read("assets/js/ocr-dehtr.js").indexOf(".height > 0") < 0 && read("assets/js/ocr-dehtr.js").indexOf("bounds.height") < 0, "ocr-dehtr.js nutzt nicht existierende bounds-Felder");
+  assert(read("assets/js/ocrpipeline.js").indexOf("b.height") < 0, "ocrpipeline.js nutzt nicht existierende bounds-Felder");
+  assert(read("assets/js/ocrpipeline.js").indexOf("recognizeWord(w.strokes, null, opts)") >= 0, "recognizeWord ohne alphabet-Platzhalter aufgerufen");
+});
+
 check("veralteter Setup-Workflow ist entfernt (Dateien, HTML, Doku)", function () {
   assert(!exists("setup.html"), "setup.html liegt noch im Repo");
   assert(!exists("assets/js/ocr-setup.js"), "assets/js/ocr-setup.js liegt noch im Repo");
