@@ -19,12 +19,13 @@
       let dbgCanvas = null;
       if (opts.debugSink) {
         const b = R.rmlines.bounds(line.strokes);
-        if (b && b.height > 0) dbgCanvas = R.rmrender.toCanvas(line.strokes, b, { scale: 2, strokeWidth: opts.strokeWidth });
+        if (b) dbgCanvas = R.rmrender.toCanvas(line.strokes, b, { scale: 2, strokeWidth: opts.strokeWidth });
       }
       if (opts.lang === 'en') {
         const words = R.rmsegment.words(line.strokes);
         const parts = [];
-        for (const w of words) parts.push(await R.ocrSimpleHtr.recognizeWord(w.strokes, opts));
+        // alphabet-Parameter bleibt leer (Fallback IAM_ALPHABET), opts ist der dritte Parameter
+        for (const w of words) parts.push(await R.ocrSimpleHtr.recognizeWord(w.strokes, null, opts));
         text = parts.join(' ');
       } else {
         text = await R.ocrDeHtr.recognizeLine(line.strokes, dbgCanvas, opts);
