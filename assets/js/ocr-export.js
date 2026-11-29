@@ -196,9 +196,6 @@
         '<div id="tr-run" class="rmx-run" hidden><div class="name responsive-body-md" id="tr-status"></div>' +
         '<div class="rmx-progress" id="tr-bar"><i></i></div><ul class="rmx-errlist" id="tr-errors" hidden></ul></div>' +
         '<div id="tr-preview-box" style="max-height:40vh;overflow:auto;border:1px solid rgba(0,0,0,.15);padding:10px;border-radius:8px;margin-top:12px" hidden></div>' +
-        '</div>' +
-        '<div id="tr-run" class="rmx-run" hidden><div class="name responsive-body-md" id="tr-status"></div>' +
-        '<div class="rmx-progress" id="tr-bar"><i></i></div><ul class="rmx-errlist" id="tr-errors" hidden></ul></div>' +
         '<div id="tr-actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px" hidden></div>' +
         '</div>' +
         '<div class="rmx-dialog__foot">' +
@@ -371,7 +368,7 @@
         if (dbg) dbg.page = i + 1;
         try {
           const rmBuf = await zip.file(pages[i]).async('arraybuffer');
-          const res = await R.ocrPipeline.recognizePage(rmBuf, { rmdocFile: blob, pageId: pageId, lang: lang, renderFormulas: false, debugSink: dbg ? dbg.sink : null });
+          const res = await R.ocrPipeline.recognizePage(rmBuf, { rmdocFile: blob, pageId: pageId, lang: lang, renderFormulas: false, debugSink: dbg ? dbg.sink : null, strokeWidth: strokeWidth });
           let files = null;
           if (res.markdown.indexOf('blob:') >= 0) {
             try { files = await R.rmimages.extractEmbeddedImages(blob, pageId); } catch (e) { files = null; }
@@ -436,7 +433,13 @@
       for (const f of imageFiles) dataUrls['images/' + f.name] = await blobToDataUrl(f.blob);
       session.result = { md: md, mdBlob: mdBlob, zipBlob: imageFiles.length ? outBlob : null,
         base: base, images: imageFiles.slice(), dataUrls: dataUrls };
-      app.saveBlob(outBlob, filename);
+      if ($('#tr-preview') && $('#tr-preview').checked) {
+        const box = $('#tr-preview-box');
+        box.innerHTML = previewHtml(md, dataUrls);
+        box.hidden = false;
+      } else {
+        app.saveBlob(outBlob, filename);
+      }
 
       if (errors.length) {
         showErrors('<li><strong>' + esc(t('trFailedSome', { n: errors.length })) + '</strong></li>' +
@@ -482,6 +485,7 @@
     remapImages: remapImages,
     assembleDocument: assembleDocument,
     outputName: outputName,
-    inlineImages: inlineImages
+    inlineImages: inlineImages,
+    previewHtml: previewHtml
   };
 })();

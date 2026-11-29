@@ -19,7 +19,7 @@
       let dbgCanvas = null;
       if (opts.debugSink) {
         const b = R.rmlines.bounds(line.strokes);
-        if (b && b.height > 0) dbgCanvas = R.rmrender.toCanvas(line.strokes, b, { scale: 2 });
+        if (b && b.height > 0) dbgCanvas = R.rmrender.toCanvas(line.strokes, b, { scale: 2, strokeWidth: opts.strokeWidth });
       }
       if (opts.lang === 'en') {
         const words = R.rmsegment.words(line.strokes);
@@ -27,7 +27,7 @@
         for (const w of words) parts.push(await R.ocrSimpleHtr.recognizeWord(w.strokes, opts));
         text = parts.join(' ');
       } else {
-        text = await R.ocrDeHtr.recognizeLine(line.strokes, dbgCanvas);
+        text = await R.ocrDeHtr.recognizeLine(line.strokes, dbgCanvas, opts);
       }
       if (dbgCanvas && opts.debugSink) opts.debugSink({ canvas: dbgCanvas, text: text });
       out.push({ top: line.top, text: text });
