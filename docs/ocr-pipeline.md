@@ -75,7 +75,7 @@ und woher es stammt (offizielle Quelle: jsDelivr / Hugging Face).
 4. Formeln bleiben als `$$LaTeX$$` im Text (`renderFormulas: false`),
    eingebettete Bilder werden aus dem Archiv geholt und — falls vorhanden —
    als ZIP (`<Name>.md` + `images/`) exportiert, sonst als einzelne
-   `.md`-Datei. Bildverweise zeigen relativ auf `images/…`.
+   `.md`-Datei. Bildverweise zeigen relativ auf `images/…`. Im Dialog stehen nach dem Lauf zusätzlich **MD herunterladen**, **PDF herunterladen** (Remarkable-Seitenformat, Bilder als data:-URLs eingebettet) und **Auf reMarkable hochladen** (PDF in den aktuell geöffneten Ordner) zur Verfügung. Mit gesetzter Option **Zeilenbilder für Diagnose mitspeichern** landen zusätzlich die gerenderten Zeilenbilder (`diagnose/*.png`) samt erkanntem Text (`diagnose/erkannt.txt`) im ZIP — so lässt sich prüfen, was das Modell als Eingabebild sieht (Segmentierung, Strichstärke).
 5. Fortschritt aus fertigen Seiten (aktuelle Seite / Gesamtzahl), Abbrechen
    zwischen Seiten, fehlgeschlagene Seiten werden gesammelt gemeldet und
    brechen den Lauf nicht ab; bei Teilerfolg enthält das Dokument alle
@@ -179,7 +179,6 @@ laufen.
 
 | Punkt | Wie klären |
 |---|---|
-| Stufe 4: Tensor-Namen (`INPUT_NAME`/`OUTPUT_NAME` in `ocr-simplehtr.js`) | `assets/models/simple-htr/model.onnx` in [netron.app](https://netron.app) öffnen, Konstanten ersetzen |
 | Stufe 4: Zeichensatz-Reihenfolge (`IAM_ALPHABET`) | Bekanntes Testwort (z. B. „TEST" in Blockschrift) erkennen lassen; bei erkennbar verschobener Ausgabe Reihenfolge aus dem `xournalpp_htr`-Trainingscode nachrecherchieren |
 | Stufe 5: Ebenennamen | `doc.pages[0].layers.map(l => l.name)` gegen echte Daten prüfen; fehlen Namen, Fallback-Indizes (`formulaLayerIndex`/`imageLayerIndex`) nutzen |
 | Stufe 6: `ink-on/core` | Dateien liegen im Repo (`core/index.js` + `core/chunks/`); Formel-Stufe gegen eine echte Formel testen |
@@ -221,10 +220,10 @@ laufen.
 | 1 | `.rm`-Parser (via `remarkable-rm`) | ✅ Code im Repo |
 | 2 | Zeilen-/Wort-Segmentierung | ✅ Code im Repo |
 | 3 | DE·HTR-Integration (Deutsch, zeilenbasiert) | ✅ Code im Repo |
-| 4 | SimpleHTR-Integration (Englisch, wortbasiert) | ⚠️ Tensor-Namen & Zeichensatz zu verifizieren |
+| 4 | SimpleHTR-Integration (Englisch, wortbasiert) | ⚠️ Zeichensatz-Reihenfolge zu verifizieren (Tensor-Namen geprüft) |
 | 5 | Bereichs-Markierung + Bild-Extraktion | ⚠️ Ebenennamen-Annahme zu verifizieren |
 | 6 | CoMER/`ink-on` (Formeln → LaTeX) + Markdown | ⚠️ Formel-Stufe gegen echte Formeln testen |
-| — | Transcript-Export (`ocr-export.js`) | ✅ Code im Repo; End-to-End mit echtem mehrseitigen Notizbuch testen |
+| — | Transcript-Export (`ocr-export.js`) | ✅ Code im Repo; DE-Transkription End-to-End bestätigt; MD/PDF-Download + reMarkable-Upload im Dialog |
 
 Die ⚠️-Punkte sind Verifikationsschritte gegen echte Dateien (Anleitung
 oben), keine offene Implementierung. Alle Stufen sind architektonisch
