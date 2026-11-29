@@ -1,0 +1,3 @@
+INPUTS: [('image', 1, ['batch', 1, 32, 128])]
+OUTPUTS: [('log_probs', 1, ['LogSoftmaxlog_probs_dim_0', 'batch', 79])]
+OPS: ['Add', 'Concat', 'Constant', 'ConstantOfShape', 'Conv', 'Gather', 'LSTM', 'LogSoftmax', 'MatMul', 'MaxPool', 'Mul', 'Relu', 'Reshape', 'Shape', 'Slice', 'Transpose', 'Unsqueeze']
