@@ -168,6 +168,7 @@
         '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('trLang')) + '</legend>' +
         app.choice('radio', 'trlang', 'de', t('trDe'), '', true) +
         app.choice('radio', 'trlang', 'en', t('trEn'), '', false) + '</fieldset>' +
+        '<label class="responsive-body-md" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tr-debug"> ' + esc(t('trDebug')) + '</label>' +
         '</div>' +
         '<div id="tr-run" class="rmx-run" hidden><div class="name responsive-body-md" id="tr-status"></div>' +
         '<div class="rmx-progress" id="tr-bar"><i></i></div><ul class="rmx-errlist" id="tr-errors" hidden></ul></div>' +
@@ -270,6 +271,10 @@
       const lang = trxVal();
       const ctrl = session.ctrl;
       const errors = [];
+      const dbg = $('#tr-debug') && $('#tr-debug').checked ? { page: 0, entries: [] } : null;
+      if (dbg) {
+        dbg.sink = function (e) { dbg.entries.push({ page: dbg.page, canvas: e.canvas, text: e.text }); };
+      }
       session.result = null;
       showActions();
       $('#tr-options').hidden = true;
@@ -333,9 +338,10 @@
         status('trPage', { i: i + 1, n: pages.length });
         setBar(i / pages.length);
         const pageId = pages[i].split('/').pop().replace(/\.rm$/i, '');
+        if (dbg) dbg.page = i + 1;
         try {
           const rmBuf = await zip.file(pages[i]).async('arraybuffer');
-          const res = await R.ocrPipeline.recognizePage(rmBuf, { rmdocFile: blob, pageId: pageId, lang: lang, renderFormulas: false });
+          const res = await R.ocrPipeline.recognizePage(rmBuf, { rmdocFile: blob, pageId: pageId, lang: lang, renderFormulas: false, debugSink: dbg ? dbg.sink : null });
           let files = null;
           if (res.markdown.indexOf('blob:') >= 0) {
             try { files = await R.rmimages.extractEmbeddedImages(blob, pageId); } catch (e) { files = null; }
@@ -358,6 +364,22 @@
       setBar(1);
       if (ctrl.signal.aborted) return finish('trCancelled', { ok: ok, n: pages.length });
 
+      // Diagnose: Zeilenbilder + erkannter Text als Dateien aufbereiten
+      const debugFiles = [];
+      if (dbg && dbg.entries.length) {
+        dbg.entries.forEach(function (e, k) {
+          e.name = 'diagnose/p' + e.page + '-zeile' + String(k + 1).padStart(3, '0') + '.png';
+        });
+        await Promise.all(dbg.entries.map(function (e) {
+          return new Promise(function (res) {
+            e.canvas.toBlob(function (bl) { if (bl) debugFiles.push({ name: e.name, blob: bl }); res(); }, 'image/png');
+          });
+        }));
+      }
+      const texteTxt = dbg && dbg.entries.length
+        ? dbg.entries.map(function (e) { return e.name + '\t' + String(e.text || '').replace(/\r?\n/g, ' '); }).join('\n')
+        : '';
+
       // Zusammenbauen + herunterladen (bei Teilerfolgen: erfolgreiches behalten)
       if (!ok) {
         showErrors(errors.map(function (er) { return '<li>' + esc(er) + '</li>'; }).join(''));
@@ -367,10 +389,12 @@
       const md = assembleDocument(name, parts);
       const base = outputName(name, '').replace(/\.(md|zip)$/i, '');
       let outBlob, filename;
-      if (imageFiles.length) {
+      if (imageFiles.length || debugFiles.length) {
         const out = new window.JSZip();
         out.file(base + '.md', md);
         imageFiles.forEach(function (f) { out.file('images/' + f.name, f.blob); });
+        debugFiles.forEach(function (f) { out.file(f.name, f.blob); });
+        if (texteTxt) out.file('diagnose/erkannt.txt', texteTxt);
         outBlob = await out.generateAsync({ type: 'blob' });
         filename = outputName(name, '.zip');
       } else {

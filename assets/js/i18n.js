@@ -125,6 +125,7 @@
     trUploading: ["Wird als PDF hochgeladen ...", "Uploading as PDF ...", "Caricamento come PDF ...", "Subiendo como PDF ...", "Envoi en PDF ..."],
     trUploaded: ["Als PDF auf dem reMarkable abgelegt.", "Uploaded to the reMarkable as PDF.", "Caricato sul reMarkable come PDF.", "Subido al reMarkable como PDF.", "Déposé sur le reMarkable en PDF."],
     trUpFailed: ["Upload fehlgeschlagen: {msg}", "Upload failed: {msg}", "Caricamento non riuscito: {msg}", "Error al subir: {msg}", "Échec de l'envoi : {msg}"],
+    trDebug: ["Zeilenbilder für Diagnose mitspeichern", "Save line images for diagnostics", "Salva le immagini delle righe per la diagnostica", "Guardar imágenes de líneas para diagnóstico", "Enregistrer les images de lignes pour le diagnostic"],
     detailTitle: ["Details", "Details", "Dettagli", "Detalles", "Détails"],
     dName: ["Name", "Name", "Nome", "Nombre", "Nom"],
     dPath: ["Ort", "Location", "Posizione", "Ubicación", "Emplacement"],

@@ -1069,6 +1069,22 @@ check("Transcript: inlineImages ersetzt nur vorhandene Bildverweise", function (
   assert(out.indexOf('![](images/x.png)') >= 0, 'unbekanntes Bild bleibt unveraendert');
 });
 
+console.log("\n[20c] DE·HTR: Zeilen-Zerlegung (ocr-dehtr.js)");
+
+const deSandbox = { console: console };
+deSandbox.window = deSandbox;
+vm.createContext(deSandbox);
+vm.runInContext(read("assets/js/ocr-dehtr.js"), deSandbox, { filename: "assets/js/ocr-dehtr.js" });
+const DE = deSandbox.RMX.ocrDeHtr;
+assert(DE && DE.planChunks, "R.ocrDeHtr.planChunks fehlt");
+
+check("planChunks: teilt breite Zeilen an Wortlücken, übergroße Einzelwörter bleiben", function () {
+  const groups = DE.planChunks([0, 300, 700, 1100], [250, 500, 900, 1300], 1024);
+  assert(groups.length === 2 && groups[0][0] === 0 && groups[0][1] === 2, "Gruppe 1: " + JSON.stringify(groups));
+  assert(groups[1][0] === 3 && groups[1][1] === 3, "Gruppe 2: " + JSON.stringify(groups));
+  assert(JSON.stringify(DE.planChunks([0], [2000], 1024)) === "[[0,0]]", "einzelnes uebergrosses Wort bleibt");
+});
+
 check("veralteter Setup-Workflow ist entfernt (Dateien, HTML, Doku)", function () {
   assert(!exists("setup.html"), "setup.html liegt noch im Repo");
   assert(!exists("assets/js/ocr-setup.js"), "assets/js/ocr-setup.js liegt noch im Repo");

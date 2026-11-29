@@ -75,7 +75,7 @@ und woher es stammt (offizielle Quelle: jsDelivr / Hugging Face).
 4. Formeln bleiben als `$$LaTeX$$` im Text (`renderFormulas: false`),
    eingebettete Bilder werden aus dem Archiv geholt und — falls vorhanden —
    als ZIP (`<Name>.md` + `images/`) exportiert, sonst als einzelne
-   `.md`-Datei. Bildverweise zeigen relativ auf `images/…`. Im Dialog stehen nach dem Lauf zusätzlich **MD herunterladen**, **PDF herunterladen** (Remarkable-Seitenformat, Bilder als data:-URLs eingebettet) und **Auf reMarkable hochladen** (PDF in den aktuell geöffneten Ordner) zur Verfügung.
+   `.md`-Datei. Bildverweise zeigen relativ auf `images/…`. Im Dialog stehen nach dem Lauf zusätzlich **MD herunterladen**, **PDF herunterladen** (Remarkable-Seitenformat, Bilder als data:-URLs eingebettet) und **Auf reMarkable hochladen** (PDF in den aktuell geöffneten Ordner) zur Verfügung. Mit gesetzter Option **Zeilenbilder für Diagnose mitspeichern** landen zusätzlich die gerenderten Zeilenbilder (`diagnose/*.png`) samt erkanntem Text (`diagnose/erkannt.txt`) im ZIP — so lässt sich prüfen, was das Modell als Eingabebild sieht (Segmentierung, Strichstärke).
 5. Fortschritt aus fertigen Seiten (aktuelle Seite / Gesamtzahl), Abbrechen
    zwischen Seiten, fehlgeschlagene Seiten werden gesammelt gemeldet und
    brechen den Lauf nicht ab; bei Teilerfolg enthält das Dokument alle
