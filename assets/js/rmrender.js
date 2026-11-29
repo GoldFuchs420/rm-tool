@@ -52,7 +52,7 @@
       // wäre präziser, braucht aber viele Teilpfade statt eines.
       let sumW = 0;
       pts.forEach(function (p) { sumW += (p.width || 1); });
-      const avgW = Math.max(0.6, sumW / pts.length) * scale;
+      const avgW = Math.max(0.6, sumW / pts.length) * scale * (opts.strokeWidth || 1);
       ctx.lineWidth = avgW;
       ctx.beginPath();
       ctx.moveTo(tx(pts[0].x), ty(pts[0].y));

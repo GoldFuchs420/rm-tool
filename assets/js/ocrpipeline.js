@@ -24,7 +24,7 @@
       if (opts.lang === 'en') {
         const words = R.rmsegment.words(line.strokes);
         const parts = [];
-        for (const w of words) parts.push(await R.ocrSimpleHtr.recognizeWord(w.strokes));
+        for (const w of words) parts.push(await R.ocrSimpleHtr.recognizeWord(w.strokes, opts));
         text = parts.join(' ');
       } else {
         text = await R.ocrDeHtr.recognizeLine(line.strokes, dbgCanvas);

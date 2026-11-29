@@ -1085,6 +1085,14 @@ check("planChunks: teilt breite Zeilen an Wortlücken, übergroße Einzelwörter
   assert(JSON.stringify(DE.planChunks([0], [2000], 1024)) === "[[0,0]]", "einzelnes uebergrosses Wort bleibt");
 });
 
+check("previewHtml: escapt HTML, bettet Bilder ein, formatiert Überschriften", function () {
+  const html = TRX.previewHtml('# Titel\n\nHallo <b>\n\n![](images/p1-1.png)', { 'images/p1-1.png': 'data:image/png;base64,AAA' });
+  assert(html.indexOf('<b>') < 0 && html.indexOf('&lt;b&gt;') >= 0, 'HTML escapt: ' + html.slice(0, 80));
+  assert(html.indexOf('src="data:image/png;base64,AAA"') >= 0, 'Bild eingebettet');
+  assert(html.indexOf('font-weight:700') >= 0, 'Überschrift formatiert');
+  assert(TRX.previewHtml('x', null).indexOf('<div>x</div>') === 0, 'ohne Bilder ok');
+});
+
 check("veralteter Setup-Workflow ist entfernt (Dateien, HTML, Doku)", function () {
   assert(!exists("setup.html"), "setup.html liegt noch im Repo");
   assert(!exists("assets/js/ocr-setup.js"), "assets/js/ocr-setup.js liegt noch im Repo");
