@@ -1,0 +1,16 @@
+68b46411b8236b44d0d98865909d217ef13b41f12db769993c67eeb8d6e8c45a  assets/models/de-htr-v2/model-fp32.onnx
+4ebd69d9d27b398ea3997b031318accc13123f6a8950def1fedc6e364cb758fa  assets/models/de-htr-v2/config.json
+9dd7990130954fd4190ab14cfdb58455485e4843f8b829f4598a00b54023ced0  assets/models/simple-htr/model.onnx
+assets/models/de-htr-v2/:
+total 49488
+drwxr-xr-x 2 runner runner     4096 Nov 29 23:54 .
+drwxr-xr-x 5 runner runner     4096 Nov 29 23:54 ..
+-rw-r--r-- 1 runner runner     1362 Nov 29 23:54 config.json
+-rw-r--r-- 1 runner runner 40259857 Nov 29 23:54 model-fp32.onnx
+-rw-r--r-- 1 runner runner 10396365 Nov 29 23:54 model.onnx
+
+assets/models/simple-htr/:
+total 12672
+drwxr-xr-x 2 runner runner     4096 Nov 29 23:54 .
+drwxr-xr-x 5 runner runner     4096 Nov 29 23:54 ..
+-rw-r--r-- 1 runner runner 12964403 Nov 29 23:54 model.onnx
