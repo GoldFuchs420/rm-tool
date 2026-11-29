@@ -117,6 +117,18 @@
     return base + (ext || '.md');
   }
 
+  /**
+   * Ersetzt Bildverweise ![](images/<name>) durch data:-URLs aus der Map
+   * (für die PDF-Konvertierung, die keine losen Dateien mitbringen kann).
+   * Verweise ohne passenden Map-Eintrag bleiben unverändert.
+   */
+  function inlineImages(md, map) {
+    return String(md).replace(/!\[([^\]]*)\]\((images\/[^)]+)\)/g, function (whole, alt, p) {
+      const url = map && map[p];
+      return url ? '![' + alt + '](' + url + ')' : whole;
+    });
+  }
+
   /* ---------- UI / Orchestrierung (hängt sich an app.js an) ---------- */
 
   R.features.push(function (app) {
@@ -159,6 +171,7 @@
         '</div>' +
         '<div id="tr-run" class="rmx-run" hidden><div class="name responsive-body-md" id="tr-status"></div>' +
         '<div class="rmx-progress" id="tr-bar"><i></i></div><ul class="rmx-errlist" id="tr-errors" hidden></ul></div>' +
+        '<div id="tr-actions" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px" hidden></div>' +
         '</div>' +
         '<div class="rmx-dialog__foot">' +
         app.btn(t('cancel'), 'data-trx="cancel" id="tr-cancel" hidden') +
@@ -176,12 +189,73 @@
       return el ? el.value : 'de';
     }
 
+    /** Blob als data:-URL (für die PDF-Einbettung). */
+    function blobToDataUrl(blob) {
+      return new Promise(function (resolve, reject) {
+        const fr = new FileReader();
+        fr.onload = function () { resolve(fr.result); };
+        fr.onerror = function () { reject(fr.error || new Error('FileReader')); };
+        fr.readAsDataURL(blob);
+      });
+    }
+
+    /** Aktionszeile (MD/PDF/Upload) je nach session.result zeigen/verstecken. */
+    function showActions() {
+      const row = $('#tr-actions');
+      if (!row) return;
+      if (session && session.result) {
+        row.hidden = false;
+        row.innerHTML =
+          app.btn(t('trMd'), 'data-trx="md"') +
+          app.btn(t('trPdf'), 'data-trx="pdf"') +
+          app.btn(t('trUpload'), 'data-trx="upload"');
+      } else {
+        row.hidden = true;
+        row.innerHTML = '';
+      }
+    }
+
+    /** PDF aus dem Transkript bauen (Bilder als data:-URLs eingebettet). */
+    async function transcriptPdf() {
+      const r = session.result;
+      const md = inlineImages(r.md, r.dataUrls);
+      const file = new File([md], r.base + '.md', { type: 'text/markdown' });
+      const pdfBlob = await R.textpdf.convert(file, { page: 'remarkable' });
+      return new File([pdfBlob], r.base + '.pdf', { type: 'application/pdf' });
+    }
+
+    /** PDF erneut herunterladen. */
+    async function downloadPdf() {
+      try {
+        const pdf = await transcriptPdf();
+        app.saveBlob(pdf, session.result.base + '.pdf');
+      } catch (e) {
+        showErrors('<li>' + esc(e && e.message ? e.message : String(e)) + '</li>');
+      }
+    }
+
+    /** PDF in den aktuell geöffneten Ordner hochladen. */
+    async function uploadPdf() {
+      const btn = $('#tr-actions [data-trx="upload"]');
+      if (btn) btn.disabled = true;
+      $('#tr-status').textContent = t('trUploading');
+      try {
+        const pdf = await transcriptPdf();
+        await R.api.upload(pdf, app.state.folder, session.ctrl.signal);
+        $('#tr-status').textContent = t('trUploaded');
+      } catch (e) {
+        $('#tr-status').textContent = t('trUpFailed', { msg: e && e.message ? e.message : String(e) });
+      }
+      if (btn) btn.disabled = false;
+    }
+
     function finish(msgKey, vars) {
       session.running = false;
       $('#tr-status').textContent = t(msgKey, vars);
       $('#tr-cancel').hidden = true;
       $('#tr-start').hidden = false;
       $('#tr-start').disabled = false;
+      showActions();
     }
 
     function showErrors(html) {
@@ -196,6 +270,8 @@
       const lang = trxVal();
       const ctrl = session.ctrl;
       const errors = [];
+      session.result = null;
+      showActions();
       $('#tr-options').hidden = true;
       $('#tr-run').hidden = false;
       $('#tr-errors').hidden = true;
@@ -301,6 +377,11 @@
         outBlob = new Blob([md], { type: 'text/markdown' });
         filename = outputName(name, '.md');
       }
+      const mdBlob = new Blob([md], { type: 'text/markdown' });
+      const dataUrls = {};
+      for (const f of imageFiles) dataUrls['images/' + f.name] = await blobToDataUrl(f.blob);
+      session.result = { md: md, mdBlob: mdBlob, zipBlob: imageFiles.length ? outBlob : null,
+        base: base, images: imageFiles.slice(), dataUrls: dataUrls };
       app.saveBlob(outBlob, filename);
 
       if (errors.length) {
@@ -318,6 +399,12 @@
       if (a === 'close' || a === 'cancel') {
         if (session && session.running) { session.ctrl.abort(); return; }
         dlg.close();
+      } else if (a === 'md') {
+        if (session && session.result) app.saveBlob(session.result.mdBlob, session.result.base + '.md');
+      } else if (a === 'pdf') {
+        if (session && session.result) downloadPdf();
+      } else if (a === 'upload') {
+        if (session && session.result) uploadPdf();
       }
     });
     dlg.addEventListener('submit', function (e) {
@@ -340,6 +427,7 @@
     discoverPages: discoverPages,
     remapImages: remapImages,
     assembleDocument: assembleDocument,
-    outputName: outputName
+    outputName: outputName,
+    inlineImages: inlineImages
   };
 })();

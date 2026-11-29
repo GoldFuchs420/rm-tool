@@ -16,8 +16,8 @@
   const R = (window.RMX = window.RMX || {});
 
   const MODEL_URL = '/assets/models/simple-htr/model.onnx';
-  const INPUT_NAME = 'input';    // TODO: mit Netron gegenprüfen
-  const OUTPUT_NAME = 'output';  // TODO: mit Netron gegenprüfen
+  const INPUT_NAME = 'image';      // Modell-I/O per ONNX-Inspektion verifiziert (feeds [1,1,32,128]).
+  const OUTPUT_NAME = 'log_probs'; // Zeit-hauptig [T, batch, K]; decode(out.data, T, K) passt so.
   const TARGET_W = 128, TARGET_H = 32;
 
   // IAM-Standard-Zeichensatz (Platzhalter) - bei erkennbar verschobener
