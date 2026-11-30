@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'libs', 'icons', 'vendor']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'libs', 'icons', 'vendor', 'tools']);
 const SKIP_FILES = new Set(['tests/run.js', 'tests/literature.js', 'tests/usage.js']);
 
 /* ------------------------------------------------------------------ *
@@ -92,7 +92,8 @@ function mask(src) {
 const KEYWORDS = new Set(('if for while switch catch return function typeof new delete void in of do else try var let const class ' +
   'this super extends import export default yield await async case break continue debugger with instanceof').split(' '));
 
-const BUILTINS = new Set(('Array Boolean Date Error EvalError Function Infinity JSON Map Math NaN Number Object Promise Proxy ' +
+const BUILTINS = new Set(('require module exports __dirname __filename process Buffer global setTimeout setInterval clearTimeout clearInterval ' +
+    'Array Boolean Date Error EvalError Function Infinity JSON Map Math NaN Number Object Promise Proxy ' +
   'RangeError ReferenceError RegExp Set String Symbol SyntaxError TypeError URIError WeakMap WeakSet BigInt ' +
   'BigUint64Array Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array Int32Array Uint32Array Float32Array Float64Array ' +
   'ArrayBuffer SharedArrayBuffer DataView Atomics Reflect globalThis ' +
