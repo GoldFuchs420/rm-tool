@@ -578,3 +578,9 @@
 .rmx-pill { height: 26px; padding: 0 10px; font-size: .75rem; }
 
 .rmx-dialog .ark-button-medium { min-height: 2.25rem; padding: .25rem .875rem; font-size: .9375rem; }
+/* ---------- Details: Literaturangaben + Uebergabe an die Literatur ---------- */
+.rmx-litmeta { border: 1px solid rgba(0, 0, 0, .15); border-radius: 10px; display: grid; gap: 8px; margin: 12px 0 0; padding: 8px 12px 12px; }
+.rmx-litmeta legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+.rmx-litmeta__field { display: grid; gap: 3px; font-size: 12px; }
+.rmx-litmeta__field .ark-input { width: 100%; }
+.rmx-litmeta__send { margin-top: 2px; }

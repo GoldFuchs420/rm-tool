@@ -94,20 +94,30 @@
 
     /* ---------- details ---------- */
     const dlgD = $('#dlg-detail');
-    dlgD.addEventListener('click', function (e) {
+    dlgD.addEventListener('click', async function (e) {
       const b = e.target.closest('[data-dt]');
       if (!b) return;
       const a = b.getAttribute('data-dt');
       if (a === 'close') dlgD.close();
       else if (a === 'prev') app.previewDocument(dlgD.getAttribute('data-id'));
+      else if (a === 'tolit') {
+        /* Datei an die Literatur-Ansicht uebergeben (Warteschlange). */
+        const id = dlgD.getAttribute('data-id');
+        const it = state.items.get(id);
+        if (!it || !window.RMXLitBridge) return;
+        await window.RMXLitBridge.enqueue({ id: id, label: it.VissibleName, folder: app.pathLabel(app.pk(it)) });
+        app.toast(t('litSent'));
+      }
     });
 
     let detailTok = 0;
     dlgD.addEventListener('close', function () { detailTok++; });
-    app.openDetails = function (id) {
+    app.openDetails = async function (id) {
       const it = state.items.get(id);
       if (!it) return;
       const doc = !app.isFolder(it);
+      /* Literaturangaben (falls vorhanden) fuer den Details-Dialog laden. */
+      const litMeta = doc && window.RMXLitBridge ? ((await window.RMXLitBridge.getMeta(id)) || {}) : null;
       const d = new Date(it.ModifiedClient);
       const rows = [
         [t('dName'), it.VissibleName],
@@ -126,14 +136,29 @@
       }
       rows.push([t('dId'), it.ID]);
       dlgD.setAttribute('data-id', id);
+      const metaHtml = (doc && litMeta) ? '<fieldset class="rmx-litmeta"><legend>' + esc(t('litMetaLegend')) + '</legend>' +
+        [['doi', 'litMetaDoi'], ['title', 'litMetaTitle'], ['authors', 'litMetaAuthors'],
+         ['year', 'litMetaYear'], ['container_title', 'litMetaContainer'], ['publisher', 'litMetaPublisher']].map(function (f) {
+          return '<label class="rmx-litmeta__field"><span>' + esc(t(f[1])) + '</span>' +
+            '<input class="ark-input" data-litmeta="' + f[0] + '" value="' + esc(litMeta[f[0]] || '') + '" /></label>';
+        }).join('') +
+        '<div class="rmx-litmeta__send">' + app.btn(t('litSend'), 'data-dt="tolit" type="button"') + '</div></fieldset>' : '';
       dlgD.innerHTML = app.dlgHead('dlg-detail-title', t('detailTitle'), 'data-dt="close"') +
         '<div class="rmx-dialog__body">' +
         (doc ? '<div class="rmx-dpv" id="dt-prev" data-dt="prev" role="button" tabindex="0" aria-label="' + esc(t('preview')) + '"><span class="rmx-spinner"></span></div>' : '') +
         '<dl class="rmx-dl">' + rows.map(function (r) {
           return '<div><dt class="responsive-body-sm rmx-muted">' + esc(r[0]) + '</dt><dd class="responsive-body-md">' + esc(r[1]) + (r[0] === t('dFav') && it.Bookmarked ? ' ' + icon('starFill', 16, 'class="rmx-starinl"') : '') + '</dd></div>';
-        }).join('') + '</dl></div>';
+        }).join('') + '</dl>' + (metaHtml || '') + '</div>';
       dlgD.setAttribute('aria-labelledby', 'dlg-detail-title');
       if (!dlgD.open) dlgD.showModal();
+      if (doc && litMeta) {
+        dlgD.querySelectorAll('[data-litmeta]').forEach(function (inp) {
+          inp.addEventListener('change', function () {
+            litMeta[inp.getAttribute('data-litmeta')] = inp.value;
+            if (window.RMXLitBridge) window.RMXLitBridge.setMeta(id, litMeta);
+          });
+        });
+      }
       if (doc) {
         const tok = ++detailTok;
         app.getPdf(id).then(function (pdf) { return R.pdfview.firstPageCanvas(pdf, 560); }).then(function (canvas) {

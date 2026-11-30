@@ -60,9 +60,13 @@
     text.className = 'lit-switch-label';
     text.textContent = label();
 
-    wrap.appendChild(input);
-    wrap.appendChild(track);
-    wrap.appendChild(text);
+    const lab = document.createElement('label');
+    lab.setAttribute('for', 'lit-hints-toggle');
+    lab.setAttribute('style', 'display:inline-flex;align-items:center;gap:7px;cursor:pointer');
+    lab.appendChild(input);
+    lab.appendChild(track);
+    lab.appendChild(text);
+    wrap.appendChild(lab);
     return wrap;
   }
 

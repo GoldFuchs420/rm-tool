@@ -35,7 +35,7 @@
   function today() { return new Date().toISOString().slice(0, 10); }
 
   function newNode(title, level) {
-    return { id: 'node_' + uuid().slice(0, 8), title: title || '', level: level === undefined || level === null ? 1 : level, items: [] };
+    return { id: 'node_' + uuid().slice(0, 8), title: title || '', level: level === undefined || level === null ? 1 : level, items: [], page_break: false };
   }
 
   function newItem(type, ref, extra) {
@@ -52,6 +52,9 @@
       item.indent = true;              // eingerueckter Blocksatz wie im Fließtext
       item.page_ref = item.page_ref || '';
       item.quote_text = item.quote_text || '';
+    }
+    if (type === 'text') {
+      item.text = (extra && extra.text) || '';
     }
     return item;
   }
