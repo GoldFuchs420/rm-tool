@@ -318,12 +318,12 @@
   /* popup.js setzt currentTabInfo asynchron; kurz darauf warten. */
   function waitForTab(cb) {
     let tries = 0;
-    const tick = function () {
+    const waitTick = function () {
       if (currentTabInfo) { cb(); return; }
       tries += 1;
-      if (tries <= 20) setTimeout(tick, 250);
+      if (tries <= 20) setTimeout(waitTick, 250);
     };
-    tick();
+    waitTick();
   }
 
   /* Sprachwechsel: Statuszeile und Karte neu uebersetzen. */
