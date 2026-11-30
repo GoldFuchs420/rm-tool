@@ -1120,6 +1120,11 @@ $("openManager").addEventListener("click", () => {
   window.close();
 });
 
+$("openLiterature").addEventListener("click", () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL("literature.html") });
+  window.close();
+});
+
 /* ---------------------------------------------------------------------
  * Init
  * ------------------------------------------------------------------- */

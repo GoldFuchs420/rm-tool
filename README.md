@@ -59,15 +59,18 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   werden kann. Jede Quelle ist eine eigene JSON-Datei
   (`literature/sources/<id>.json`, Schrägstriche im DOI werden zu `-`), alle
   Schreibvorgänge laufen atomar (Temp-Datei → ersetzen → aufräumen).
-- **Projekte**: Dokument-/Bildreferenzen per UUID (Inhalte bleiben auf dem
-  Tablet, Status ok / verschoben / fehlt wird live geprüft), gemischte
-  Gliederungslisten aus Handschrift, Bildern, Zitat-Karten und Unterkapiteln
-  mit Drag & Drop über gemeinsame Dropfelder, dezimal-hierarchische
-  Nummerierung, projektweite Aufzählungen A)/1), Titelseite, Literaturliste
-  mit alphabetischer oder manueller Reihenfolge und Aufzählungs-Labels,
-  Konsistenzcheck (zitiert, aber nicht gelistet = Fehler, der den Export
-  blockiert; gelistet, aber nicht zitiert = Warnung) sowie Undo/Redo über ein
-  append-only-Änderungsprotokoll (`history.jsonl` + Snapshots nach 200 Ops).
+- **Projekte**: Jedes Projekt beginnt mit einem eigenen Titel-Schritt
+  (großer Titel-Dialog, Enter = Erstellen); im Projekt steht der Titel als
+  Hero mit Kurzinfo-Chips (Sprache, Zitierstil, Kapitelzahl). Dokument-/Bild-
+  referenzen per UUID (Inhalte bleiben auf dem Tablet, Status ok / verschoben /
+  fehlt wird live geprüft), gemischte Gliederungslisten aus Handschrift,
+  Bildern, Zitat-Karten und Unterkapiteln mit Drag & Drop über gemeinsame
+  Dropfelder, dezimal-hierarchische Nummerierung, projektweite Aufzählungen
+  A)/1), Titelseite, Literaturliste mit alphabetischer oder manueller
+  Reihenfolge und Aufzählungs-Labels, Konsistenzcheck (zitiert, aber nicht
+  gelistet = Fehler, der den Export blockiert; gelistet, aber nicht zitiert =
+  Warnung) sowie Undo/Redo über ein append-only-Änderungsprotokoll
+  (`history.jsonl` + Snapshots nach 200 Ops).
 - **Export**: Markdown vollständig; PDF mit pdf-lib inkl. Titelseite,
   römisch/arabischer Seitennummerierung, eingebetteten Handschrift-PDFs (live
   vom Gerät geladen) und Literaturliste am Ende.
@@ -76,8 +79,12 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   `et_al`-Schwelle, Seitenpräfix „S."/"p.", Jahr im Text ja/nein und
   Literaturlisten-Layout); eigene Profile sind sprachabhängig vorbelegt
   („u. a."/"und"/„S." auf Deutsch) und bleiben frei überarbeitbar.
-- Ein **Hinweis-Schalter** im Header (auch im Dateimanager) blendet
-  erklärende Hinweise ein; die Hinweissprache folgt der Projektsprache.
+- Ein **Hinweis-Schalter** als On/Off-Switch im Header (auch im Dateimanager,
+  links neben dem Sprachwechsel) blendet erklärende Hinweise ein; die
+  Hinweissprache folgt der Projektsprache. Der Popup-Header hat einen
+  eigenen Literatur-Button (Buch-Symbol) neben der Dateiverwaltung
+  (Ordner-Symbol statt Emoji); die Literatur-Ansicht durchsucht Quellen über
+  ein Suchfeld und verwaltet Server exakt wie der Dateimanager.
 
 ### Server-Verwaltung — bei beiden Ansichten
 - Mehrere Server (Standard `https://10.11.99.1`), Erreichbarkeits-Check mit
