@@ -29,7 +29,8 @@
     src_delete: ["Löschen", "Delete", "Elimina", "Eliminar", "Supprimer"],
     src_save: ["Speichern", "Save", "Salva", "Guardar", "Enregistrer"],
     src_cancel: ["Abbrechen", "Cancel", "Annulla", "Cancelar", "Annuler"],
-    src_empty: ["Noch keine Quellen.", "No sources yet.", "Ancora nessuna fonte.", "Aún no hay fuentes.", "Aucune source pour l'instant."],
+    src_empty: ["Noch keine Quellen.", "No sources yet.", "Ancora nessuna fonte.", "Aún no hay fuentes.", "Aucune 
+source pour l'instant."],
     src_count: ["{n} Quellen", "{n} sources", "{n} fonti", "{n} fuentes", "{n} sources"],
     src_type: ["Typ", "Type", "Tipo", "Tipo", "Type"],
     src_title: ["Titel", "Title", "Titolo", "Título", "Titre"],
@@ -49,6 +50,8 @@
     det_fetching: ["Metadaten werden geladen …", "Fetching metadata …", "Caricamento dei metadati …", "Cargando metadatos …", "Récupération des métadonnées …"],
     det_doi_found: ["DOI erkannt: {doi}", "DOI detected: {doi}", "DOI rilevato: {doi}", "DOI detectado: {doi}", "DOI détecté : {doi}"],
     det_isbn_found: ["ISBN erkannt: {isbn}", "ISBN detected: {isbn}", "ISBN rilevato: {isbn}", "ISBN detectado: {isbn}", "ISBN détecté : {isbn}"],
+    det_isbn
+_found: ["ISBN erkannt: {isbn}", "ISBN detected: {isbn}", "ISBN rilevato: {isbn}", "ISBN detectado: {isbn}", "ISBN détecté : {isbn}"],
     proj_new: ["Neues Projekt", "New project", "Nuovo progetto", "Nuevo proyecto", "Nouveau projet"],
     proj_open: ["Öffnen", "Open", "Apri", "Abrir", "Ouvrir"],
     proj_delete: ["Projekt löschen", "Delete project", "Elimina progetto", "Eliminar proyecto", "Supprimer le projet"],
@@ -66,7 +69,8 @@
     tp_advisor: ["Betreuung", "Supervisor", "Relatore", "Tutor", "Encadrant"],
     tp_date: ["Datum", "Date", "Data", "Fecha", "Date"],
     proj_numbering: ["Seitenzahlen", "Page numbers", "Numeri di pagina", "Números de página", "Numéros de page"],
-    num_front: ["Vorspann (Titelseite, Gliederung)", "Front matter (title page, outline)", "Preliminari (titolo, indice)", "Preliminares (portada, índice)", "Pages liminaires (titre, plan)"],
+    num_front: ["Vorspann (Titelseite, Gliederung)", "Front matter (title page, outline)", "Preliminari (titolo, indice)", "Preliminares (portada, índice)"
+, "Pages liminaires (titre, plan)"],
     num_body: ["Fließtext", "Body", "Corpo", "Cuerpo", "Corps"],
     num_roman: ["römisch", "roman", "romano", "romano", "romain"],
     num_arabic: ["arabisch", "arabic", "arabo", "arábigo", "arabe"],
@@ -88,7 +92,8 @@
     status_ok: ["ok", "ok", "ok", "ok", "ok"],
     status_moved: ["verschoben", "moved", "spostato", "movido", "déplacé"],
     status_missing: ["fehlt", "missing", "mancante", "falta", "manquant"],
-    quote_ph: ["Zitattext …", "Quote text …", "Testo della citazione …", "Texto de la cita …", "Texte de la citation …"],
+    quote_ph:
+ ["Zitattext …", "Quote text …", "Testo della citazione …", "Texto de la cita …", "Texte de la citation …"],
     page_ref_ph: ["Seite, z. B. 34 oder 120-125", "Page, e.g. 34 or 120-125", "Pagina, es. 34 o 120-125", "Página, p. ej. 34 o 120-125", "Page, p. ex. 34 ou 120-125"],
     lit_list: ["Literaturliste", "Bibliography", "Bibliografia", "Bibliografía", "Bibliographie"],
     lit_add: ["Hinzufügen", "Add", "Aggiungi", "Añadir", "Ajouter"],
@@ -102,7 +107,8 @@
     ck_error_cited: ["Zitiert, aber nicht in der Literaturliste: {ids}", "Cited, but not in the bibliography: {ids}", "Citato, ma non in bibliografia: {ids}", "Citado, pero no en la bibliografía: {ids}", "Cité, mais absent de la bibliographie : {ids}"],
     ck_error_missing: ["Zitierte Quelldatei fehlt: {ids}", "Cited source file is missing: {ids}", "File della fonte citata mancante: {ids}", "Falta el archivo de la fuente citada: {ids}", "Fichier de la source citée manquant : {ids}"],
     ck_warn_listed: ["In der Literaturliste, aber nirgends zitiert: {ids}", "In the bibliography, but never cited: {ids}", "In bibliografia, ma mai citato: {ids}", "En la bibliografía, pero nunca citado: {ids}", "Dans la bibliographie, mais jamais cité : {ids}"],
-    ck_warn_doc_missing: ["Referenziertes Dokument fehlt auf dem reMarkable: {ids}", "Referenced document is missing on the reMarkable: {ids}", "Documento referenziato mancante sul reMarkable: {ids}", "Documento referenciado falta en el reMarkable: {ids}", "Document référencé absent du reMarkable : {ids}"],
+    ck_warn_doc_missing: ["Referenziertes Dokument fehlt auf dem reMarkable: {ids}", "Referenced document is miss
+ing on the reMarkable: {ids}", "Documento referenziato mancante sul reMarkable: {ids}", "Documento referenciado falta en el reMarkable: {ids}", "Document référencé absent du reMarkable : {ids}"],
     ck_warn_doc_moved: ["Referenziertes Dokument wurde verschoben: {ids}", "Referenced document was moved: {ids}", "Documento referenziato spostato: {ids}", "Documento referenciado fue movido: {ids}", "Document référencé a été déplacé : {ids}"],
     export_md: ["Markdown exportieren", "Export Markdown", "Esporta Markdown", "Exportar Markdown", "Exporter Markdown"],
     export_pdf: ["PDF exportieren", "Export PDF", "Esporta PDF", "Exportar PDF", "Exporter PDF"],
@@ -117,7 +123,8 @@
     style_save: ["Profil speichern", "Save profile", "Salva profilo", "Guardar perfil", "Enregistrer le profil"],
     style_delete: ["Profil löschen", "Delete profile", "Elimina profilo", "Eliminar perfil", "Supprimer le profil"],
     style_builtin: ["eingebaut", "built-in", "integrato", "integrado", "intégré"],
-    style_custom: ["eigen", "custom", "personalizzato", "personalizado", "personnalisé"],
+    style_custom: ["eigen", "custom", "personalizzato", "personalizado", "person
+nalisé"],
     pool_title: ["Unzugewiesene Elemente", "Unassigned items", "Elementi non assegnati", "Elementos sin asignar", "Éléments non assignés"],
     pool_empty: ["Keine unzugewiesenen Elemente.", "No unassigned items.", "Nessun elemento non assegnato.", "No hay elementos sin asignar.", "Aucun élément non assigné."],
     pick_doc: ["Dokument wählen", "Pick document", "Scegli documento", "Elegir documento", "Choisir un document"],
@@ -131,14 +138,16 @@
     search_ph: ["Quellen durchsuchen …", "Search sources …", "Cerca fonti …", "Buscar fuentes …", "Rechercher des sources …"],
     no_results: ["Keine Treffer.", "No results.", "Nessun risultato.", "Sin resultados.", "Aucun résultat."],
     back_files: ["Zurück zum Dateimanager", "Back to file manager", "Torna al gestore file", "Volver al gestor de archivos", "Retour au gestionnaire de fichiers"],
-    hint_title: ["Jedes Projekt beginnt mit dem Titel — den kannst du später jederzeit ändern.", "Every project starts with its title — you can change it later at any time.", "Ogni progetto inizia con il titolo — potrai modificarlo in qualsiasi momento.", "Cada proyecto empieza con el título — podrás cambiarlo en cualquier momento.", "Chaque projet commence par le titre — modifiable à tout moment."],
+    hint_title: ["Jedes Projekt beginnt mit dem Titel — den kannst du später jederzeit ändern.", "Every project starts with its title — you can change it later at any time.", "Ogni progetto inizia con il titolo — potrai modificarlo in qualsiasi momento.", "Cada proyecto empieza con el título — podrás cambiarlo en cualquier momento.", "Chaque projet co
+mmence par le titre — modifiable à tout moment."],
     proj_title: ["Titel des Projekts", "Project title", "Titolo del progetto", "Título del proyecto", "Titre du projet"],
     hint_outline: ["Gliederung: Kapitel im Feld oben anlegen, mit den +-Buttons Abschnitte, Dokumente, Bilder und Zitate einfügen, per Drag & Drop umordnen.", "Outline: create chapters in the field above, use the + buttons to add sections, documents, images and citations, reorder by drag & drop.", "Struttura: crea i capitoli nel campo qui sopra, aggiungi sezioni, documenti, immagini e citazioni con i pulsanti +, riordina con il trascinamento.", "Esquema: crea capítulos en el campo de arriba, añade secciones, documentos, imágenes y citas con los botones +, reordena arrastrando.", "Plan : créez les chapitres dans le champ ci-dessus, ajoutez sections, documents, images et citations avec les boutons +, réorganisez par glisser-déposer."],
     hint_docs: ["Dokumente und Bilder kommen direkt von deinem reMarkable: mit „+ Dokument“ bzw. „+ Bild“ den Tablet-Ordner öffnen und auswählen — verknüpft, nicht kopiert.", "Documents and images come straight from your reMarkable: open the tablet folder with “+ Document” or “+ Image” and pick one — linked, not copied.", "Documenti e immagini arrivano direttamente dal tuo reMarkable: apri la cartella del tablet con “+ Documento” o “+ Immagine” e scegli — collegato, non copiato.", "Los documentos e imágenes vienen directamente de tu reMarkable: abre la carpeta del tablet con «+ Documento» o «+ Imagen» y elige — vinculado, no copiado.", "Documents et images viennent directement de votre reMarkable : ouvrez le dossier de la tablette avec « + Document » ou « + Image » et choisissez — lié, pas copié."],
     pick_sub: ["Dokumente aus den Ordnern deines reMarkable.", "Documents from your reMarkable folders.", "Documenti dalle cartelle del tuo reMarkable.", "Documentos de las carpetas de tu reMarkable.", "Documents des dossiers de votre reMarkable."]
   };
 
-  let currentLang = null;
+  let currentLang
+ = null;
 
   function detectLang() {
     if (currentLang) return currentLang;
