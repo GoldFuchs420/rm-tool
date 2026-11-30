@@ -207,3 +207,7 @@
   .lit-node-head { flex-wrap: wrap; }
   .lit-node-pb { margin-left: 0; }
 }
+
+/* ---------- Uebernahmen aus dem Dateimanager ---------- */
+.lit-import { border: 1px dashed rgba(0, 0, 0, .25); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+.lit-import .lit-row { flex-wrap: wrap; }

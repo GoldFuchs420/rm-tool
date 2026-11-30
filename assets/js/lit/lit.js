@@ -17,6 +17,7 @@
   const S = R.store, F = R.format, DT = R.detect, ST = R.styles,
     PR = R.project, HI = R.history, CK = R.check, EX = R.export;
   const LT = window.RMXLitT;
+  const BR = window.RMXLitBridge || {};
   const t = function (key, vars, langOverride) { return LT.t(key, vars, langOverride); };
   /** Hinweis: erscheint nur, wenn der Hinweis-Schalter aktiv ist (Abschnitt 16). */
   const ht = function (key, vars) {
@@ -123,6 +124,7 @@
       state.projects.push(projDirs[i].data);
     }
     state.projects.sort(function (a, b) { return String(b.updated_at || '').localeCompare(String(a.updated_at || '')); });
+    state.litInbox = (BR && BR.listInbox) ? await BR.listInbox() : [];
   }
 
   async function openProject(id) {
@@ -245,6 +247,23 @@
     body.appendChild(el('p', { class: 'lit-hint', text: ht('src_raw_saved') }));
     if (!state.srcType) state.srcType = 'all';
     if (!state.srcSort) state.srcSort = 'added';
+
+    /* Uebernahmen aus dem Dateimanager: nach und nach zu Quellen machen. */
+    if (state.litInbox && state.litInbox.length) {
+      const imp = el('div', { class: 'lit-import' });
+      imp.appendChild(el('h3', { class: 'lit-h3', text: t('imp_title') + ' (' + state.litInbox.length + ')' }));
+      state.litInbox.forEach(function (entry) {
+        const row = el('div', { class: 'lit-row' });
+        row.appendChild(el('span', { class: 'lit-row-main', text: entry.label || entry.id }));
+        row.appendChild(el('span', { class: 'lit-row-sub', text: entry.folder || '' }));
+        const actions = el('span', { class: 'lit-row-actions' });
+        actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('imp_add'), onclick: function () { openMetaDialog(entry); } }));
+        actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm lit-btn--danger', text: '\u00D7', onclick: async function () { await BR.removeFromInbox(entry.id); state.litInbox = await BR.listInbox(); render(); } }));
+        row.appendChild(actions);
+        imp.appendChild(row);
+      });
+      body.appendChild(imp);
+    }
 
     /* Suche: filtert Titel, Autor:innen, DOI/ISBN/URL, Jahr. */
     const searchWrap = el('div', { class: 'lit-bar lit-searchbar' });
@@ -371,10 +390,7 @@
     box.appendChild(el('p', { class: 'lit-suggest-sub', text: t('src_suggest_searching') }));
     try {
       suggestAbort = new AbortController();
-      const url = 'https://api.crossref.org/works?rows=6&select=DOI,title,author,issued,container-title&query.bibliographic=' + encodeURIComponent(q);
-      const res = await fetch(url, { signal: suggestAbort.signal, headers: { Accept: 'application/json' } });
-      const data = await res.json();
-      const items = ((data && data.message && data.message.items) || []);
+      const items = await crossrefQuery(q, suggestAbort.signal);
       box.innerHTML = '';
       if (!items.length) { box.appendChild(el('p', { class: 'lit-suggest-sub', text: t('no_results') })); return; }
       items.forEach(function (it) {
@@ -404,6 +420,139 @@
       box.innerHTML = '';
       box.style.display = 'none';
     }
+  }
+
+  /** Crossref-Bibliografiesuche (Titel, Autor:innen, ...). */
+  async function crossrefQuery(q, signal) {
+    const url = 'https://api.crossref.org/works?rows=6&select=DOI,title,author,issued,container-title&query.bibliographic=' + encodeURIComponent(q);
+    const res = await fetch(url, { signal: signal, headers: { Accept: 'application/json' } });
+    const data = await res.json();
+    return (data && data.message && data.message.items) || [];
+  }
+
+  /** "Nachname Vorname, Nachname Vorname ..." -> [{family, given}]. */
+  function parseAuthors(str) {
+    return String(str || '').split(',').map(function (part) {
+      const words = part.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return null;
+      return { family: words[words.length - 1], given: words.slice(0, -1).join(' ') };
+    }).filter(Boolean);
+  }
+
+  /* Metadaten-Dialog fuer Uebernahmen aus dem Dateimanager: fehlende
+     Literaturangaben beim Hinzufuegen zu den Quellen abfragen — per DOI
+     oder per Treffer aus einer wissenschaftlichen Datenbank (Crossref). */
+  async function openMetaDialog(entry) {
+    const dlg = document.getElementById('lit-dialog');
+    clear(dlg);
+    const stored = (BR && BR.getMeta) ? ((await BR.getMeta(entry.id)) || {}) : {};
+    const m = { title: '', authors: '', year: '', container_title: '', publisher: '', doi: '', url: '', raw_json: stored.raw_json || null };
+    Object.keys(m).forEach(function (k) { if (stored[k]) m[k] = stored[k]; });
+    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('imp_meta_title') }));
+    dlg.appendChild(el('p', { class: 'lit-hint', text: (t('imp_linked') + ' ' + (entry.label || entry.id)).trim() }));
+    const grid = el('div', { class: 'lit-grid' });
+    const inputs = {};
+    [['doi', 'litMetaDoi'], ['title', 'litMetaTitle'], ['authors', 'litMetaAuthors'],
+     ['year', 'litMetaYear'], ['container_title', 'litMetaContainer'], ['publisher', 'litMetaPublisher']].forEach(function (pair) {
+      const wrap = el('label', { class: 'lit-field' });
+      wrap.appendChild(el('span', { class: 'lit-field-label', text: t(pair[1]) }));
+      const inp = el('input', { class: 'lit-input', value: m[pair[0]] || '' });
+      inp.addEventListener('input', function () { m[pair[0]] = inp.value; });
+      wrap.appendChild(inp);
+      inputs[pair[0]] = inp;
+      grid.appendChild(wrap);
+    });
+    dlg.appendChild(grid);
+    const sug = el('div', { class: 'lit-suggest' });
+    sug.setAttribute('style', 'display:none');
+    dlg.appendChild(sug);
+    const applyResolved = function (src) {
+      ['doi', 'title', 'container_title', 'publisher', 'year', 'url'].forEach(function (k) {
+        if (src[k] != null && src[k] !== '') { m[k] = String(src[k]); if (inputs[k]) inputs[k].value = m[k]; }
+      });
+      if (src.authors && src.authors.length) {
+        m.authors = src.authors.map(function (a) { return [a.given, a.family].filter(Boolean).join(' '); }).join(', ');
+        inputs.authors.value = m.authors;
+      }
+      if (src.raw_json) m.raw_json = src.raw_json;
+    };
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', {
+      class: 'lit-btn', text: t('imp_resolve'),
+      onclick: async function () {
+        const doi = String(m.doi || '').trim();
+        if (!doi) return;
+        toast(t('det_fetching'));
+        try {
+          const src = await DT.resolveDoi(doi);
+          if (src) { applyResolved(src); toast(t('det_doi_found', { doi: doi })); }
+          else toast(t('det_no_match'));
+        } catch (e2) { toast(t('det_no_match')); }
+      }
+    }));
+    bar.appendChild(el('button', {
+      class: 'lit-btn', text: t('imp_search_cr'),
+      onclick: async function () {
+        const q = String(m.title || '').trim();
+        if (q.length < 3) return;
+        sug.innerHTML = '';
+        sug.style.display = '';
+        sug.appendChild(el('p', { class: 'lit-suggest-sub', text: t('src_suggest_searching') }));
+        let items = [];
+        try { items = await crossrefQuery(q); } catch (e3) { items = []; }
+        sug.innerHTML = '';
+        if (!items.length) { sug.appendChild(el('p', { class: 'lit-suggest-sub', text: t('no_results') })); return; }
+        items.forEach(function (itx) {
+          const title = (itx.title && itx.title[0]) || itx.DOI;
+          const authors = (itx.author || []).slice(0, 3).map(function (a) { return a.family || a.given || ''; }).filter(Boolean).join(', ');
+          const year = itx.issued && itx.issued['date-parts'] && itx.issued['date-parts'][0] && itx.issued['date-parts'][0][0];
+          const item = el('button', { type: 'button', class: 'lit-suggest-item' });
+          item.appendChild(el('span', { class: 'lit-suggest-title', text: title }));
+          const sub = [authors, year, (itx['container-title'] || [])[0]].filter(Boolean).join(' \u00B7 ');
+          if (sub) item.appendChild(el('span', { class: 'lit-suggest-sub', text: sub }));
+          item.addEventListener('click', function () {
+            applyResolved({ doi: itx.DOI, title: title, container_title: (itx['container-title'] || [])[0] || null, year: year || null, authors: itx.author || [] });
+            sug.style.display = 'none';
+          });
+          sug.appendChild(item);
+        });
+      }
+    }));
+    bar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('imp_later'), onclick: function () { dlg.close(); } }));
+    dlg.appendChild(bar);
+    dlg.appendChild(el('button', {
+      class: 'lit-btn lit-btn--primary', text: t('imp_add'),
+      onclick: async function () {
+        if (!String(m.title || '').trim() && !String(m.doi || '').trim()) { toast(t('imp_no_meta')); return; }
+        await saveInboxSource(entry, m);
+        dlg.close();
+      }
+    }));
+    dlg.showModal();
+  }
+
+  async function saveInboxSource(entry, m) {
+    const src = DT.blankSource();
+    src.type = 'article';
+    src.title = String(m.title || '').trim() || entry.label || null;
+    src.doi = String(m.doi || '').trim() || null;
+    src.container_title = m.container_title || null;
+    src.publisher = m.publisher || null;
+    src.year = m.year || null;
+    src.url = m.url || null;
+    src.authors = parseAuthors(m.authors);
+    src.doc_uuid = entry.id;
+    src.doc_label = entry.label || null;
+    if (m.raw_json) src.raw_json = m.raw_json;
+    src.id = src.doi || PR.uuid();
+    src.updated_at = new Date().toISOString().slice(0, 10);
+    await S.writeFile(S.sourcePath(src.id), src);
+    if (BR && BR.removeFromInbox) await BR.removeFromInbox(entry.id);
+    if (BR && BR.listInbox) state.litInbox = await BR.listInbox();
+    await loadAll();
+    runChecks();
+    toast(t('imp_saved'));
+    render();
   }
 
   async function fetchMetadata(input) {
