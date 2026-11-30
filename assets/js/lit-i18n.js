@@ -49,7 +49,6 @@
     det_fetching: ["Metadaten werden geladen …", "Fetching metadata …", "Caricamento dei metadati …", "Cargando metadatos …", "Récupération des métadonnées …"],
     det_doi_found: ["DOI erkannt: {doi}", "DOI detected: {doi}", "DOI rilevato: {doi}", "DOI detectado: {doi}", "DOI détecté : {doi}"],
     det_isbn_found: ["ISBN erkannt: {isbn}", "ISBN detected: {isbn}", "ISBN rilevato: {isbn}", "ISBN detectado: {isbn}", "ISBN détecté : {isbn}"],
-    det_isbn_found: ["ISBN erkannt: {isbn}", "ISBN detected: {isbn}", "ISBN rilevato: {isbn}", "ISBN detectado: {isbn}", "ISBN détecté : {isbn}"],
     proj_new: ["Neues Projekt", "New project", "Nuovo progetto", "Nuevo proyecto", "Nouveau projet"],
     proj_open: ["Öffnen", "Open", "Apri", "Abrir", "Ouvrir"],
     proj_delete: ["Projekt löschen", "Delete project", "Elimina progetto", "Eliminar proyecto", "Supprimer le projet"],
