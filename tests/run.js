@@ -2,8 +2,8 @@
  * Selbstlaufende Testsuite (node tests/run.js, ohne Abhängigkeiten).
  *
  * Prüft:
- *  1. shared/filename.js: sanitizeFilename, asciiName, ymd
- *  2. assets/js/i18n.js: Tabellenintegrität (5 Sprachen pro Eintrag)
+ *  1. assets/js/shared/filename.js: sanitizeFilename, asciiName, ymd
+ *  2. assets/js/shared/i18n.js: Tabellenintegrität (5 Sprachen pro Eintrag)
  *  3. Referenzauflösung: jeder im Code/HTML genutzte i18n-Schlüssel existiert
  *  4. Dateireferenzen: src/href in HTML, Icons in manifest.json, R.load-Pfade
  *  5. manifest.json ist gültiges JSON mit erwarteten Feldern
@@ -55,14 +55,14 @@ function exists(file) {
   return fs.existsSync(path.join(ROOT, file));
 }
 
-/* ---------- 1. shared/filename.js in Sandbox laden ---------- */
+/* ---------- 1. assets/js/shared/filename.js in Sandbox laden ---------- */
 const sandbox = { console: console };
 sandbox.window = sandbox;
 vm.createContext(sandbox);
-vm.runInContext(read("shared/filename.js"), sandbox, { filename: "shared/filename.js" });
+vm.runInContext(read("assets/js/shared/filename.js"), sandbox, { filename: "assets/js/shared/filename.js" });
 const S = sandbox.RMXShared;
 
-console.log("\n[1] shared/filename.js");
+console.log("\n[1] assets/js/shared/filename.js");
 
 check("sanitizeFilename entfernt \\ / : * ? \" < > |", function () {
   const out = S.sanitizeFilename('a/b\\c:d*e?f"g<h>i|j');
@@ -147,7 +147,7 @@ check("Namespace enthält nur die drei Helfer", function () {
 
 /* ---------- 2. i18n-Tabelle laden (Objekt-Literal isoliert auswerten) ---------- */
 function loadI18nTable() {
-  const src = read("assets/js/i18n.js");
+  const src = read("assets/js/shared/i18n.js");
   const m = src.match(/\b(?:var|let|const)\s+T\s*=\s*\{/);
   assert(m, "Tabellenstart ((var|let|const) T = {) nicht gefunden");
   const start = m.index, skip = m[0].length - 1; /* Slice startet am { */
@@ -174,7 +174,7 @@ function loadI18nTable() {
 const T = loadI18nTable();
 const LANGS = 5;
 
-console.log("\n[2] assets/js/i18n.js Tabellenintegrität");
+console.log("\n[2] assets/js/shared/i18n.js Tabellenintegrität");
 
 check("Tabelle nicht leer", function () {
   assert(Object.keys(T).length >= 180, "nur " + Object.keys(T).length + " Schlüssel");
@@ -198,7 +198,7 @@ check("keine leeren Übersetzungen", function () {
 });
 
 check("keine doppelten Schlüssel in der Quelldatei", function () {
-  const src = read("assets/js/i18n.js");
+  const src = read("assets/js/shared/i18n.js");
   const seen = {};
   const dupes = [];
   src.replace(/^\s{4}([A-Za-z0-9_]+): \[/gm, function (_, k) {
@@ -230,12 +230,12 @@ function collectI18nRefs(file, includeHtml) {
 }
 
 const jsFiles = [
-  "background.js", "popup.js",
-  "shared/servers.js",
-  "assets/js/api.js", "assets/js/app.js", "assets/js/archive.js", "assets/js/convert.js",
-  "assets/js/import.js", "assets/js/outputs.js", "assets/js/pdfview.js",
-  "assets/js/preview.js", "assets/js/rmdoc.js", "assets/js/rmx-bridge.js", "assets/js/textpdf.js",
-  "assets/js/thumbs.js", "assets/js/util.js"
+  "background.js", "assets/js/popup/popup.js",
+  "assets/js/shared/servers.js",
+  "assets/js/shared/api.js", "assets/js/file/app.js", "assets/js/file/archive.js", "assets/js/file/convert.js",
+  "assets/js/file/import.js", "assets/js/file/outputs.js", "assets/js/file/pdfview.js",
+  "assets/js/file/preview.js", "assets/js/file/rmdoc.js", "assets/js/shared/rmx-bridge.js", "assets/js/file/textpdf.js",
+  "assets/js/file/thumbs.js", "assets/js/shared/util.js"
 ];
 const htmlFiles = ["filemanager.html", "popup.html"];
 
@@ -274,7 +274,7 @@ check("jede referenzierte i18n-Übersetzung existiert in der Tabelle", function 
 /* Ungenutzte Schluessel wrapper-robust zaehlen: Schluessel gelten auch dann als
    genutzt, wenn sie als Wort irgendwo im Code stehen (setArtStatus("stScanning", ...)
    oder label(k) -> t(k + 'Short')). Nur so entsteht keine toten-Schluessel-Fehlliste. */
-const refCorpus = [...jsFiles, "shared/filename.js", ...htmlFiles]
+const refCorpus = [...jsFiles, "assets/js/shared/filename.js", ...htmlFiles]
   .map(function (f) { return read(f); }).join("\n");
 const keyHit = function (k) {
   /* Sonderfall label(k) -> t(k + 'Short'): kurze Variante gilt als genutzt,
@@ -309,8 +309,8 @@ htmlFiles.forEach(function (f) {
   });
 });
 
-check("R.load-Pfade in assets/js/util.js vorhanden", function () {
-  const src = read("assets/js/util.js");
+check("R.load-Pfade in assets/js/shared/util.js vorhanden", function () {
+  const src = read("assets/js/shared/util.js");
   const re = /'((?:\/|assets\/)[^']+\.js)'/g;
   const missing = [];
   let m;
@@ -349,7 +349,7 @@ check("manifest.json ist gültiges MV3-Manifest", function () {
 console.log("\n[6] Syntax (node --check)");
 
 check("alle eigenen JS-Dateien haben gültige Syntax", function () {
-  const files = [...jsFiles, "shared/filename.js", "assets/js/i18n.js", "tools/bump-version.js", __filename];
+  const files = [...jsFiles, "assets/js/shared/filename.js", "assets/js/shared/i18n.js", "tools/bump-version.js", __filename];
   const broken = [];
   files.forEach(function (f) {
     if (!exists(f)) return; // schon oben gemeldet
@@ -370,9 +370,9 @@ check("keine Referenz auf die entfernte Datei libs/jspdf.js mehr (window.jspdf a
   // README nennt libs/jspdf.js nur dokumentarisch (Entfernungs-Hinweis) und ist daher ausgenommen.
   [
     "popup.html", "filemanager.html", "manifest.json",
-    "popup.js", "background.js",
-    "shared/filename.js", "shared/servers.js",
-    "assets/js/app.js", "assets/js/util.js"
+    "assets/js/popup/popup.js", "background.js",
+    "assets/js/shared/filename.js", "assets/js/shared/servers.js",
+    "assets/js/file/app.js", "assets/js/shared/util.js"
   ].forEach(function (f) {
     if (exists(f) && read(f).indexOf("libs/jspdf") >= 0) hits.push(f);
   });
@@ -448,9 +448,9 @@ function codeSkeleton(src) {
   return out;
 }
 
-const ownJs = [...jsFiles, "shared/filename.js", "assets/js/i18n.js"];
-const cssFiles = ["assets/app.css", "assets/index.css", "popup.css", "shared/servers.css"];
-const appCssFiles = ["assets/app.css", "popup.css", "shared/servers.css"];
+const ownJs = [...jsFiles, "assets/js/shared/filename.js", "assets/js/shared/i18n.js"];
+const cssFiles = ["assets/css/filemanager.css", "assets/css/shared.css", "assets/css/popup.css", "assets/css/lit.css"];
+const appCssFiles = ["assets/css/filemanager.css", "assets/css/popup.css", "assets/css/lit.css"];
 
 /* Deklarationsmuster: named functions, var/let/const = function/Pfeilfunktion,
    Namensraum-Zuweisungen (R.foo = / RMX.foo = / window.foo =), Klassen. */
@@ -584,7 +584,7 @@ function classUsed(name) {
 console.log("\n[11] Ungenutzte CSS-Klassen (" + appCssFiles.join(", ") + ")");
 
 check("keine Klasse ohne Referenz in HTML oder JS", function () {
-  /* assets/index.css ist das beigestellte Design-System (bewusst vollstaendig
+  /* assets/css/shared.css ist das beigestellte Design-System (bewusst vollstaendig
      beigelegt) und wird hier bewusst nicht geprueft. */
   const defined = new Set();
   appCssFiles.forEach(function (f) {
@@ -739,7 +739,7 @@ check("Platzhalter ({n}, {name}, ...) stimmen in allen Sprachen ueberein", funct
 });
 
 check("Sprachliste umfasst genau " + LANGS + " Sprachen ohne Dubletten", function () {
-  const src = read("assets/js/i18n.js");
+  const src = read("assets/js/shared/i18n.js");
   const m = src.match(/R\.langs\s*=\s*(\[[^;]*\])\s*;/);
   assert(m, "R.langs nicht gefunden");
   const langs = vm.runInNewContext("(" + m[1] + ")", {}, { filename: "i18n.langs" });
@@ -778,3 +778,4 @@ if (failures.length) {
   failures.forEach(function (f) { console.log("  - " + f); });
   process.exit(1);
 }
+

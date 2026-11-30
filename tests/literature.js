@@ -48,10 +48,10 @@ function eq(actual, expected, label) {
 /* ---------- 1. Syntax ---------- */
 console.log("\n[1] Syntax (node --check)");
 const LIT_FILES = [
-  "assets/js/lit-store.js", "assets/js/lit-detect.js", "assets/js/lit-styles.js",
-  "assets/js/lit-format.js", "assets/js/lit-project.js", "assets/js/lit-history.js",
-  "assets/js/lit-check.js", "assets/js/lit-export.js", "assets/js/lit-i18n.js",
-  "assets/js/lit.js", "shared/lithints.js"
+  "assets/js/lit/lit-store.js", "assets/js/lit/lit-detect.js", "assets/js/lit/lit-styles.js",
+  "assets/js/lit/lit-format.js", "assets/js/lit/lit-project.js", "assets/js/lit/lit-history.js",
+  "assets/js/lit/lit-check.js", "assets/js/lit/lit-export.js", "assets/js/lit/lit-i18n.js",
+  "assets/js/lit/lit.js", "assets/js/shared/lithints.js"
 ];
 check("alle Literatur-Module sind gueltiges JavaScript", function () {
   LIT_FILES.forEach(function (f) {
@@ -65,9 +65,9 @@ function loadSandbox() {
   sandbox.window = sandbox;
   sandbox.crypto = require("crypto").webcrypto;
   vm.createContext(sandbox);
-  ["assets/js/lit-i18n.js", "assets/js/lit-store.js", "assets/js/lit-detect.js",
-    "assets/js/lit-styles.js", "assets/js/lit-format.js", "assets/js/lit-project.js",
-    "assets/js/lit-history.js", "assets/js/lit-check.js", "assets/js/lit-export.js"
+  ["assets/js/lit/lit-i18n.js", "assets/js/lit/lit-store.js", "assets/js/lit/lit-detect.js",
+    "assets/js/lit/lit-styles.js", "assets/js/lit/lit-format.js", "assets/js/lit/lit-project.js",
+    "assets/js/lit/lit-history.js", "assets/js/lit/lit-check.js", "assets/js/lit/lit-export.js"
   ].forEach(function (f) {
     vm.runInContext(read(f), sandbox, { filename: f });
   });
@@ -415,9 +415,9 @@ check("literature.html: Skripte in sinnvoller Reihenfolge, IDs eindeutig", funct
   });
   const ids = html.match(/\bid="([^"]+)"/g) || [];
   assert(new Set(ids).size === ids.length, "doppelte IDs: " + ids.join(", "));
-  assert(html.indexOf("/assets/lit.css") > 0, "lit.css fehlt");
-  assert(html.indexOf("/shared/servers.css") > 0, "servers.css fehlt (Serververwaltung)");
-  assert(html.indexOf("/assets/js/i18n.js") > 0, "i18n.js fehlt (RMX.lang / Sprachwechsel)");
+  assert(html.indexOf("/assets/css/lit.css") > 0, "lit.css fehlt");
+  assert(html.indexOf("/assets/css/shared.css") > 0, "servers.css fehlt (Serververwaltung)");
+  assert(html.indexOf("/assets/js/shared/i18n.js") > 0, "i18n.js fehlt (RMX.lang / Sprachwechsel)");
 });
 
 check("popup.html: Literatur-Button neben Dateimanager", function () {
@@ -425,10 +425,10 @@ check("popup.html: Literatur-Button neben Dateimanager", function () {
   assert(html.indexOf("openLiterature") > 0, "openLiterature-Button fehlt");
   assert(html.indexOf("literature.html") === -1 || html.indexOf("openManager") > 0, "inkonsistentes Markup");
   assert(html.indexOf("data-i18n-title=\"literature\"") > 0, "i18n-Titel fehlt");
-  const js = read("popup.js");
+  const js = read("assets/js/popup/popup.js");
   assert(js.indexOf("openLiterature") > 0, "popup.js: Listener fehlt");
   assert(js.indexOf("literature.html") > 0, "popup.js: literature.html-URL fehlt");
-  assert(read("assets/js/i18n.js").indexOf("literature:") > 0, "i18n.js: literature-Key fehlt");
+  assert(read("assets/js/shared/i18n.js").indexOf("literature:") > 0, "i18n.js: literature-Key fehlt");
 });
 
 check("filemanager.html: Literatur-Link + neue Includes vorhanden", function () {
@@ -437,26 +437,26 @@ check("filemanager.html: Literatur-Link + neue Includes vorhanden", function () 
   assert(html.indexOf("lit-i18n.js") > 0, "lit-i18n.js fehlt");
   assert(html.indexOf("lithints.js") > 0, "lithints.js fehlt");
   assert(html.indexOf("lit.css") > 0, "lit.css fehlt");
-  assert(html.indexOf("/assets/js/app.js") > 0, "app.js fehlt (Regression)");
+  assert(html.indexOf("/assets/js/file/app.js") > 0, "app.js fehlt (Regression)");
 });
 
 check("lit.css: Klammerbalance und lit- Praefix", function () {
-  const css = read("assets/lit.css");
+  const css = read("assets/css/lit.css");
   const open = (css.match(/\{/g) || []).length;
   const close = (css.match(/\}/g) || []).length;
   eq(open, close, "Klammern");
   assert(css.indexOf(".lit-tab") > 0, "Klassen fehlen");
 });
 
-check("shared/lithints.js: On/Off-Switch, localStorage-Key und body-Klasse", function () {
-  const src = read("shared/lithints.js");
+check("assets/js/shared/lithints.js: On/Off-Switch, localStorage-Key und body-Klasse", function () {
+  const src = read("assets/js/shared/lithints.js");
   assert(src.indexOf("rmx.lit.hints") > 0, "localStorage-Key fehlt");
   assert(src.indexOf("hints-on") > 0, "body-Klasse fehlt");
   assert(src.indexOf("rmx-hdr-tools") > 0, "Anbindung an Kopfzeile fehlt");
   assert(src.indexOf('type') >= 0 && src.indexOf("checkbox") > 0, "Switch-Input fehlt");
   assert(src.indexOf("lit-switch-track") > 0 && src.indexOf("lit-switch-thumb") > 0, "Switch-Track/Thumb fehlen");
   assert(src.indexOf("langsel") > 0, "Switch muss vor dem Sprachwechsel (#langsel) eingefuegt werden");
-  assert(read("assets/lit.css").indexOf(".lit-switch-track") > 0, "lit.css: Switch-Styles fehlen");
+  assert(read("assets/css/lit.css").indexOf(".lit-switch-track") > 0, "lit.css: Switch-Styles fehlen");
 });
 
 check("manifest.json: Version 1.3.0, gueltiges JSON", function () {
@@ -486,3 +486,4 @@ check("manifest.json: Version 1.3.0, gueltiges JSON", function () {
     process.exit(1);
   }
 })();
+
