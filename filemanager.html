@@ -37,14 +37,27 @@
   </head>
   <body data-theme="light-neutral">
     <header id="header" class="rmx-header">
-      <a href="/#/" class="ark-link" data-rmx-home>
-        <h1 class="rmx-logo"><img alt="reMarkable" src="/assets/rm_logo.svg" width="110" height="16" /></h1>
-      </a>
+      <div class="rmx-hdr-left">
+        <button id="navburger" type="button" class="rmx-burger" aria-label="Menü" aria-expanded="false" aria-controls="navmenu"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M32,64H224a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16Zm0,56H224a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16Zm0,56H224a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16Z"/></svg></button>
+        <a href="/#/" class="ark-link" data-rmx-home>
+          <h1 class="rmx-logo"><img alt="reMarkable" src="/assets/rm_logo.svg" width="110" height="16" /></h1>
+        </a>
+      </div>
       <div class="rmx-hdr-tools">
-        <a href="/literature.html" style="font-size:14px; margin-right:8px; color:inherit;"><span data-i18n="literature">Literatur</span></a>
         <div id="langsel"></div>
       </div>
     </header>
+
+    <nav id="navmenu" class="rmx-navmenu" hidden>
+      <a class="rmx-navitem rmx-navitem--active" href="/#/">
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,48H136L120,32H32A16,16,0,0,0,16,48V208a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Z"/></svg>
+        <span data-i18n="myFiles">Meine Dateien</span>
+      </a>
+      <a class="rmx-navitem" href="/literature.html">
+<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M232,208V64a8,8,0,0,0-8-8H160a32,32,0,0,0-32,32,32,32,0,0,0-32-32H32a8,8,0,0,0-8,8V208a8,8,0,0,0,8,8H120a8,8,0,0,0,8-8V96a16,16,0,0,1,32,0V208a8,8,0,0,0,8,8h56A8,8,0,0,0,232,208Z"/></svg>
+        <span data-i18n="literature">Literatur</span>
+      </a>
+    </nav>
 
     <main class="rmx-main">
       <div class="rmx-container">

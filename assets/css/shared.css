@@ -61,6 +61,24 @@ body { margin: 0; background: var(--rmx-page); color: var(--ark-text-default); f
 /* ---------- frame ---------- */
 .rmx-header { position: fixed; z-index: 50; top: 0; left: 0; right: 0; height: 64px; padding: 0 40px; display: flex; align-items: center; justify-content: space-between; background: var(--rmx-surface); }
 
+/* Burger-Menue links vom Logo: oeffnet die View-Liste (Icon + Bezeichnung
+   untereinander, wie auf dem reMarkable selbst). */
+.rmx-hdr-left { display: flex; align-items: center; gap: 14px; }
+
+.rmx-burger { align-items: center; background: none; border: 0; border-radius: 8px; color: var(--ark-text-default); cursor: pointer; display: inline-flex; height: 40px; justify-content: center; width: 40px; }
+
+.rmx-burger:hover { background: var(--ark-interaction-tertiary-default); }
+
+.rmx-navmenu { background: var(--rmx-surface); border: 1px solid var(--ark-divider-muted); border-radius: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / .12); display: grid; gap: 4px; left: 24px; min-width: 240px; padding: 8px; position: fixed; top: 64px; z-index: 60; }
+
+.rmx-navmenu[hidden] { display: none; }
+
+.rmx-navitem { align-items: center; border-radius: 10px; color: var(--ark-text-default); display: flex; flex-direction: column; font-size: 14px; gap: 6px; padding: 14px 10px; text-decoration: none; }
+
+.rmx-navitem:hover { background: var(--ark-interaction-tertiary-default); }
+
+.rmx-navitem--active { background: var(--ark-interaction-tertiary-default); }
+
 .rmx-logo { margin: 0; line-height: 0; }
 
 .rmx-logo img { width: 110px; height: 16.33px; }

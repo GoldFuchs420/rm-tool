@@ -41,7 +41,33 @@
     if (wasConfigured && serverChanged) location.reload();
   }
 
+  /* Burger-Menue links vom reMarkable-Logo: Liste mit Dateimanager und
+     Literatur (Icon + Bezeichnung untereinander). Schliessen per Klick
+     ausserhalb oder Escape. */
+  function mountMenu() {
+    const burger = document.getElementById("navburger");
+    const menu = document.getElementById("navmenu");
+    if (!burger || !menu) return;
+    burger.addEventListener("click", function (e) {
+      e.stopPropagation();
+      const open = !menu.hidden;
+      menu.hidden = open;
+      burger.setAttribute("aria-expanded", open ? "false" : "true");
+    });
+    document.addEventListener("click", function (e) {
+      if (menu.hidden || menu.contains(e.target) || burger.contains(e.target)) return;
+      menu.hidden = true;
+      burger.setAttribute("aria-expanded", "false");
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape" || menu.hidden) return;
+      menu.hidden = true;
+      burger.setAttribute("aria-expanded", "false");
+    });
+  }
+
   function mount() {
+    mountMenu();
     // Als ERSTES Kind von .rmx-container eingehängt (nicht als
     // Geschwister von <main>): dadurch erbt das Panel automatisch
     // exakt dieselbe max-width/Zentrierung/responsive Seitenränder wie
