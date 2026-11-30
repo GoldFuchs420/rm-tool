@@ -55,7 +55,7 @@
     const langs = (window.RMX && window.RMX.langs) || LT.langs;
     host.innerHTML = '<div class="ark-select rmx-lang"><select id="lang-select" aria-label="Language" title="Language">' +
       langs.map(function (l) {
-        return '<option value="' + l[0] + '" title="' + l[1] + '"' + (l[0] === lang() ? ' selected' : '') + '>' + l[0].toUpperCase() + '</option>';
+        return '<option value="' + l[0] + '"' + (l[0] === lang() ? ' selected' : '') + '>' + l[1] + '</option>';
       }).join('') + '</select></div>';
     host.querySelector('#lang-select').addEventListener('change', function (e) {
       if (window.RMX && window.RMX.setLang) window.RMX.setLang(e.target.value);
@@ -243,6 +243,8 @@
 
   function renderSources(body) {
     body.appendChild(el('p', { class: 'lit-hint', text: ht('src_raw_saved') }));
+    if (!state.srcType) state.srcType = 'all';
+    if (!state.srcSort) state.srcSort = 'added';
 
     /* Suche: filtert Titel, Autor:innen, DOI/ISBN/URL, Jahr. */
     const searchWrap = el('div', { class: 'lit-bar lit-searchbar' });
@@ -251,12 +253,44 @@
     searchWrap.appendChild(search);
     body.appendChild(searchWrap);
 
+    /* Filter wie im Dateimanager, zugeschnitten: Typ + Sortierung (ark-Design). */
+    const filters = el('div', { class: 'lit-filters' });
+    const mkSel = function (options, value, onSet, aria) {
+      const wrap = el('div', { class: 'ark-select' });
+      const sel = el('select', { 'aria-label': aria });
+      options.forEach(function (o) {
+        const op = document.createElement('option');
+        op.value = o.value; op.textContent = o.label;
+        if (o.value === value) op.selected = true;
+        sel.appendChild(op);
+      });
+      sel.addEventListener('change', function () { onSet(sel.value); renderSourceList(); });
+      wrap.appendChild(sel);
+      return wrap;
+    };
+    filters.appendChild(mkSel([
+      { value: 'all', label: t('src_type_all') },
+      { value: 'article', label: t('src_type_article') },
+      { value: 'book', label: t('src_type_book') }
+    ], state.srcType, function (v) { state.srcType = v; }, t('src_filter_type')));
+    filters.appendChild(mkSel([
+      { value: 'added', label: t('src_sort_added') },
+      { value: 'year_desc', label: t('src_sort_year_desc') },
+      { value: 'year_asc', label: t('src_sort_year_asc') },
+      { value: 'title', label: t('src_sort_title') }
+    ], state.srcSort, function (v) { state.srcSort = v; }, t('src_filter_sort')));
+    body.appendChild(filters);
+
     const bar = el('div', { class: 'lit-bar' });
     const input = el('input', { class: 'lit-input lit-input--grow', placeholder: t('src_search_ph') });
     const fetchBtn = el('button', { class: 'lit-btn', text: t('src_fetch'), onclick: function () { fetchMetadata(input.value); } });
     const manualBtn = el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_manual'), onclick: function () { state.editorSource = DT.blankSource(); render(); } });
     bar.appendChild(input); bar.appendChild(fetchBtn); bar.appendChild(manualBtn);
     body.appendChild(bar);
+    const suggestBox = el('div', { class: 'lit-suggest' });
+    suggestBox.setAttribute('style', 'display:none');
+    body.appendChild(suggestBox);
+    wireSuggestions(input, suggestBox);
 
     if (state.editorSource) body.appendChild(renderSourceEditor());
     body.appendChild(el('div', { id: 'lit-source-list' }));
@@ -269,13 +303,17 @@
     if (!host) return;
     clear(host);
     const q = state.query.trim().toLowerCase();
-    const filtered = !q ? state.sources : state.sources.filter(function (s) {
+    let filtered = !q ? state.sources.slice() : state.sources.filter(function (s) {
       const hay = [
         s.title, s.year, s.doi, s.isbn, s.url, s.container_title, s.publisher,
         (s.authors || []).map(function (a) { return a.family + ' ' + a.given; }).join(' ')
       ].filter(Boolean).join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
     });
+    if (state.srcType && state.srcType !== 'all') filtered = filtered.filter(function (s) { return s.type === state.srcType; });
+    if (state.srcSort === 'year_desc') filtered.sort(function (a, b) { return (b.year || 0) - (a.year || 0); });
+    else if (state.srcSort === 'year_asc') filtered.sort(function (a, b) { return (a.year || 0) - (b.year || 0); });
+    else if (state.srcSort === 'title') filtered.sort(function (a, b) { return String(a.title || '').localeCompare(String(b.title || '')); });
     if (!state.sources.length) {
       host.appendChild(el('p', { class: 'lit-empty', text: t('src_empty') }));
     } else if (!filtered.length) {
@@ -311,6 +349,63 @@
   }
 
   /** DOI/ISBN/URL erkennen und die Metadaten in den Editor uebernehmen. */
+  /* Live-Vorschläge: freie Titelsuche über die Crossref-API (DOI/ISBN/URL
+     werden weiterhin direkt aufgelöst). */
+  let suggestTimer = null, suggestAbort = null;
+  function wireSuggestions(input, box) {
+    input.addEventListener('input', function () {
+      const q = input.value.trim();
+      if (suggestTimer) clearTimeout(suggestTimer);
+      if (suggestAbort) { try { suggestAbort.abort(); } catch (e) { /* ignorieren */ } suggestAbort = null; }
+      if (q.length < 3 || /^https?:\/\//i.test(q) || DT.findDois(q).length || DT.findIsbns(q).length) { box.style.display = 'none'; return; }
+      suggestTimer = setTimeout(function () { runSuggestions(q, box, input); }, 450);
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); box.style.display = 'none'; fetchMetadata(input.value); }
+    });
+  }
+
+  async function runSuggestions(q, box, input) {
+    box.innerHTML = '';
+    box.style.display = '';
+    box.appendChild(el('p', { class: 'lit-suggest-sub', text: t('src_suggest_searching') }));
+    try {
+      suggestAbort = new AbortController();
+      const url = 'https://api.crossref.org/works?rows=6&select=DOI,title,author,issued,container-title&query.bibliographic=' + encodeURIComponent(q);
+      const res = await fetch(url, { signal: suggestAbort.signal, headers: { Accept: 'application/json' } });
+      const data = await res.json();
+      const items = ((data && data.message && data.message.items) || []);
+      box.innerHTML = '';
+      if (!items.length) { box.appendChild(el('p', { class: 'lit-suggest-sub', text: t('no_results') })); return; }
+      items.forEach(function (it) {
+        const title = (it.title && it.title[0]) || it.DOI;
+        const authors = (it.author || []).slice(0, 3).map(function (a) { return a.family || a.given || ''; }).filter(Boolean).join(', ');
+        const year = it.issued && it.issued['date-parts'] && it.issued['date-parts'][0] && it.issued['date-parts'][0][0];
+        const sub = [authors, year, (it['container-title'] || [])[0]].filter(Boolean).join(' · ');
+        const item = el('button', { type: 'button', class: 'lit-suggest-item' });
+        item.appendChild(el('span', { class: 'lit-suggest-title', text: title }));
+        if (sub) item.appendChild(el('span', { class: 'lit-suggest-sub', text: sub }));
+        item.addEventListener('click', async function () {
+          box.style.display = 'none';
+          input.value = it.DOI;
+          toast(t('det_doi_found', { doi: it.DOI }));
+          try {
+            state.editorSource = await DT.resolveDoi(it.DOI);
+          } catch (err) {
+            state.editorSource = DT.blankSource();
+            state.editorSource.title = title;
+            state.editorSource.doi = it.DOI;
+          }
+          render();
+        });
+        box.appendChild(item);
+      });
+    } catch (e) {
+      box.innerHTML = '';
+      box.style.display = 'none';
+    }
+  }
+
   async function fetchMetadata(input) {
     const value = String(input || '').trim();
     if (!value) return;
@@ -487,7 +582,7 @@
       saveProject();
     });
     hero.appendChild(titleInp);
-    const langName = ((LT.langs || []).filter(function (l) { return l[0] === p.language; })[0] || ['', p.language])[1];
+    const langName = ((((window.RMX && window.RMX.langs) || LT.langs) || []).filter(function (l) { return l[0] === p.language; })[0] || ['', p.language])[1];
     const chips = el('div', { class: 'lit-chips' });
     const chip = function (label, value) {
       chips.appendChild(el('span', { class: 'lit-chip', text: label + ': ' + value }));
