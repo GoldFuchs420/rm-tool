@@ -35,7 +35,7 @@
   function today() { return new Date().toISOString().slice(0, 10); }
 
   function newNode(title, level) {
-    return { id: 'node_' + uuid().slice(0, 8), title: title || '', level: level || 1, items: [] };
+    return { id: 'node_' + uuid().slice(0, 8), title: title || '', level: level === undefined || level === null ? 1 : level, items: [] };
   }
 
   function newItem(type, ref, extra) {

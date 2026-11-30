@@ -380,7 +380,7 @@ checkAsync("Markdown: manuelle Reihenfolge wird respektiert", async function () 
 
 /* ---------- 9. lit-i18n ---------- */
 console.log("\n[9] lit-i18n");
-const LT = sandbox_get(sbx, "RMXLitT");
+const LT = sbx.RMXLitT;
 
 check("Paritaet: 5 Sprachen und identische Platzhalter pro Schluessel", function () {
   const ph = function (s) { return (s.match(/\{[A-Za-z0-9_]+\}/g) || []).sort().join("|"); };
