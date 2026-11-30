@@ -48,7 +48,7 @@
         const num = P.decimalNumber(indexPath);
         const line = num + ' ' + node.title;
         toc.push(line);
-        blocks.body.push({ kind: 'h', level: node.level, text: line });
+        blocks.body.push({ kind: 'h', level: node.level, text: line, page_break: !!node.page_break });
       } else if (it.type === 'document') {
         const meta = project.documents[it.ref] || {};
         const label = meta.label || it.ref;
@@ -75,6 +75,12 @@
         } else {
           blocks.body.push({ kind: 'p', text: cite, item: it });
         }
+      } else if (it.type === 'text') {
+        /* Text-Block: Absaetze durch Leerzeile getrennt, ohne Einrueckung. */
+        String(it.text || '').split(/\n\n+/).forEach(function (para) {
+          const trimmed = para.trim();
+          if (trimmed) blocks.body.push({ kind: 'p', text: trimmed, item: it });
+        });
       }
     });
 
@@ -224,6 +230,7 @@
     function newPage() {
       page = doc.addPage([PAGE_W, PAGE_H]);
       y = PAGE_H - MARGIN;
+      pageHasContent = false;
     }
     function ensure(h) {
       if (!page || y - h < MARGIN + 24) newPage();
@@ -234,6 +241,7 @@
         page.drawText(l, { x: x + (indent || 0), y: y - size, size: size, font: font, color: PDFLib.rgb(0.1, 0.1, 0.1) });
         y -= LEAD;
       });
+      pageHasContent = true;
     }
 
     /* Titelseite: zaehlt als Seite, Seitenzahl default unsichtbar (15) */
@@ -247,23 +255,19 @@
       y -= isTitle ? 10 : 6;
     });
 
-    /* Frontmatter: Gliederung/Inhaltsverzeichnis, roemisch (15) */
-    if (b.toc.length) {
-      frontStart = doc.getPageCount();
-      newPage();
-      drawLines(['Gliederung'], serifBold, 16, MARGIN, 0);
-      y -= 8;
-      b.toc.forEach(function (line) {
-        drawLines(wrap(line, serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
-      });
-    }
-
-    /* Fließtext ab Kapitel 1: arabisch ab 1 (15) */
+    /* Fließtext ab Kapitel 1: arabisch ab 1 (15). Die Gliederung wird
+       NACH dem Fließtext eingefuegt — so kennt jedes Kapitel seine
+       Seitenzahl fuer die automatische Gliederung (15). */
+    const titlePages = 1; // Titelseite
+    const chapterPages = {};
+    let pageHasContent = false;
     bodyStart = doc.getPageCount();
     newPage();
     for (let i = 0; i < b.body.length; i++) {
       const blk = b.body[i];
       if (blk.kind === 'h') {
+        if (blk.page_break && pageHasContent) newPage(); // Kapitel-Seitenumbruch
+        if (chapterPages[blk.text] === undefined) chapterPages[blk.text] = doc.getPageCount() - titlePages;
         y -= 8;
         drawLines(wrap(blk.text, serifBold, blk.level <= 1 ? 15 : 13, PAGE_W - MARGIN * 2),
           serifBold, blk.level <= 1 ? 15 : 13, MARGIN, 0);
@@ -315,6 +319,39 @@
         drawLines(wrap(blk.text, serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
         y -= 4;
       }
+    }
+
+    /* Gliederung mit automatischen Seitenzahlen einfuegen (nach dem
+       Fließtext, vor der Literaturliste) (15). */
+    if (b.toc.length) {
+      const tocCap = Math.max(1, Math.floor((PAGE_H - 2 * MARGIN - 40) / 24));
+      const tocPages = Math.max(1, Math.ceil(b.toc.length / tocCap));
+      let tocTitle = 'Gliederung';
+      try {
+        const tv = window.RMXLitT.t('toc_title', null, project.language);
+        if (tv && tv !== 'toc_title') tocTitle = tv;
+      } catch (err) { /* Fallback unten */ }
+      for (let pi = 0; pi < tocPages; pi++) doc.insertPage(1 + pi, [PAGE_W, PAGE_H]);
+      const allPages = doc.getPages();
+      b.toc.forEach(function (line, li) {
+        const pg = allPages[1 + Math.floor(li / tocCap)];
+        if (!pg) return;
+        const yy = PAGE_H - MARGIN - (li % tocCap) * 24 - 40;
+        if (li % tocCap === 0) {
+          pg.drawText(tocTitle, { x: MARGIN, y: yy + 26, size: 16, font: serifBold, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+        }
+        pg.drawText(line, { x: MARGIN, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+        const num = chapterPages[line] === undefined ? '' : String(chapterPages[line]);
+        if (num) {
+          const w = serif.widthOfTextAtSize(num, BODY);
+          pg.drawText(num, { x: PAGE_W - MARGIN - w, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.35, 0.35, 0.35) });
+        }
+      });
+      frontStart = 1 + tocPages;
+      bodyStart = frontStart;
+    } else {
+      frontStart = 1;
+      bodyStart = 1;
     }
 
     /* Literaturliste: immer am Ende (4.5) */

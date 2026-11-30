@@ -189,3 +189,21 @@
 .lit-suggest-item:hover { background: rgba(0, 0, 0, .04); }
 .lit-suggest-title { font-weight: 600; font-size: 14px; }
 .lit-suggest-sub { font-size: 12px; color: rgba(0, 0, 0, .55); }
+
+/* ---------- Editor: Textblöcke, Umbruch, Add-Leiste, Mobile ---------- */
+.lit-textblock { width: 100%; text-indent: 0; text-align: left; line-height: 1.55; resize: vertical; min-height: 64px; }
+.lit-item--text { display: block; }
+.lit-node-pb { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; white-space: nowrap; cursor: pointer; }
+.lit-node-pb .lit-field-label { font-size: 12px; color: rgba(0, 0, 0, .55); }
+.lit-addbar { flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+@media (max-width: 640px) {
+  .lit-bar { flex-wrap: wrap; }
+  .lit-bar .lit-input--grow { flex: 1 1 100%; }
+  .lit-row-actions { flex-wrap: wrap; }
+  .lit-filters { width: 100%; }
+  .lit-filters .ark-select { flex: 1 1 140px; }
+  .lit-hero--view { padding: 24px 14px; }
+  .lit-grid { grid-template-columns: 1fr; }
+  .lit-node-head { flex-wrap: wrap; }
+  .lit-node-pb { margin-left: 0; }
+}

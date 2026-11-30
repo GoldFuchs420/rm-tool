@@ -782,6 +782,13 @@
         recordAndRender('rename_chapter', { node_id: node.id, old_title: node.title, new_title: titleInp.value });
       });
       head.appendChild(titleInp);
+      const pbLab = el('label', { class: 'lit-node-pb' });
+      const pcb = el('input', { type: 'checkbox' });
+      pcb.checked = !!node.page_break;
+      pcb.addEventListener('change', function () { node.page_break = pcb.checked; saveProject(); });
+      pbLab.appendChild(pcb);
+      pbLab.appendChild(el('span', { class: 'lit-field-label', text: t('chap_page_break') }));
+      head.appendChild(pbLab);
       head.appendChild(el('button', {
         class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('chap_delete'),
         onclick: function () {
@@ -804,6 +811,19 @@
       list.appendChild(dropZone(node, i + 1));
     });
     box.appendChild(list);
+    if (nodeId !== PR.ROOT_ID && !node.items.length) {
+      const addbar = el('div', { class: 'lit-bar lit-addbar' });
+      const add = function (type, ref) {
+        const item = PR.newItem(type, ref);
+        recordAndRender('add_item', { node_id: node.id, item: item, order: 0 });
+      };
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_text'), onclick: function () { add('text'); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_doc'), onclick: function () { pickDocument(function (doc) { add('document', doc.id); }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_image'), onclick: function () { pickDocument(function (doc) { add('image', doc.id); }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_citation'), onclick: function () { if (state.sources.length) add('citation', state.sources[0].id); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_sub'), onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
+      box.appendChild(addbar);
+    }
     return box;
   }
 
@@ -828,6 +848,13 @@
       const prof = state.profile;
       label = src ? F.inText(src, prof, it.page_ref) : '?';
       if (it.quote_text) label += ' \u201E' + it.quote_text.slice(0, 60) + (it.quote_text.length > 60 ? '\u2026' : '') + '\u201C';
+    } else if (it.type === 'text') {
+      const ta = el('textarea', { class: 'lit-input lit-input--area lit-textblock', placeholder: t('text_ph'), rows: '3' });
+      ta.value = it.text || '';
+      ta.addEventListener('change', function () { it.text = ta.value; saveProject(); });
+      wrap.appendChild(ta);
+      appendItemButtons(wrap, node, it, index);
+      return wrap;
     } else if (it.type === 'subchapter') {
       const child = PR.findNode(project, it.ref);
       wrap.appendChild(renderNode(project, it.ref, childIndexPath(project, it.ref)));
@@ -866,6 +893,7 @@
       const item = PR.newItem(type, ref);
       recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
     };
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), text: '+ ' + t('item_add_text'), onclick: function () { addAfter('text'); } }));
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), text: '+ ' + t('item_add_doc'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id); }); } }));
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), text: '+ ' + t('item_add_image'), onclick: function () { pickDocument(function (doc) { addAfter('image', doc.id); }); } }));
     actions.appendChild(el('button', {
