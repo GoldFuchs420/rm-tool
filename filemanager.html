@@ -6,35 +6,34 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>reMarkable</title>
     <!-- Original reMarkable design tokens, fonts and base styles (unchanged) -->
-    <link rel="stylesheet" href="/assets/index.css" />
+    <link rel="stylesheet" href="/assets/css/shared.css" />
     <!-- Extensions: tree view, selection, export / import dialogs -->
-    <link rel="stylesheet" href="/assets/app.css" />
-    <link rel="stylesheet" href="/shared/servers.css" />
+    <link rel="stylesheet" href="/assets/css/filemanager.css" />
     <!-- Literatur-Feature: eigene Styles + Texttabelle (der Hinweis-Schalter
          braucht nur die Texte, nicht die Literatur-Ansicht selbst) -->
-    <link rel="stylesheet" href="/assets/lit.css" />
-    <!-- Open-source libraries are bundled in /assets/vendor and loaded on demand by assets/js/util.js:
+    <link rel="stylesheet" href="/assets/css/lit.css" />
+    <!-- Open-source libraries are bundled in /assets/vendor and loaded on demand by assets/js/shared/util.js:
          pdf-lib (MIT, (c) 2019 Andrew Dillon), JSZip (MIT, (c) 2009-2016 Stuart Knightley et al.),
          pako (MIT/Zlib, (c) 2014-2017 Vitaly Puzrin, Andrei Tuputcyn), marked (MIT, (c) 2018+ MarkedJS, (c) 2011-2018 Christopher Jeffrey),
          PDF.js (Apache-2.0, (c) Mozilla Foundation). See assets/vendor/THIRD_PARTY_NOTICES.txt -->
-    <script defer src="/shared/filename.js"></script>
-    <script defer src="/shared/servers.js"></script>
-    <script defer src="/assets/js/util.js"></script>
-    <script defer src="/assets/js/i18n.js"></script>
-    <script defer src="/assets/js/lit-i18n.js"></script>
-    <script defer src="/shared/lithints.js"></script>
-    <script defer src="/assets/js/api.js"></script>
-    <script defer src="/assets/js/rmx-bridge.js"></script>
-    <script defer src="/assets/js/rmdoc.js"></script>
-    <script defer src="/assets/js/archive.js"></script>
-    <script defer src="/assets/js/convert.js"></script>
-    <script defer src="/assets/js/textpdf.js"></script>
-    <script defer src="/assets/js/pdfview.js"></script>
-    <script defer src="/assets/js/preview.js"></script>
-    <script defer src="/assets/js/thumbs.js"></script>
-    <script defer src="/assets/js/outputs.js"></script>
-    <script defer src="/assets/js/import.js"></script>
-    <script defer src="/assets/js/app.js"></script>
+    <script defer src="/assets/js/shared/filename.js"></script>
+    <script defer src="/assets/js/shared/servers.js"></script>
+    <script defer src="/assets/js/shared/util.js"></script>
+    <script defer src="/assets/js/shared/i18n.js"></script>
+    <script defer src="/assets/js/lit/lit-i18n.js"></script>
+    <script defer src="/assets/js/shared/lithints.js"></script>
+    <script defer src="/assets/js/shared/api.js"></script>
+    <script defer src="/assets/js/shared/rmx-bridge.js"></script>
+    <script defer src="/assets/js/file/rmdoc.js"></script>
+    <script defer src="/assets/js/file/archive.js"></script>
+    <script defer src="/assets/js/file/convert.js"></script>
+    <script defer src="/assets/js/file/textpdf.js"></script>
+    <script defer src="/assets/js/file/pdfview.js"></script>
+    <script defer src="/assets/js/file/preview.js"></script>
+    <script defer src="/assets/js/file/thumbs.js"></script>
+    <script defer src="/assets/js/file/outputs.js"></script>
+    <script defer src="/assets/js/file/import.js"></script>
+    <script defer src="/assets/js/file/app.js"></script>
   </head>
   <body data-theme="light-neutral">
     <header id="header" class="rmx-header">
@@ -75,3 +74,4 @@
     <noscript><p style="padding:100px 32px">This page needs JavaScript.</p></noscript>
   </body>
 </html>
+

@@ -91,7 +91,7 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   Ampel-Status (grün / pulsierend = verbinde / rot).
 - **Basic-Auth-Login inline in der Serverliste** (alternativ der Browser-Dialog),
   Knöpfe zum Kopieren der Adresse und zum Öffnen im neuen Tab.
-- Eine gemeinsame Komponente (`shared/servers.js`) für Popup und Dateimanager —
+- Eine gemeinsame Komponente (`assets/js/shared/servers.js`) für Popup und Dateimanager —
   identisches Verhalten ohne doppelten Code.
 
 ---
@@ -179,3 +179,4 @@ ohne dass die Handschrift das Tablet verlassen muss. Der Code ist
 weitestgehend `const`/`let`-modern, ohne Build-Schritt und mit zwei
 selbstlaufenden Testsuiten gesichert — zum Ausprobieren genügen Ordner laden
 und Entwicklermodus.
+
