@@ -149,3 +149,4 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 .rmx-litcite-grid { display: grid; gap: 8px; margin: 10px 0; }
 .rmx-litcite-grid label { color: var(--ark-text-muted); display: grid; font-size: .75rem; gap: 2px; }
 .rmx-litcite-grid input { width: 100%; }
+.rmx-litcite { display: grid; gap: 8px; }
