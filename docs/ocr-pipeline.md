@@ -179,6 +179,7 @@ laufen.
 
 | Punkt | Wie klären |
 |---|---|
+| Stufe 4: Zeichensatz-Reihenfolge (`IAM_ALPHABET`) | Bekanntes Testwort (z. B. „TEST" in Blockschrift) erkennen lassen; bei erkennbar verschobener Ausgabe Reihenfolge aus dem `xournalpp_htr`-Trainingscode nachrecherchieren |
 | Stufe 5: Ebenennamen | `doc.pages[0].layers.map(l => l.name)` gegen echte Daten prüfen; fehlen Namen, Fallback-Indizes (`formulaLayerIndex`/`imageLayerIndex`) nutzen |
 | Stufe 6: `ink-on/core` | Dateien liegen im Repo (`core/index.js` + `core/chunks/`); Formel-Stufe gegen eine echte Formel testen |
 
@@ -219,7 +220,7 @@ laufen.
 | 1 | `.rm`-Parser (via `remarkable-rm`) | ✅ Code im Repo |
 | 2 | Zeilen-/Wort-Segmentierung | ✅ Code im Repo |
 | 3 | DE·HTR-Integration (Deutsch, zeilenbasiert) | ✅ Code im Repo |
-| 4 | SimpleHTR-Integration (Englisch, wortbasiert) | ✅ Tensor-Namen, Zeichensatz und Blank-Position (letzte Klasse) verifiziert |
+| 4 | SimpleHTR-Integration (Englisch, wortbasiert) | ⚠️ Zeichensatz-Reihenfolge zu verifizieren (Tensor-Namen geprüft) |
 | 5 | Bereichs-Markierung + Bild-Extraktion | ⚠️ Ebenennamen-Annahme zu verifizieren |
 | 6 | CoMER/`ink-on` (Formeln → LaTeX) + Markdown | ⚠️ Formel-Stufe gegen echte Formeln testen |
 | — | Transcript-Export (`ocr-export.js`) | ✅ Code im Repo; DE-Transkription End-to-End bestätigt; MD/PDF-Download + reMarkable-Upload im Dialog |
