@@ -10,6 +10,9 @@
     <!-- Extensions: tree view, selection, export / import dialogs -->
     <link rel="stylesheet" href="/assets/app.css" />
     <link rel="stylesheet" href="/shared/servers.css" />
+    <!-- Literatur-Feature: eigene Styles + Texttabelle (der Hinweis-Schalter
+         braucht nur die Texte, nicht die Literatur-Ansicht selbst) -->
+    <link rel="stylesheet" href="/assets/lit.css" />
     <!-- Open-source libraries are bundled in /assets/vendor and loaded on demand by assets/js/util.js:
          pdf-lib (MIT, (c) 2019 Andrew Dillon), JSZip (MIT, (c) 2009-2016 Stuart Knightley et al.),
          pako (MIT/Zlib, (c) 2014-2017 Vitaly Puzrin, Andrei Tuputcyn), marked (MIT, (c) 2018+ MarkedJS, (c) 2011-2018 Christopher Jeffrey),
@@ -18,6 +21,8 @@
     <script defer src="/shared/servers.js"></script>
     <script defer src="/assets/js/util.js"></script>
     <script defer src="/assets/js/i18n.js"></script>
+    <script defer src="/assets/js/lit-i18n.js"></script>
+    <script defer src="/shared/lithints.js"></script>
     <script defer src="/assets/js/api.js"></script>
     <script defer src="/assets/js/rmx-bridge.js"></script>
     <script defer src="/assets/js/rmdoc.js"></script>
@@ -36,7 +41,10 @@
       <a href="/#/" class="ark-link" data-rmx-home>
         <h1 class="rmx-logo"><img alt="reMarkable" src="/assets/rm_logo.svg" width="110" height="16" /></h1>
       </a>
-      <div class="rmx-hdr-tools"><div id="langsel"></div></div>
+      <div class="rmx-hdr-tools">
+        <a href="/literature.html" style="font-size:14px; margin-right:8px; color:inherit;">Literatur</a>
+        <div id="langsel"></div>
+      </div>
     </header>
 
     <main class="rmx-main">
