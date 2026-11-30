@@ -242,6 +242,8 @@ function main() {
   console.log('');
   if (unused.length || undefinedCalls.length) {
     console.error('usage: FEHLER — ' + unused.length + ' ungenutzte Deklaration(en), ' + undefinedCalls.length + ' undefinierte(r) Aufruf(e)');
+    const all = unused.concat(undefinedCalls);
+    console.log('::error title=usage: Funde (' + all.length + ')::' + all.slice(0, 60).join(' | ').replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A'));
     process.exit(1);
   }
   console.log('usage: OK');
