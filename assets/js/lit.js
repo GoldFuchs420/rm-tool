@@ -1,0 +1,1024 @@
+/*
+ * Literatur-Feature, Ansicht literature.html (Anforderungsdokument Abschnitte
+ * 4-15). Drei Tabs: Quellen, Projekte, Stile — analog zum Dateimanager eine
+ * eigene Seite, damit die bestehenden Ansichten unangetastet bleiben.
+ *
+ * Alle aendernden Aktionen laufen ueber recordAndRender(): Op aufzeichnen
+ * (History, Abschnitt 13), Projekt atomar speichern, Konsistenzcheck
+ * (Abschnitt 12) und Neuzeichnen. Undo/Redo sind Buttons in der Kopfzeile
+ * des Projekt-Tabs.
+ *
+ * Bewusst so gehalten wie der Rest der Erweiterung: Vanilla JS, IIFE,
+ * keine Abhaenigkeiten ausser den eigenen Modulen und RMX.api/util.
+ */
+(function () {
+  'use strict';
+  const R = (window.RMXLit = window.RMXLit || {});
+  const S = R.store, F = R.format, DT = R.detect, ST = R.styles,
+    PR = R.project, HI = R.history, CK = R.check, EX = R.export;
+  const LT = window.RMXLitT;
+  const t = function (key, vars, langOverride) { return LT.t(key, vars, langOverride); };
+  /** Hinweis: erscheint nur, wenn der Hinweis-Schalter aktiv ist (Abschnitt 16). */
+  const ht = function (key, vars) {
+    if (!window.RMXLitHints || !window.RMXLitHints.on()) return '';
+    return LT.t(key, vars, hintLang());
+  };
+  function hintLang() {
+    return state.project ? state.project.language : null;
+  }
+
+  const state = {
+    tab: 'sources',
+    sources: [],
+    projects: [],
+    profiles: [],
+    profile: null,
+    project: null,          // geoeffnetes Projekt
+    consistency: null,      // Ergebnis des Konsistenzchecks
+    refStatus: {},          // uuid -> ok | moved | missing
+    editorSource: null,     // Quelle im Editor
+    editorProfile: null,    // Profil im Editor (Stile-Tab)
+    expanded: {}            // node_id -> bool (Gliederung auf/zu)
+  };
+
+  /* ----------------------------- Hilfen ----------------------------- */
+
+  function el(tag, attrs, children) {
+    const e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'class') e.className = attrs[k];
+      else if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'html') e.innerHTML = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    });
+    (children || []).forEach(function (c) { if (c) e.appendChild(c); });
+    return e;
+  }
+
+  function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
+
+  function toast(msg) {
+    const box = document.getElementById('lit-toast');
+    if (!box) return;
+    const item = el('div', { class: 'lit-toast-item', text: msg });
+    box.appendChild(item);
+    setTimeout(function () { item.remove(); }, 4000);
+  }
+
+  function sourcesById() {
+    const map = {};
+    state.sources.forEach(function (s) { map[s.id] = s; });
+    return map;
+  }
+
+  /** Alle document-/image-UUIDs, die ein Projekt referenziert (4.1/4.2). */
+  function collectDocIds(project, kind) {
+    const ids = [];
+    PR.walkItems(project, function (it) {
+      if (it.type === kind && it.ref && ids.indexOf(it.ref) < 0) ids.push(it.ref);
+    });
+    (project.unassigned_pool[kind === 'document' ? 'documents' : 'images'] || []).forEach(function (id) {
+      if (ids.indexOf(id) < 0) ids.push(id);
+    });
+    return ids;
+  }
+
+  /* ----------------------------- Laden ----------------------------- */
+
+  async function loadAll() {
+    const srcFiles = await S.listDir(S.SRC_DIR);
+    state.sources = srcFiles.filter(function (f) { return f.data; }).map(function (f) { return f.data; });
+    state.profiles = await ST.loadAll();
+    const projDirs = await S.listDir(S.PROJ_DIR);
+    const seen = {};
+    state.projects = [];
+    for (let i = 0; i < projDirs.length; i++) {
+      const m = projDirs[i].name.match(/^([^/]+)\/project\.json$/);
+      if (!m || seen[m[1]]) continue;
+      seen[m[1]] = true;
+      state.projects.push(projDirs[i].data);
+    }
+    state.projects.sort(function (a, b) { return String(b.updated_at || '').localeCompare(String(a.updated_at || '')); });
+  }
+
+  async function openProject(id) {
+    const p = await S.readFile(S.projectPath(id));
+    if (!p) return;
+    state.project = p;
+    state.profile = profileOf(p);
+    await refreshStatus();
+    runChecks();
+    if (!state.expanded[PR.ROOT_ID]) state.expanded[PR.ROOT_ID] = true;
+    state.tab = 'projects';
+    render();
+  }
+
+  function profileOf(project) {
+    const want = (project.literature_list && project.literature_list.style_profile) || 'apa-7';
+    const hit = state.profiles.filter(function (p) { return p.name === want; })[0];
+    return hit || state.profiles[0] || ST.getBuiltin('apa-7');
+  }
+
+  /** Statuspruefung der Dokument-Referenzen live am Geraet (4.1). */
+  async function refreshStatus() {
+    const project = state.project;
+    if (!project) return;
+    const ids = collectDocIds(project, 'document').concat(collectDocIds(project, 'image'));
+    if (!ids.length) { state.refStatus = {}; return; }
+    const provider = {
+      exists: async function (uuid) {
+        try { return await deviceHas(uuid); } catch (e) { return false; }
+      },
+      folderOf: async function (uuid) {
+        try { return await folderOf(uuid); } catch (e) { return null; }
+      }
+    };
+    state.refStatus = await PR.checkReferences(project, provider);
+  }
+
+  /** uuid -> Pfad (Ordner), aus dem Live-Baum des Geraets. */
+  async function deviceIndex() {
+    const cache = deviceIndex._c;
+    if (cache) return cache;
+    const idx = {};
+    async function walk(folderId, path) {
+      const entries = await window.RMX.api.listFolder(folderId || '');
+      for (let i = 0; i < entries.length; i++) {
+        const e = entries[i];
+        const p = path ? path + '/' + (e.name || e.visible_name || '') : (e.name || e.visible_name || '');
+        if (e.type === 'Collection' || e.type === 'folder' || e.is_folder) {
+          await walk(e.id, p);
+        } else {
+          idx[e.id] = p;
+        }
+      }
+    }
+    await walk('', '');
+    deviceIndex._c = idx;
+    return idx;
+  }
+  async function deviceHas(uuid) { return !!(await deviceIndex())[uuid]; }
+  async function folderOf(uuid) {
+    const idx = await deviceIndex();
+    const p = idx[uuid];
+    return p ? p.split('/').slice(0, -1).join('/') || '/' : null;
+  }
+  function invalidateDeviceIndex() { deviceIndex._c = null; }
+
+  /* ----------------------- Konsistenz + Speichern ----------------------- */
+
+  function runChecks() {
+    const project = state.project;
+    if (!project) return;
+    const known = state.sources.map(function (s) { return s.id; });
+    state.consistency = CK.check(project, known);
+    // Dokument-Status in die Warnungen mischen (Hinweise bei moved, Warnung bei missing)
+    const moved = [], missing = [];
+    Object.keys(state.refStatus || {}).forEach(function (uuid) {
+      if (state.refStatus[uuid] === 'missing') missing.push(uuid);
+      if (state.refStatus[uuid] === 'moved') moved.push(uuid);
+    });
+    if (moved.length) state.consistency.warnings.push({ kind: 'doc_moved', source_id: moved.join(', ') });
+    if (missing.length) state.consistency.warnings.push({ kind: 'doc_missing', source_id: missing.join(', ') });
+    return state.consistency;
+  }
+
+  async function saveProject() {
+    await S.writeFile(S.projectPath(state.project.id), state.project);
+  }
+
+  /** Eine aendernde Aktion: Op aufzeichnen, speichern, pruefen, neu zeichnen. */
+  async function recordAndRender(op, fields) {
+    if (!state.project) return;
+    await HI.record(state.project, op, fields);
+    await saveProject();
+    runChecks();
+    render();
+  }
+
+  /* ----------------------------- Tabs ----------------------------- */
+
+  function render() {
+    const tabs = document.getElementById('lit-tabs');
+    clear(tabs);
+    [['sources', 'tab_sources'], ['projects', 'tab_projects'], ['styles', 'tab_styles']].forEach(function (pair) {
+      tabs.appendChild(el('button', {
+        class: 'lit-tab' + (state.tab === pair[0] ? ' lit-tab--active' : ''),
+        text: t(pair[1]),
+        onclick: function () { state.tab = pair[0]; render(); }
+      }));
+    });
+    const body = document.getElementById('lit-body');
+    clear(body);
+    if (state.tab === 'sources') renderSources(body);
+    else if (state.tab === 'projects') renderProjects(body);
+    else renderStyles(body);
+  }
+
+  /* ============================= Quellen ============================= */
+
+  function renderSources(body) {
+    body.appendChild(el('p', { class: 'lit-hint', text: ht('src_raw_saved') }));
+
+    const bar = el('div', { class: 'lit-bar' });
+    const input = el('input', { class: 'lit-input lit-input--grow', placeholder: t('src_search_ph') });
+    const fetchBtn = el('button', { class: 'lit-btn', text: t('src_fetch'), onclick: function () { fetchMetadata(input.value); } });
+    const manualBtn = el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_manual'), onclick: function () { state.editorSource = DT.blankSource(); render(); } });
+    bar.appendChild(input); bar.appendChild(fetchBtn); bar.appendChild(manualBtn);
+    body.appendChild(bar);
+
+    if (state.editorSource) body.appendChild(renderSourceEditor());
+
+    const list = el('div', { class: 'lit-list' });
+    if (!state.sources.length) {
+      list.appendChild(el('p', { class: 'lit-empty', text: t('src_empty') }));
+    }
+    state.sources.forEach(function (s) {
+      list.appendChild(renderSourceRow(s));
+    });
+    body.appendChild(list);
+    body.appendChild(el('p', { class: 'lit-count', text: t('src_count', { n: state.sources.length }) }));
+  }
+
+  function renderSourceRow(s) {
+    const label = s.authors && s.authors.length
+      ? F.namesBibliography(s.authors, state.profiles[0] || ST.getBuiltin('apa-7'), 'apa')
+      : F.shortTitle(s);
+    const row = el('div', { class: 'lit-row' });
+    row.appendChild(el('span', { class: 'lit-row-main', text: (label ? label + ' ' : '') + (s.year ? '(' + s.year + ')' : '') }));
+    row.appendChild(el('span', { class: 'lit-row-sub', text: (s.doi ? 'DOI ' + s.doi : s.isbn ? 'ISBN ' + s.isbn : s.url || '') }));
+    const actions = el('span', { class: 'lit-row-actions' });
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('src_edit'), onclick: function () { state.editorSource = JSON.parse(JSON.stringify(s)); render(); } }));
+    actions.appendChild(el('button', {
+      class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('src_delete'),
+      onclick: async function () {
+        if (!window.confirm(t('confirm_delete'))) return;
+        await S.deleteFile(S.sourcePath(s.id));
+        await loadAll();
+        runChecks();
+        render();
+      }
+    }));
+    row.appendChild(actions);
+    return row;
+  }
+
+  /** DOI/ISBN/URL erkennen und die Metadaten in den Editor uebernehmen. */
+  async function fetchMetadata(input) {
+    const value = String(input || '').trim();
+    if (!value) return;
+    toast(t('det_fetching'));
+    try {
+      let source;
+      if (/^https?:\/\//i.test(value)) {
+        source = await DT.detectFromUrl(value);
+      } else {
+        const dois = DT.findDois(value);
+        const isbns = DT.findIsbns(value);
+        if (dois.length) {
+          toast(t('det_doi_found', { doi: dois[0] }));
+          source = await DT.resolveDoi(dois[0]);
+        } else if (isbns.length) {
+          toast(t('det_isbn_found', { isbn: isbns[0] }));
+          source = await DT.resolveIsbn(isbns[0]);
+        } else {
+          toast(t('det_no_match'));
+          return;
+        }
+      }
+      if (source) {
+        state.editorSource = source;
+        render();
+      } else {
+        toast(t('det_no_match'));
+      }
+    } catch (e) {
+      toast(t('det_no_match'));
+    }
+  }
+
+  function renderSourceEditor() {
+    const s = state.editorSource;
+    const box = el('div', { class: 'lit-editor' });
+    const field = function (labelKey, key, ph) {
+      const wrap = el('label', { class: 'lit-field' });
+      wrap.appendChild(el('span', { class: 'lit-field-label', text: t(labelKey) }));
+      const inp = el('input', { class: 'lit-input', value: s[key] == null ? '' : s[key] });
+      inp.addEventListener('input', function () { s[key] = inp.value || null; });
+      if (ph) inp.setAttribute('placeholder', ph);
+      wrap.appendChild(inp);
+      return wrap;
+    };
+    const authorsWrap = el('label', { class: 'lit-field' });
+    authorsWrap.appendChild(el('span', { class: 'lit-field-label', text: t('src_authors') }));
+    const authorsInp = el('textarea', { class: 'lit-input lit-input--area', placeholder: t('src_authors_ph'), rows: '3' });
+    authorsInp.value = (s.authors || []).map(function (a) { return a.family + ', ' + (a.given || ''); }).join('\n');
+    authorsInp.addEventListener('input', function () { s.authors = DT.normAuthors(authorsInp.value.split('\n')); });
+    authorsWrap.appendChild(authorsInp);
+    box.appendChild(authorsWrap);
+
+    box.appendChild(field('src_title', 'title'));
+    box.appendChild(field('src_year', 'year'));
+    box.appendChild(field('src_container', 'container_title'));
+    box.appendChild(field('src_publisher', 'publisher'));
+    const grid = el('div', { class: 'lit-grid' });
+    grid.appendChild(field('src_volume', 'volume'));
+    grid.appendChild(field('src_issue', 'issue'));
+    grid.appendChild(field('src_pages', 'pages'));
+    grid.appendChild(field('src_doi', 'doi'));
+    grid.appendChild(field('src_isbn', 'isbn'));
+    grid.appendChild(field('src_url', 'url'));
+    box.appendChild(grid);
+
+    const actions = el('div', { class: 'lit-bar' });
+    actions.appendChild(el('button', {
+      class: 'lit-btn', text: t('src_save'),
+      onclick: async function () {
+        if (!s.id) s.id = s.doi || s.isbn || PR.uuid();
+        s.updated_at = new Date().toISOString().slice(0, 10);
+        await S.writeFile(S.sourcePath(s.id), s);
+        state.editorSource = null;
+        await loadAll();
+        runChecks();
+        toast(t('source_saved'));
+        render();
+      }
+    }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { state.editorSource = null; render(); } }));
+    box.appendChild(actions);
+    return box;
+  }
+
+  /* ============================= Projekte ============================= */
+
+  function renderProjects(body) {
+    if (!state.project) return renderProjectList(body);
+    renderProjectView(body);
+  }
+
+  function renderProjectList(body) {
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', {
+      class: 'lit-btn', text: t('proj_new'),
+      onclick: async function () {
+        const p = PR.newProject(t('proj_new'));
+        await S.writeFile(S.projectPath(p.id), p);
+        await loadAll();
+        openProject(p.id);
+      }
+    }));
+    body.appendChild(bar);
+    const list = el('div', { class: 'lit-list' });
+    if (!state.projects.length) list.appendChild(el('p', { class: 'lit-empty', text: t('proj_empty') }));
+    state.projects.forEach(function (p) {
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: p.title }));
+      row.appendChild(el('span', { class: 'lit-row-sub', text: p.updated_at || '' }));
+      const actions = el('span', { class: 'lit-row-actions' });
+      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('proj_open'), onclick: function () { openProject(p.id); } }));
+      actions.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('proj_delete'),
+        onclick: async function () {
+          if (!window.confirm(t('confirm_delete'))) return;
+          await S.deleteFile(S.projectPath(p.id));
+          await S.deleteFile(S.historyPath(p.id));
+          await loadAll();
+          render();
+        }
+      }));
+      row.appendChild(actions);
+      list.appendChild(row);
+    });
+    body.appendChild(list);
+  }
+
+  function renderProjectView(body) {
+    const p = state.project;
+    const head = el('div', { class: 'lit-bar' });
+    const titleInp = el('input', { class: 'lit-input lit-input--grow', value: p.title });
+    titleInp.addEventListener('change', function () { p.title = titleInp.value; saveProject(); });
+    head.appendChild(titleInp);
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('proj_delete'), onclick: function () { state.project = null; render(); } }));
+    body.appendChild(head);
+
+    body.appendChild(renderConsistency());
+    body.appendChild(renderSettings());
+    body.appendChild(renderOutline());
+    body.appendChild(renderPool());
+    body.appendChild(renderLitList());
+    body.appendChild(renderExportBar());
+  }
+
+  function renderConsistency() {
+    const c = state.consistency;
+    if (!c) return el('div', {});
+    const box = el('div', { class: 'lit-checks' + (c.ok ? ' lit-checks--ok' : ' lit-checks--err') });
+    c.errors.forEach(function (e) {
+      box.appendChild(el('p', { class: 'lit-check lit-check--err', text: t(e.kind === 'source_missing' ? 'ck_error_missing' : 'ck_error_cited', { ids: e.source_id }) }));
+    });
+    c.warnings.forEach(function (w) {
+      const key = w.kind === 'listed_not_cited' ? 'ck_warn_listed'
+        : w.kind === 'doc_missing' ? 'ck_warn_doc_missing'
+          : w.kind === 'doc_moved' ? 'ck_warn_doc_moved' : 'ck_warn_listed';
+      box.appendChild(el('p', { class: 'lit-check lit-check--warn', text: t(key, { ids: w.source_id }) }));
+    });
+    if (!c.errors.length && !c.warnings.length) {
+      box.appendChild(el('p', { class: 'lit-check lit-check--ok', text: t('ck_ok') }));
+    }
+    return box;
+  }
+
+  function renderSettings() {
+    const p = state.project;
+    const box = el('details', { class: 'lit-settings' });
+    box.appendChild(el('summary', { text: t('proj_settings') }));
+    const grid = el('div', { class: 'lit-grid' });
+
+    const select = function (labelKey, value, options, onSet) {
+      const wrap = el('label', { class: 'lit-field' });
+      wrap.appendChild(el('span', { class: 'lit-field-label', text: t(labelKey) }));
+      const sel = el('select', { class: 'lit-input' });
+      options.forEach(function (o) {
+        const opt = el('option', { value: o.value, text: o.label });
+        if (o.value === value) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', function () { onSet(sel.value); saveProject(); });
+      wrap.appendChild(sel);
+      return wrap;
+    };
+
+    grid.appendChild(select('proj_enum', p.enumeration_style, [
+      { value: 'letters', label: t('proj_enum_letters') },
+      { value: 'numbers', label: t('proj_enum_numbers') }
+    ], function (v) { p.enumeration_style = v; }));
+    grid.appendChild(select('proj_language', p.language,
+      LT.LANGS.map(function (l) { return { value: l[0], label: l[1] }; }),
+      function (v) { p.language = v; }));
+    grid.appendChild(select('proj_font', p.font, [
+      { value: 'EB Garamond', label: 'EB Garamond' },
+      { value: 'Times New Roman', label: 'Times New Roman' },
+      { value: 'Arial', label: 'Arial' },
+      { value: 'Courier New', label: 'Courier New' }
+    ], function (v) { p.font = v; }));
+
+    const pn = p.page_numbering || {};
+    grid.appendChild(select('num_front', pn.front_matter_style, [
+      { value: 'roman', label: t('num_roman') }, { value: 'arabic', label: t('num_arabic') }
+    ], function (v) { p.page_numbering.front_matter_style = v; }));
+    grid.appendChild(select('num_body', pn.body_style, [
+      { value: 'arabic', label: t('num_arabic') }, { value: 'roman', label: t('num_roman') }
+    ], function (v) { p.page_numbering.body_style = v; }));
+
+    const visWrap = el('label', { class: 'lit-field lit-field--check' });
+    const vis = el('input', { type: 'checkbox' });
+    vis.checked = !!pn.titlepage_visible;
+    vis.addEventListener('change', function () { p.page_numbering.titlepage_visible = vis.checked; saveProject(); });
+    visWrap.appendChild(vis);
+    visWrap.appendChild(el('span', { class: 'lit-field-label', text: t('num_titlepage_visible') }));
+    grid.appendChild(visWrap);
+
+    grid.appendChild(styleSelect());
+    box.appendChild(grid);
+
+    /* Titelseite (14) */
+    const tpBox = el('fieldset', { class: 'lit-titlepage' });
+    tpBox.appendChild(el('legend', { text: t('proj_titlepage') }));
+    const tp = p.titlepage.fields;
+    [['tp_title', 'title'], ['tp_author', 'author'], ['tp_course', 'course'], ['tp_advisor', 'advisor'], ['tp_date', 'date']].forEach(function (pair) {
+      const wrap = el('label', { class: 'lit-field' });
+      wrap.appendChild(el('span', { class: 'lit-field-label', text: t(pair[0]) }));
+      const inp = el('input', { class: 'lit-input', value: tp[pair[1]] || '' });
+      inp.addEventListener('change', function () { tp[pair[1]] = inp.value; saveProject(); });
+      wrap.appendChild(inp);
+      tpBox.appendChild(wrap);
+    });
+    box.appendChild(tpBox);
+    return box;
+  }
+
+  function styleSelect() {
+    const p = state.project;
+    const wrap = el('label', { class: 'lit-field' });
+    wrap.appendChild(el('span', { class: 'lit-field-label', text: t('lit_style') }));
+    const sel = el('select', { class: 'lit-input' });
+    state.profiles.forEach(function (prof) {
+      const opt = el('option', { value: prof.name, text: prof.name + (prof.built_in ? ' (' + t('style_builtin') + ')' : '') });
+      if (state.profile && prof.name === state.profile.name) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener('change', function () {
+      p.literature_list.style_profile = sel.value;
+      state.profile = profileOf(p);
+      saveProject();
+      render();
+    });
+    wrap.appendChild(sel);
+    return wrap;
+  }
+
+  /* --------------------------- Gliederung --------------------------- */
+
+  /** Dropfeld: Einfuegepunkt am Rand derselben Liste (4.2). */
+  function dropZone(node, index) {
+    const z = el('div', { class: 'lit-dropzone', 'data-drop': '1', text: t('drop_here') });
+    z.addEventListener('dragover', function (e) { e.preventDefault(); z.classList.add('lit-dropzone--over'); });
+    z.addEventListener('dragleave', function () { z.classList.remove('lit-dropzone--over'); });
+    z.addEventListener('drop', function (e) {
+      e.preventDefault();
+      z.classList.remove('lit-dropzone--over');
+      const itemId = e.dataTransfer.getData('text/lit-item');
+      const docId = e.dataTransfer.getData('text/lit-doc');
+      if (itemId) {
+        const loc = PR.findItemLocation(state.project, itemId);
+        if (!loc || loc.node.id !== node.id) return;            // Listenwechsel bewusst nicht unterstuetzt
+        recordAndRender('move_item', { item_id: itemId, node_id: node.id, from_order: loc.index, to_order: index });
+      } else if (docId) {
+        const item = PR.newItem('document', docId);
+        recordAndRender('add_item', { node_id: node.id, item: item, order: index });
+      }
+    });
+    return z;
+  }
+
+  function renderOutline() {
+    const p = state.project;
+    const box = el('div', { class: 'lit-outline' });
+    const bar = el('div', { class: 'lit-bar' });
+    const chapInput = el('input', { class: 'lit-input', placeholder: t('chap_title_ph') });
+    bar.appendChild(chapInput);
+    bar.appendChild(el('button', {
+      class: 'lit-btn', text: t('chap_add'),
+      onclick: function () {
+        if (!chapInput.value.trim()) return;
+        const root = PR.findNode(p, PR.ROOT_ID);
+        recordAndRender('add_node', {
+          node_id: 'node_' + PR.uuid().slice(0, 8),
+          title: chapInput.value.trim(),
+          level: 1,
+          parent_id: PR.ROOT_ID,
+          order: root.items.length
+        });
+      }
+    }));
+    box.appendChild(bar);
+    box.appendChild(renderNode(p, PR.ROOT_ID, []));
+    return box;
+  }
+
+  function renderNode(project, nodeId, indexPath) {
+    const node = PR.findNode(project, nodeId);
+    if (!node) return el('div', {});
+    const box = el('div', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) });
+
+    if (nodeId !== PR.ROOT_ID) {
+      const head = el('div', { class: 'lit-node-head' });
+      head.appendChild(el('span', { class: 'lit-node-num', text: PR.decimalNumber(indexPath) }));
+      const titleInp = el('input', { class: 'lit-input lit-input--inline', value: node.title, 'aria-label': t('chap_rename') });
+      titleInp.addEventListener('change', function () {
+        recordAndRender('rename_chapter', { node_id: node.id, old_title: node.title, new_title: titleInp.value });
+      });
+      head.appendChild(titleInp);
+      head.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('chap_delete'),
+        onclick: function () {
+          if (!window.confirm(t('confirm_delete'))) return;
+          recordAndRender('delete_node', {
+            node_id: node.id,
+            parent_id: (PR.findParentNode(project, node.id) || {}).id || PR.ROOT_ID,
+            order: (PR.findParentNode(project, node.id) || { items: [] }).items.findIndex(function (it) { return it.type === 'subchapter' && it.ref === node.id; }),
+            node: JSON.parse(JSON.stringify(node))     // Snapshot fuer Undo (13)
+          });
+        }
+      }));
+      box.appendChild(head);
+    }
+
+    const list = el('div', { class: 'lit-items' });
+    list.appendChild(dropZone(node, 0));
+    node.items.forEach(function (it, i) {
+      list.appendChild(renderItem(project, node, it, i));
+      list.appendChild(dropZone(node, i + 1));
+    });
+    box.appendChild(list);
+    return box;
+  }
+
+  function renderItem(project, node, it, index) {
+    const wrap = el('div', { class: 'lit-item lit-item--' + it.type, draggable: 'true' });
+    wrap.addEventListener('dragstart', function (e) {
+      e.dataTransfer.setData('text/lit-item', it.id);
+      e.dataTransfer.effectAllowed = 'move';
+    });
+
+    let label = '';
+    if (it.type === 'document') {
+      const meta = project.documents[it.ref] || {};
+      const st = it.status || 'ok';
+      label = (meta.label || it.ref || '') + ' [' + t('status_' + st) + ']';
+      wrap.classList.add(st === 'missing' ? 'lit-item--missing' : st === 'moved' ? 'lit-item--moved' : 'lit-item--ok');
+    } else if (it.type === 'image') {
+      const meta = project.images[it.ref] || {};
+      label = meta.title || it.ref || '';
+    } else if (it.type === 'citation') {
+      const src = sourcesById()[it.source_id];
+      const prof = state.profile;
+      label = src ? F.inText(src, prof, it.page_ref) : '?';
+      if (it.quote_text) label += ' \u201E' + it.quote_text.slice(0, 60) + (it.quote_text.length > 60 ? '\u2026' : '') + '\u201C';
+    } else if (it.type === 'subchapter') {
+      const child = PR.findNode(project, it.ref);
+      wrap.appendChild(renderNode(project, it.ref, childIndexPath(project, it.ref)));
+      appendItemButtons(wrap, node, it, index);
+      return wrap;
+    }
+
+    wrap.appendChild(el('span', { class: 'lit-item-main', text: label }));
+    if (it.type === 'citation') {
+      const citeBox = el('div', { class: 'lit-cite' });
+      const q = el('textarea', { class: 'lit-input lit-input--area', placeholder: t('quote_ph'), rows: '2' });
+      q.value = it.quote_text || '';
+      q.addEventListener('change', function () { it.quote_text = q.value; saveProject(); render(); });
+      citeBox.appendChild(q);
+      const page = el('input', { class: 'lit-input lit-input--sm', placeholder: t('page_ref_ph'), value: it.page_ref || '' });
+      page.addEventListener('change', function () { it.page_ref = page.value; saveProject(); runChecks(); render(); });
+      citeBox.appendChild(page);
+      wrap.appendChild(citeBox);
+    }
+    appendItemButtons(wrap, node, it, index);
+    return wrap;
+  }
+
+  function childIndexPath(project, nodeId) {
+    let path = null;
+    PR.walkItems(project, function (it, indexPath) {
+      if (it.type === 'subchapter' && it.ref === nodeId) path = indexPath;
+    });
+    return path || [];
+  }
+
+  function appendItemButtons(wrap, node, it, index) {
+    if (it.type === 'subchapter') return;
+    const actions = el('span', { class: 'lit-row-actions' });
+    const addAfter = function (type, ref) {
+      const item = PR.newItem(type, ref);
+      recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
+    };
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), text: '+ ' + t('item_add_doc'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id); }); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), text: '+ ' + t('item_add_image'), onclick: function () { pickDocument(function (doc) { addAfter('image', doc.id); }); } }));
+    actions.appendChild(el('button', {
+      class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), text: '+ ' + t('item_add_citation'),
+      onclick: function () {
+        if (!state.sources.length) return;
+        const src = state.sources[0];
+        addAfterCitation(node, index, src);
+      }
+    }));
+    actions.appendChild(el('button', {
+      class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), text: '+ ' + t('item_add_sub'),
+      onclick: function () {
+        const newNodeId = 'node_' + PR.uuid().slice(0, 8);
+        recordAndRender('add_node', { node_id: newNodeId, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length });
+      }
+    }));
+    actions.appendChild(el('button', {
+      class: 'lit-btn lit-btn--sm lit-btn--danger', title: t('item_delete'), text: '\u00D7',
+      onclick: function () {
+        if (!window.confirm(t('confirm_delete'))) return;
+        recordAndRender('remove_item', { node_id: node.id, item_id: it.id, order: index });
+      }
+    }));
+    wrap.appendChild(actions);
+  }
+
+  function addAfterCitation(node, index, src) {
+    const item = PR.newItem('citation', src.id);
+    recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
+  }
+
+  /** Dokument vom Geraet waehlen (4.1): Live-Baum, Auswahl uebergibt {id}. */
+  async function pickDocument(onCollect) {
+    const dlg = document.getElementById('lit-dialog');
+    clear(dlg);
+    dlg.appendChild(el('h3', { text: t('pick_doc') }));
+    const list = el('div', { class: 'lit-list' });
+    try {
+      invalidateDeviceIndex();
+      const idx = await deviceIndex();
+      const ids = Object.keys(idx);
+      if (!ids.length) list.appendChild(el('p', { class: 'lit-empty', text: t('pick_none') }));
+      ids.sort(function (a, b) { return idx[a].localeCompare(idx[b]); }).forEach(function (id) {
+        list.appendChild(el('button', {
+          class: 'lit-row lit-row--btn', text: idx[id],
+          onclick: function () {
+            dlg.close();
+            // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
+            // dann die UUID setzen — so wird der Status-Check nicht umgangen.
+            onCollect({ id: id });
+          }
+        }));
+      });
+    } catch (e) {
+      list.appendChild(el('p', { class: 'lit-empty', text: t('pick_none') }));
+    }
+    dlg.appendChild(list);
+    dlg.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    dlg.showModal();
+  }
+
+  /* ------------------------ Unzugewiesene Elemente ------------------------ */
+
+  function renderPool() {
+    const p = state.project;
+    const box = el('details', { class: 'lit-pool' });
+    box.appendChild(el('summary', { text: t('pool_title') }));
+    const docs = p.unassigned_pool.documents || [];
+    const imgs = p.unassigned_pool.images || [];
+    if (!docs.length && !imgs.length) {
+      box.appendChild(el('p', { class: 'lit-empty', text: t('pool_empty') }));
+      return box;
+    }
+    docs.forEach(function (id) {
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: id }));
+      row.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', text: t('lit_add'),
+        onclick: function () {
+          const root = PR.findNode(p, PR.ROOT_ID);
+          const item = PR.newItem('document', id);
+          recordAndRender('add_item', { node_id: PR.ROOT_ID, item: item, order: root.items.length });
+        }
+      }));
+      box.appendChild(row);
+    });
+    imgs.forEach(function (id) {
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: id }));
+      row.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', text: t('lit_add'),
+        onclick: function () {
+          const root = PR.findNode(p, PR.ROOT_ID);
+          const item = PR.newItem('image', id);
+          recordAndRender('add_item', { node_id: PR.ROOT_ID, item: item, order: root.items.length });
+        }
+      }));
+      box.appendChild(row);
+    });
+    return box;
+  }
+
+  /* --------------------------- Literaturliste --------------------------- */
+
+  function renderLitList() {
+    const p = state.project;
+    const byId = sourcesById();
+    const box = el('div', { class: 'lit-bib' });
+    box.appendChild(el('h3', { class: 'lit-h3', text: t('lit_list') }));
+    const bar = el('div', { class: 'lit-bar' });
+    const sel = el('select', { class: 'lit-input' });
+    state.sources.forEach(function (s) {
+      sel.appendChild(el('option', { value: s.id, text: F.shortTitle(s) }));
+    });
+    bar.appendChild(sel);
+    bar.appendChild(el('button', {
+      class: 'lit-btn', text: t('lit_add'),
+      onclick: function () {
+        if (!sel.value) return;
+        recordAndRender('lit_list_add', { source_id: sel.value });
+      }
+    }));
+    const sortBtn = el('button', {
+      class: 'lit-btn lit-btn--ghost',
+      text: p.literature_list.manual_order ? t('lit_alpha') : t('lit_manual'),
+      onclick: function () {
+        // Umschalten: manuelle Reihenfolge beginnt als Kopie der alphabetischen.
+        const included = p.literature_list.included_sources.slice();
+        p.literature_list.manual_order = p.literature_list.manual_order ? null : included;
+        saveProject();
+        render();
+      }
+    });
+    bar.appendChild(sortBtn);
+    box.appendChild(bar);
+
+    const entries = F.bibliographyList(
+      (p.literature_list.included_sources || []).map(function (id) { return byId[id]; }).filter(Boolean),
+      state.profile,
+      {
+        sort: p.literature_list.manual_order ? 'manual' : 'alpha',
+        manual_order: p.literature_list.manual_order,
+        enumeration_style: p.enumeration_style
+      }
+    );
+    entries.forEach(function (e, i) {
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: e.label + ' ' + e.text }));
+      const actions = el('span', { class: 'lit-row-actions' });
+      actions.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', text: '\u2191 ' + t('lit_up'),
+        onclick: function () {
+          const arr = p.literature_list.included_sources;
+          if (i <= 0) return;
+          const tmp = arr[i - 1]; arr[i - 1] = arr[i]; arr[i] = tmp;
+          p.literature_list.manual_order = arr.slice();
+          saveProject(); render();
+        }
+      }));
+      actions.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', text: '\u2193 ' + t('lit_down'),
+        onclick: function () {
+          const arr = p.literature_list.included_sources;
+          if (i >= arr.length - 1) return;
+          const tmp = arr[i + 1]; arr[i + 1] = arr[i]; arr[i] = tmp;
+          p.literature_list.manual_order = arr.slice();
+          saveProject(); render();
+        }
+      }));
+      actions.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('lit_remove'),
+        onclick: function () { recordAndRender('lit_list_remove', { source_id: e.source.id }); }
+      }));
+      row.appendChild(actions);
+      box.appendChild(row);
+    });
+    return box;
+  }
+
+  /* ------------------------------ Export ------------------------------ */
+
+  function renderExportBar() {
+    const p = state.project;
+    const box = el('div', { class: 'lit-bar' });
+    box.appendChild(el('button', {
+      class: 'lit-btn', text: t('export_md'),
+      onclick: function () {
+        if (blockOnError()) return;
+        const md = EX.toMarkdown(p, state.sources, state.profile);
+        downloadBlob(new Blob([md], { type: 'text/markdown' }), safeName(p.title) + '.md');
+        toast(t('export_done'));
+      }
+    }));
+    box.appendChild(el('button', {
+      class: 'lit-btn', text: t('export_pdf'),
+      onclick: async function () {
+        if (blockOnError()) return;
+        toast(t('export_started'));
+        try {
+          const res = await EX.toPdf(p, state.sources, state.profile, {
+            consistency: state.consistency,
+            loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+          });
+          downloadBlob(res.blob, safeName(p.title) + '.pdf');
+          toast(t('export_done'));
+        } catch (e) {
+          toast(t('det_no_match'));
+        }
+      }
+    }));
+    return box;
+  }
+
+  function blockOnError() {
+    runChecks();
+    if (state.consistency && !state.consistency.ok) {
+      toast(t('export_blocked'));
+      render();
+      return true;
+    }
+    return false;
+  }
+
+  function safeName(title) {
+    return String(title || 'export').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80);
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = el('a', { href: url, download: filename });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  /* =============================== Stile =============================== */
+
+  function renderStyles(body) {
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', {
+      class: 'lit-btn', text: t('style_new'),
+      onclick: function () {
+        state.editorProfile = ST.defaultProfileFor((state.project && state.project.language) || 'de', 'custom-' + PR.uuid().slice(0, 4));
+        render();
+      }
+    }));
+    body.appendChild(bar);
+
+    state.profiles.forEach(function (p) {
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: p.name + (p.version ? ' \u00B7 ' + p.version : '') }));
+      row.appendChild(el('span', { class: 'lit-row-sub', text: p.built_in ? t('style_builtin') : t('style_custom') }));
+      const actions = el('span', { class: 'lit-row-actions' });
+      actions.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', text: t('src_edit'),
+        onclick: function () { state.editorProfile = JSON.parse(JSON.stringify(p)); render(); }
+      }));
+      if (!p.built_in) {
+        actions.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('style_delete'),
+          onclick: async function () {
+            if (!window.confirm(t('confirm_delete'))) return;
+            await ST.remove(p.name);
+            await loadAll();
+            render();
+          }
+        }));
+      }
+      row.appendChild(actions);
+      body.appendChild(row);
+    });
+
+    if (state.editorProfile) body.appendChild(renderProfileEditor());
+  }
+
+  function renderProfileEditor() {
+    const p = state.editorProfile;
+    const box = el('div', { class: 'lit-editor' });
+    const nameWrap = el('label', { class: 'lit-field' });
+    nameWrap.appendChild(el('span', { class: 'lit-field-label', text: t('style_name') }));
+    const nameInp = el('input', { class: 'lit-input', value: p.name });
+    nameInp.addEventListener('input', function () { p.name = nameInp.value; });
+    nameWrap.appendChild(nameInp);
+    box.appendChild(nameWrap);
+
+    ST.EDITABLE_FIELDS.forEach(function (key) {
+      const wrap = el('label', { class: 'lit-field' });
+      wrap.appendChild(el('span', { class: 'lit-field-label', text: t('style_field') + ': ' + key }));
+      const val = p[key];
+      let inp;
+      if (typeof val === 'boolean') {
+        inp = el('select', { class: 'lit-input' });
+        [['true', 'ja'], ['false', 'nein']].forEach(function (o) {
+          const opt = el('option', { value: o[0], text: o[1] });
+          if (String(val) === o[0]) opt.selected = true;
+          inp.appendChild(opt);
+        });
+        inp.addEventListener('change', function () { p[key] = inp.value === 'true'; });
+      } else if (typeof val === 'number') {
+        inp = el('input', { class: 'lit-input', type: 'number', value: val });
+        inp.addEventListener('input', function () { p[key] = parseInt(inp.value, 10) || 0; });
+      } else {
+        inp = el('input', { class: 'lit-input', value: val == null ? '' : val });
+        inp.addEventListener('input', function () { p[key] = inp.value; });
+      }
+      wrap.appendChild(inp);
+      box.appendChild(wrap);
+    });
+
+    const actions = el('div', { class: 'lit-bar' });
+    actions.appendChild(el('button', {
+      class: 'lit-btn', text: t('style_save'),
+      onclick: async function () {
+        await ST.save(p);
+        state.editorProfile = null;
+        await loadAll();
+        if (state.project) { state.profile = profileOf(state.project); }
+        toast(t('style_saved'));
+        render();
+      }
+    }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { state.editorProfile = null; render(); } }));
+    box.appendChild(actions);
+    return box;
+  }
+
+  /* ------------------------------ Start ------------------------------ */
+
+  async function init() {
+    if (!document.getElementById('lit-tabs')) return;
+    await loadAll();
+    const wanted = new URLSearchParams(window.location.search).get('project');
+    if (wanted) {
+      const p = await S.readFile(S.projectPath(wanted));
+      if (p) { state.project = p; state.profile = profileOf(p); await refreshStatus(); runChecks(); state.tab = 'projects'; }
+    }
+    render();
+  }
+
+  R.ui = {
+    init: init,
+    state: state,
+    render: render,
+    runChecks: runChecks,
+    recordAndRender: recordAndRender,
+    collectDocIds: collectDocIds,
+    refreshStatus: refreshStatus
+  };
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
+})();

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon-32x32.png" type="image/png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Literatur – reMarkable</title>
+    <!-- Gemeinsame Design-Tokens und Basiskomponenten -->
+    <link rel="stylesheet" href="/assets/index.css" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <!-- Literatur-Feature: eigene Styles, keine Auswirkung auf den Dateimanager -->
+    <link rel="stylesheet" href="/assets/lit.css" />
+    <script defer src="/shared/filename.js"></script>
+    <script defer src="/shared/servers.js"></script>
+    <script defer src="/assets/js/util.js"></script>
+    <script defer src="/assets/js/api.js"></script>
+    <script defer src="/assets/js/rmx-bridge.js"></script>
+    <!-- Literatur-Feature: eigene i18n-Tabelle VOR lit.js laden (Projektsprache steuert die Hinweise) -->
+    <script defer src="/assets/js/lit-i18n.js"></script>
+    <script defer src="/shared/lithints.js"></script>
+    <script defer src="/assets/js/lit-store.js"></script>
+    <script defer src="/assets/js/lit-detect.js"></script>
+    <script defer src="/assets/js/lit-styles.js"></script>
+    <script defer src="/assets/js/lit-format.js"></script>
+    <script defer src="/assets/js/lit-project.js"></script>
+    <script defer src="/assets/js/lit-history.js"></script>
+    <script defer src="/assets/js/lit-check.js"></script>
+    <script defer src="/assets/js/lit-export.js"></script>
+    <script defer src="/assets/js/lit.js"></script>
+  </head>
+  <body data-theme="light-neutral">
+    <header id="header" class="rmx-header">
+      <a href="/filemanager.html" class="ark-link">
+        <h1 class="rmx-logo"><img alt="reMarkable" src="/assets/rm_logo.svg" width="110" height="16" /></h1>
+      </a>
+      <div class="rmx-hdr-tools">
+        <a href="/filemanager.html" style="font-size:14px; margin-right:8px; color:inherit;">Dateien</a>
+        <div id="langsel"></div>
+      </div>
+    </header>
+
+    <main class="rmx-main">
+      <div class="rmx-container lit-shell">
+        <h2 id="lit-heading" style="margin:8px 0 0;">Literatur</h2>
+        <p class="lit-hint" id="lit-subtitle">Quellen, Projekte und Zitierstile für wissenschaftliches Arbeiten mit dem reMarkable.</p>
+        <nav id="lit-tabs" class="lit-tabs" aria-label="Literatur-Bereiche"></nav>
+        <div id="lit-body"></div>
+      </div>
+    </main>
+
+    <dialog id="lit-dialog" class="lit-dialog"></dialog>
+    <div id="lit-toast" class="rmx-toasts" aria-live="polite"></div>
+    <noscript><p style="padding:100px 32px">This page needs JavaScript.</p></noscript>
+  </body>
+</html>

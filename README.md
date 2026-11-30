@@ -48,6 +48,37 @@ in der Optik von reMarkables eigenem Ark-Design.
 - **Export** als PDF oder RMDoc, einzeln oder als ZIP/TAR.GZ mit Ordnerstruktur.
 - Inline-PDF-Vorschau, Details-Dialog, Mini-Vorschaubilder in der Dateiliste.
 
+### Literatur — wissenschaftliches Arbeiten (neu in 1.3.0)
+Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
+
+- **Quellen**: Metadaten-Erkennung über DOI (Crossref), ISBN (Open Library,
+  Fallback Google Books) und Website-Meta-Tags (Google Scholar/Highwire,
+  Dublin Core, OpenGraph); PDF-Erkennung über DOI-/ISBN-Regex auf Seite 1.
+  Nicht erkanntes wird manuell ergänzt; die Rohantwort der API bleibt als
+  `raw_json` gespeichert, damit später ohne erneuten Download neu aufgelöst
+  werden kann. Jede Quelle ist eine eigene JSON-Datei
+  (`literature/sources/<id>.json`, Schrägstriche im DOI werden zu `-`), alle
+  Schreibvorgänge laufen atomar (Temp-Datei → ersetzen → aufräumen).
+- **Projekte**: Dokument-/Bildreferenzen per UUID (Inhalte bleiben auf dem
+  Tablet, Status ok / verschoben / fehlt wird live geprüft), gemischte
+  Gliederungslisten aus Handschrift, Bildern, Zitat-Karten und Unterkapiteln
+  mit Drag & Drop über gemeinsame Dropfelder, dezimal-hierarchische
+  Nummerierung, projektweite Aufzählungen A)/1), Titelseite, Literaturliste
+  mit alphabetischer oder manueller Reihenfolge und Aufzählungs-Labels,
+  Konsistenzcheck (zitiert, aber nicht gelistet = Fehler, der den Export
+  blockiert; gelistet, aber nicht zitiert = Warnung) sowie Undo/Redo über ein
+  append-only-Änderungsprotokoll (`history.jsonl` + Snapshots nach 200 Ops).
+- **Export**: Markdown vollständig; PDF mit pdf-lib inkl. Titelseite,
+  römisch/arabischer Seitennummerierung, eingebetteten Handschrift-PDFs (live
+  vom Gerät geladen) und Literaturliste am Ende.
+- **Stile**: APA 7, Harvard (Cite Them Right) 13, Chicago 18 (Author-Date),
+  MLA 9 und ISO 690 als editierbare Profile (Autor-Jahr-Stile mit
+  `et_al`-Schwelle, Seitenpräfix „S."/"p.", Jahr im Text ja/nein und
+  Literaturlisten-Layout); eigene Profile sind sprachabhängig vorbelegt
+  („u. a."/"und"/„S." auf Deutsch) und bleiben frei überarbeitbar.
+- Ein **Hinweis-Schalter** im Header (auch im Dateimanager) blendet
+  erklärende Hinweise ein; die Hinweissprache folgt der Projektsprache.
+
 ### Server-Verwaltung — bei beiden Ansichten
 - Mehrere Server (Standard `https://10.11.99.1`), Erreichbarkeits-Check mit
   Ampel-Status (grün / pulsierend = verbinde / rot).
@@ -65,7 +96,7 @@ in der Optik von reMarkables eigenem Ark-Design.
 | Browser | Chrome, Edge oder Brave mit Manifest-V3-Unterstützung; das PDF-Vorschaubild nutzt pdf.js |
 | Gerät | reMarkable-Tablet mit erreichbarem REST-Proxy (`/upload`-Endpunkt), alternativ direkt `https://10.11.99.1` |
 | Authentifizierung | optional Basic-Auth (Zugangsdaten im Browser gespeichert, `chrome.storage.local`) |
-| Internet | keine — außer für das Herunterladen der Bilder der aktuellen Webseite |
+| Internet | keine — außer für das Herunterladen der Bilder der aktuellen Webseite und das Auflösen von DOI/ISBN-Metadaten |
 
 Es werden keine Daten an Dritte gesendet; alles bleibt zwischen Browser und den
 selbst konfigurierten Servern.
@@ -83,8 +114,10 @@ selbst konfigurierten Servern.
    `https://10.11.99.1`), ggf. Zugangsdaten hinterlegen — sobald ein Server
    grün ist, erscheinen Senden-Button und Dateimanager (Ablage-Symbol 🗂).
 
-Die Testsuite läuft ohne Abhängigkeiten direkt mit Node:
-`node tests/run.js` (46 Checks; automatisch auch in CI bei jedem Push/PR).
+Die Testsuiten laufen ohne Abhängigkeiten direkt mit Node:
+`node tests/run.js` (46 Checks) und `node tests/literature.js` (Literatur-
+Feature: Modelle, Formatter, History, Export, i18n-Parität); automatisch auch
+in CI bei jedem Push/PR.
 
 ---
 
@@ -133,6 +166,9 @@ reMarkable Toolkit schließt die Lücke zwischen „im Browser lesen" und „auf
 Tablet weiterhin lesen": der Lesemodus erzeugt Dokumente, die wirklich gut
 aussehen statt einer rohen Druckseite, die Dateiverwaltung ersetzt den Umweg
 über den Datei-Explorer, und die gemeinsame Serverkomponente hält alle
-Zielgeräte an einem Ort. Der Code ist weitestgehend `const`/`let`-modern, ohne
-Build-Schritt und mit einer selbstlaufenden Testsuite gesichert — zum
-Ausprobieren genügen Ordner laden und Entwicklermodus.
+Zielgeräte an einem Ort. Mit dem Literatur-Feature kommt das Schreiben dazu:
+Quellen sammeln, gliedern, zitieren und exportieren — ohne Datenverlust und
+ohne dass die Handschrift das Tablet verlassen muss. Der Code ist
+weitestgehend `const`/`let`-modern, ohne Build-Schritt und mit zwei
+selbstlaufenden Testsuiten gesichert — zum Ausprobieren genügen Ordner laden
+und Entwicklermodus.
