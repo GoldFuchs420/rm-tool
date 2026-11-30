@@ -450,7 +450,7 @@ function codeSkeleton(src) {
 
 const ownJs = [...jsFiles, "assets/js/shared/filename.js", "assets/js/shared/i18n.js"];
 const cssFiles = ["assets/css/filemanager.css", "assets/css/shared.css", "assets/css/popup.css", "assets/css/lit.css"];
-const appCssFiles = ["assets/css/filemanager.css", "assets/css/popup.css", "assets/css/lit.css"];
+const appCssFiles = ["assets/css/filemanager.css", "assets/css/popup.css"];
 
 /* Deklarationsmuster: named functions, var/let/const = function/Pfeilfunktion,
    Namensraum-Zuweisungen (R.foo = / RMX.foo = / window.foo =), Klassen. */
