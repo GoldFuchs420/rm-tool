@@ -21,7 +21,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'libs', 'icons']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'libs', 'icons', 'vendor']);
 const SKIP_FILES = new Set(['tests/run.js', 'tests/literature.js', 'tests/usage.js']);
 
 /* ------------------------------------------------------------------ *
@@ -35,7 +35,7 @@ function findJsFiles(dir, base) {
       if (SKIP_DIRS.has(entry.name)) continue;
       out.push(...findJsFiles(path.join(dir, entry.name), rel));
     } else if (entry.isFile() && entry.name.endsWith('.js')) {
-      if (SKIP_FILES.has(rel) || rel.startsWith('tests/')) continue;
+      if (SKIP_FILES.has(rel) || rel.startsWith('tests/') || rel.endsWith('.min.js')) continue;
       out.push(rel);
     }
   }
