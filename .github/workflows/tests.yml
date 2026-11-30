@@ -21,3 +21,6 @@ jobs:
         run: node tests/run.js
       - name: Run literature test suite
         run: node tests/literature.js
+      - name: Run function usage analysis
+        run: node tests/usage.js
+
