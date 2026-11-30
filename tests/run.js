@@ -230,7 +230,7 @@ function collectI18nRefs(file, includeHtml) {
 }
 
 const jsFiles = [
-  "background.js", "assets/js/popup/popup.js",
+  "background.js", "assets/js/popup/popup.js", "assets/js/popup/litcite.js",
   "assets/js/shared/servers.js",
   "assets/js/shared/api.js", "assets/js/file/app.js", "assets/js/file/archive.js", "assets/js/file/convert.js",
   "assets/js/file/import.js", "assets/js/file/outputs.js", "assets/js/file/pdfview.js",
