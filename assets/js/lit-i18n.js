@@ -126,13 +126,25 @@
     confirm_delete: ["Wirklich löschen?", "Really delete?", "Eliminare davvero?", "¿Eliminar de verdad?", "Supprimer vraiment ?"],
     project_saved: ["Projekt gespeichert.", "Project saved.", "Progetto salvato.", "Proyecto guardado.", "Projet enregistré."],
     source_saved: ["Quelle gespeichert.", "Source saved.", "Fonte salvata.", "Fuente guardada.", "Source enregistrée."],
-    style_saved: ["Profil gespeichert.", "Profile saved.", "Profilo salvato.", "Perfil guardado.", "Profil enregistré."]
+    style_saved: ["Profil gespeichert.", "Profile saved.", "Profilo salvato.", "Perfil guardado.", "Profil enregistré."],
+    search: ["Suche", "Search", "Ricerca", "Buscar", "Recherche"],
+    search_ph: ["Quellen durchsuchen …", "Search sources …", "Cerca fonti …", "Buscar fuentes …", "Rechercher des sources …"],
+    no_results: ["Keine Treffer.", "No results.", "Nessun risultato.", "Sin resultados.", "Aucun résultat."],
+    back_files: ["Zurück zum Dateimanager", "Back to file manager", "Torna al gestore file", "Volver al gestor de archivos", "Retour au gestionnaire de fichiers"],
+    hint_title: ["Jedes Projekt beginnt mit dem Titel — den kannst du später jederzeit ändern.", "Every project starts with its title — you can change it later at any time.", "Ogni progetto inizia con il titolo — potrai modificarlo in qualsiasi momento.", "Cada proyecto empieza con el título — podrás cambiarlo en cualquier momento.", "Chaque projet commence par le titre — modifiable à tout moment."],
+    proj_title: ["Titel des Projekts", "Project title", "Titolo del progetto", "Título del proyecto", "Titre du projet"],
+    hint_outline: ["Gliederung: Kapitel im Feld oben anlegen, mit den +-Buttons Abschnitte, Dokumente, Bilder und Zitate einfügen, per Drag & Drop umordnen.", "Outline: create chapters in the field above, use the + buttons to add sections, documents, images and citations, reorder by drag & drop.", "Struttura: crea i capitoli nel campo qui sopra, aggiungi sezioni, documenti, immagini e citazioni con i pulsanti +, riordina con il trascinamento.", "Esquema: crea capítulos en el campo de arriba, añade secciones, documentos, imágenes y citas con los botones +, reordena arrastrando.", "Plan : créez les chapitres dans le champ ci-dessus, ajoutez sections, documents, images et citations avec les boutons +, réorganisez par glisser-déposer."],
+    hint_docs: ["Dokumente und Bilder kommen direkt von deinem reMarkable: mit „+ Dokument“ bzw. „+ Bild“ den Tablet-Ordner öffnen und auswählen — verknüpft, nicht kopiert.", "Documents and images come straight from your reMarkable: open the tablet folder with “+ Document” or “+ Image” and pick one — linked, not copied.", "Documenti e immagini arrivano direttamente dal tuo reMarkable: apri la cartella del tablet con “+ Documento” o “+ Immagine” e scegli — collegato, non copiato.", "Los documentos e imágenes vienen directamente de tu reMarkable: abre la carpeta del tablet con «+ Documento» o «+ Imagen» y elige — vinculado, no copiado.", "Documents et images viennent directement de votre reMarkable : ouvrez le dossier de la tablette avec « + Document » ou « + Image » et choisissez — lié, pas copié."],
+    pick_sub: ["Dokumente aus den Ordnern deines reMarkable.", "Documents from your reMarkable folders.", "Documenti dalle cartelle del tuo reMarkable.", "Documentos de las carpetas de tu reMarkable.", "Documents des dossiers de votre reMarkable."]
   };
 
   let currentLang = null;
 
   function detectLang() {
     if (currentLang) return currentLang;
+    /* App-Sprache hat Vorrang (RMX.lang wird vom Sprachwechsel im Header gesetzt). */
+    const rmx = window.RMX;
+    if (rmx && rmx.lang && LANGS.indexOf(rmx.lang) >= 0) { currentLang = rmx.lang; return currentLang; }
     try {
       const qs = new URLSearchParams((window.location || {}).search || '').get('lang');
       if (qs && LANGS.indexOf(qs) >= 0) { currentLang = qs; return currentLang; }

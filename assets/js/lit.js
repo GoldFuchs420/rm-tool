@@ -30,6 +30,7 @@
   const state = {
     tab: 'sources',
     sources: [],
+    query: '',              // Suchbegriff im Quellen-Tab
     projects: [],
     profiles: [],
     profile: null,
@@ -40,6 +41,28 @@
     editorProfile: null,    // Profil im Editor (Stile-Tab)
     expanded: {}            // node_id -> bool (Gliederung auf/zu)
   };
+
+  /* ------------------- Oberflaechensprache ------------------- */
+
+  function lang() {
+    return (window.RMX && window.RMX.lang) || LT.detectLang();
+  }
+
+  /** Sprachwahl im Header — identisches Muster wie im Dateimanager (app.js). */
+  function renderLangsel() {
+    const host = document.getElementById('langsel');
+    if (!host) return;
+    const langs = (window.RMX && window.RMX.langs) || LT.langs;
+    host.innerHTML = '<div class="ark-select rmx-lang"><select id="lang-select" aria-label="Language" title="Language">' +
+      langs.map(function (l) {
+        return '<option value="' + l[0] + '" title="' + l[1] + '"' + (l[0] === lang() ? ' selected' : '') + '>' + l[0].toUpperCase() + '</option>';
+      }).join('') + '</select></div>';
+    host.querySelector('#lang-select').addEventListener('change', function (e) {
+      if (window.RMX && window.RMX.setLang) window.RMX.setLang(e.target.value);
+      LT.setLang(e.target.value);
+      render();
+    });
+  }
 
   /* ----------------------------- Hilfen ----------------------------- */
 
@@ -221,6 +244,13 @@
   function renderSources(body) {
     body.appendChild(el('p', { class: 'lit-hint', text: ht('src_raw_saved') }));
 
+    /* Suche: filtert Titel, Autor:innen, DOI/ISBN/URL, Jahr. */
+    const searchWrap = el('div', { class: 'lit-bar lit-searchbar' });
+    const search = el('input', { class: 'lit-input lit-input--grow', type: 'search', placeholder: t('search_ph'), value: state.query, 'aria-label': t('search') });
+    search.addEventListener('input', function () { state.query = search.value; renderSourceList(); });
+    searchWrap.appendChild(search);
+    body.appendChild(searchWrap);
+
     const bar = el('div', { class: 'lit-bar' });
     const input = el('input', { class: 'lit-input lit-input--grow', placeholder: t('src_search_ph') });
     const fetchBtn = el('button', { class: 'lit-btn', text: t('src_fetch'), onclick: function () { fetchMetadata(input.value); } });
@@ -229,16 +259,32 @@
     body.appendChild(bar);
 
     if (state.editorSource) body.appendChild(renderSourceEditor());
+    body.appendChild(el('div', { id: 'lit-source-list' }));
+    renderSourceList();
+  }
 
-    const list = el('div', { class: 'lit-list' });
-    if (!state.sources.length) {
-      list.appendChild(el('p', { class: 'lit-empty', text: t('src_empty') }));
-    }
-    state.sources.forEach(function (s) {
-      list.appendChild(renderSourceRow(s));
+  /** Nur die Quellenliste neu zeichnen (Suche ohne Aufbau des ganzen Tabs). */
+  function renderSourceList() {
+    const host = document.getElementById('lit-source-list');
+    if (!host) return;
+    clear(host);
+    const q = state.query.trim().toLowerCase();
+    const filtered = !q ? state.sources : state.sources.filter(function (s) {
+      const hay = [
+        s.title, s.year, s.doi, s.isbn, s.url, s.container_title, s.publisher,
+        (s.authors || []).map(function (a) { return a.family + ' ' + a.given; }).join(' ')
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.indexOf(q) >= 0;
     });
-    body.appendChild(list);
-    body.appendChild(el('p', { class: 'lit-count', text: t('src_count', { n: state.sources.length }) }));
+    if (!state.sources.length) {
+      host.appendChild(el('p', { class: 'lit-empty', text: t('src_empty') }));
+    } else if (!filtered.length) {
+      host.appendChild(el('p', { class: 'lit-empty', text: t('no_results') }));
+    }
+    const list = el('div', { class: 'lit-list' });
+    filtered.forEach(function (s) { list.appendChild(renderSourceRow(s)); });
+    host.appendChild(list);
+    host.appendChild(el('p', { class: 'lit-count', text: t('src_count', { n: filtered.length }) }));
   }
 
   function renderSourceRow(s) {
@@ -352,22 +398,56 @@
 
   /* ============================= Projekte ============================= */
 
+  /* Buch-Symbol (Phosphor-Stil, wie die uebrigen Icons der Erweiterung). */
+  const BOOK_SVG = '<svg aria-hidden="true" width="28" height="28" viewBox="0 0 256 256" fill="currentColor">' +
+    '<path d="M232,208V64a8,8,0,0,0-8-8H160a32,32,0,0,0-32,32,32,32,0,0,0-32-32H32a8,8,0,0,0-8,8V208a8,8,0,0,0,8,8H120a8,8,0,0,0,8-8V96a16,16,0,0,1,32,0V208a8,8,0,0,0,8,8h56A8,8,0,0,0,232,208Z"/>' +
+    '</svg>';
+
   function renderProjects(body) {
     if (!state.project) return renderProjectList(body);
     renderProjectView(body);
   }
 
+  /** Neues Projekt beginnt IMMER mit dem Titel (eigener Titel-Schritt). */
+  function newProjectDialog() {
+    const dlg = document.getElementById('lit-dialog');
+    clear(dlg);
+    const hero = el('div', { class: 'lit-hero' });
+    hero.appendChild(el('div', { class: 'lit-hero-ico', html: BOOK_SVG }));
+    hero.appendChild(el('h3', { class: 'lit-hero-head', text: t('proj_new') }));
+    hero.appendChild(el('p', { class: 'lit-hero-sub', text: t('hint_title') }));
+    const inp = el('input', { class: 'lit-input lit-hero-input', placeholder: t('proj_title'), 'aria-label': t('proj_title') });
+    hero.appendChild(inp);
+    const err = el('p', { class: 'lit-check lit-check--err', style: 'display:none' });
+    hero.appendChild(err);
+    dlg.appendChild(hero);
+    const actions = el('div', { class: 'lit-bar lit-bar--center' });
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    const create = async function () {
+      const title = inp.value.trim();
+      if (!title) {
+        err.textContent = t('proj_title') + ' \u2026';
+        err.style.display = 'block';
+        inp.focus();
+        return;
+      }
+      const p = PR.newProject(title);
+      p.titlepage.fields.title = title;
+      await S.writeFile(S.projectPath(p.id), p);
+      dlg.close();
+      await loadAll();
+      openProject(p.id);
+    };
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--primary', text: t('src_save'), onclick: create }));
+    dlg.appendChild(actions);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') create(); });
+    dlg.showModal();
+    inp.focus();
+  }
+
   function renderProjectList(body) {
     const bar = el('div', { class: 'lit-bar' });
-    bar.appendChild(el('button', {
-      class: 'lit-btn', text: t('proj_new'),
-      onclick: async function () {
-        const p = PR.newProject(t('proj_new'));
-        await S.writeFile(S.projectPath(p.id), p);
-        await loadAll();
-        openProject(p.id);
-      }
-    }));
+    bar.appendChild(el('button', { class: 'lit-btn lit-btn--primary', text: t('proj_new'), onclick: function () { newProjectDialog(); } }));
     body.appendChild(bar);
     const list = el('div', { class: 'lit-list' });
     if (!state.projects.length) list.appendChild(el('p', { class: 'lit-empty', text: t('proj_empty') }));
@@ -395,13 +475,36 @@
 
   function renderProjectView(body) {
     const p = state.project;
+
+    /* Titelhero: Projekttitel gross und zuerst — darunter Kurzinfos als
+       Chips (Sprache, Zitierstil, Gliederungsumfang). */
+    const hero = el('div', { class: 'lit-hero lit-hero--view' });
+    hero.appendChild(el('span', { class: 'lit-field-label', text: t('proj_title') }));
+    const titleInp = el('input', { class: 'lit-input lit-hero-input', value: p.title, 'aria-label': t('proj_title') });
+    titleInp.addEventListener('change', function () {
+      p.title = titleInp.value;
+      p.titlepage.fields.title = p.titlepage.fields.title || titleInp.value;
+      saveProject();
+    });
+    hero.appendChild(titleInp);
+    const langName = ((LT.langs || []).filter(function (l) { return l[0] === p.language; })[0] || ['', p.language])[1];
+    const chips = el('div', { class: 'lit-chips' });
+    const chip = function (label, value) {
+      chips.appendChild(el('span', { class: 'lit-chip', text: label + ': ' + value }));
+    };
+    chip(t('proj_language'), langName);
+    if (state.profile) chip(t('lit_style'), state.profile.name);
+    let chapters = 0;
+    PR.allNodes(p).forEach(function (n) { if (n.id !== PR.ROOT_ID) chapters += 1; });
+    chip(t('chap_add'), String(chapters));
+    hero.appendChild(chips);
+    body.appendChild(hero);
+
     const head = el('div', { class: 'lit-bar' });
-    const titleInp = el('input', { class: 'lit-input lit-input--grow', value: p.title });
-    titleInp.addEventListener('change', function () { p.title = titleInp.value; saveProject(); });
-    head.appendChild(titleInp);
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: '\u2190 ' + t('tab_projects'), onclick: function () { state.project = null; render(); } }));
+    head.appendChild(el('span', { class: 'lit-flex' }));
     head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
     head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('proj_delete'), onclick: function () { state.project = null; render(); } }));
     body.appendChild(head);
 
     body.appendChild(renderConsistency());
@@ -547,11 +650,13 @@
   function renderOutline() {
     const p = state.project;
     const box = el('div', { class: 'lit-outline' });
+    const hint = ht('hint_outline');
+    if (hint) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
     const bar = el('div', { class: 'lit-bar' });
     const chapInput = el('input', { class: 'lit-input', placeholder: t('chap_title_ph') });
     bar.appendChild(chapInput);
     bar.appendChild(el('button', {
-      class: 'lit-btn', text: t('chap_add'),
+      class: 'lit-btn lit-btn--primary', text: t('chap_add'),
       onclick: function () {
         if (!chapInput.value.trim()) return;
         const root = PR.findNode(p, PR.ROOT_ID);
@@ -698,27 +803,31 @@
     recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
   }
 
-  /** Dokument vom Geraet waehlen (4.1): Live-Baum, Auswahl uebergibt {id}. */
+  /** Dokument vom Geraet waehlen (4.1): Live-Baum, kompakte Liste ohne
+   *  Upload/Download, Details oder Vorschau — nur auswaehlen und einfuegen. */
   async function pickDocument(onCollect) {
     const dlg = document.getElementById('lit-dialog');
     clear(dlg);
-    dlg.appendChild(el('h3', { text: t('pick_doc') }));
-    const list = el('div', { class: 'lit-list' });
+    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('pick_doc') }));
+    dlg.appendChild(el('p', { class: 'lit-hint', text: t('pick_sub') }));
+    const list = el('div', { class: 'lit-list lit-list--pick' });
     try {
       invalidateDeviceIndex();
       const idx = await deviceIndex();
       const ids = Object.keys(idx);
       if (!ids.length) list.appendChild(el('p', { class: 'lit-empty', text: t('pick_none') }));
       ids.sort(function (a, b) { return idx[a].localeCompare(idx[b]); }).forEach(function (id) {
-        list.appendChild(el('button', {
-          class: 'lit-row lit-row--btn', text: idx[id],
-          onclick: function () {
-            dlg.close();
-            // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
-            // dann die UUID setzen — so wird der Status-Check nicht umgangen.
-            onCollect({ id: id });
-          }
-        }));
+        const parts = idx[id].split('/');
+        const row = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
+        row.appendChild(el('span', { class: 'lit-row-main', text: parts[parts.length - 1] }));
+        row.appendChild(el('span', { class: 'lit-row-sub', text: parts.slice(0, -1).join('/') || '/' }));
+        row.addEventListener('click', function () {
+          dlg.close();
+          // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
+          // dann die UUID setzen — so wird der Status-Check nicht umgangen.
+          onCollect({ id: id });
+        });
+        list.appendChild(row);
       });
     } catch (e) {
       list.appendChild(el('p', { class: 'lit-empty', text: t('pick_none') }));
@@ -734,6 +843,8 @@
     const p = state.project;
     const box = el('details', { class: 'lit-pool' });
     box.appendChild(el('summary', { text: t('pool_title') }));
+    const hint = ht('hint_docs');
+    if (hint) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
     const docs = p.unassigned_pool.documents || [];
     const imgs = p.unassigned_pool.images || [];
     if (!docs.length && !imgs.length) {
@@ -999,12 +1110,15 @@
   async function init() {
     if (!document.getElementById('lit-tabs')) return;
     await loadAll();
+    renderLangsel();
     const wanted = new URLSearchParams(window.location.search).get('project');
     if (wanted) {
       const p = await S.readFile(S.projectPath(wanted));
       if (p) { state.project = p; state.profile = profileOf(p); await refreshStatus(); runChecks(); state.tab = 'projects'; }
     }
     render();
+    /* Hinweise neu zeichnen, wenn der Schalter im Header umgelegt wird. */
+    document.addEventListener('rmx-lit-hints', function () { if (state.tab === 'projects' && state.project) render(); });
   }
 
   R.ui = {

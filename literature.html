@@ -8,6 +8,8 @@
     <!-- Gemeinsame Design-Tokens und Basiskomponenten -->
     <link rel="stylesheet" href="/assets/index.css" />
     <link rel="stylesheet" href="/assets/app.css" />
+    <!-- Serververwaltung (identisch zum Dateimanager, via rmx-bridge eingebunden) -->
+    <link rel="stylesheet" href="/shared/servers.css" />
     <!-- Literatur-Feature: eigene Styles, keine Auswirkung auf den Dateimanager -->
     <link rel="stylesheet" href="/assets/lit.css" />
     <script defer src="/shared/filename.js"></script>
@@ -15,6 +17,8 @@
     <script defer src="/assets/js/util.js"></script>
     <script defer src="/assets/js/api.js"></script>
     <script defer src="/assets/js/rmx-bridge.js"></script>
+    <!-- App-i18n (RMX.lang / Sprachwechsel) vor der Literatur-Tabelle laden -->
+    <script defer src="/assets/js/i18n.js"></script>
     <!-- Literatur-Feature: eigene i18n-Tabelle VOR lit.js laden (Projektsprache steuert die Hinweise) -->
     <script defer src="/assets/js/lit-i18n.js"></script>
     <script defer src="/shared/lithints.js"></script>
@@ -34,7 +38,7 @@
         <h1 class="rmx-logo"><img alt="reMarkable" src="/assets/rm_logo.svg" width="110" height="16" /></h1>
       </a>
       <div class="rmx-hdr-tools">
-        <a href="/filemanager.html" style="font-size:14px; margin-right:8px; color:inherit;">Dateien</a>
+        <a href="/filemanager.html" style="font-size:14px; margin-right:8px; color:inherit;"><span data-i18n="myFiles">Dateien</span></a>
         <div id="langsel"></div>
       </div>
     </header>

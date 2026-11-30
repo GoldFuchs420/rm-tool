@@ -11,6 +11,7 @@
     importShort: ["Import", "Import", "Importa", "Importar", "Importer"],
     exportShort: ["Export", "Export", "Esporta", "Exportar", "Exporter"],
     myFiles: ["Meine Dateien", "My files", "I miei file", "Mis archivos", "Mes fichiers"],
+    literature: ["Literatur", "Literature", "Bibliografia", "Bibliografía", "Bibliographie"],
     import: ["Importieren", "Import", "Importa", "Importar", "Importer"],
     export: ["Exportieren", "Export", "Esporta", "Exportar", "Exporter"],
     refresh: ["Aktualisieren", "Refresh", "Aggiorna", "Actualizar", "Actualiser"],
