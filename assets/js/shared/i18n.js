@@ -31,6 +31,8 @@ litCiteSentOk: ["Auf reMarkable übertragen.", "Transferred to reMarkable.", "Tr
 litCiteSentFail: ["Übertragung fehlgeschlagen.", "Transfer failed.", "Trasferimento non riuscito.", "Transferencia fallida.", "Échec du transfert."],
 litCiteNoServer: ["Kein Server erreichbar.", "No server reachable.", "Nessun server raggiungibile.", "Ningún servidor accesible.", "Aucun serveur accessible."],
 litCiteNoPdf: ["Kein PDF gefunden – bitte über „Seite als PDF“ senden.", "No PDF found – please send via “Page as PDF”.", "Nessun PDF trovato – invia tramite “Pagina come PDF”.", "No se encontró ningún PDF – envíalo mediante «Página como PDF».", "Aucun PDF trouvé – envoyez via « Page en PDF »."],
+litCitePickDoc: ["PDF/EPUB wählen", "Pick PDF/EPUB", "Scegli PDF/EPUB", "Elegir PDF/EPUB", "Choisir le PDF/EPUB"],
+litCitePaywall: ["Kein frei zugängliches PDF/EPUB gefunden – die Seite sieht nach Paywall/Vollversion aus.", "No freely accessible PDF/EPUB found – the page looks like a paywall/full-version offer.", "Nessun PDF/EPUB liberamente accessibile – la pagina sembra un paywall o una versione a pagamento.", "No se encontró un PDF/EPUB de acceso libre – la página parece un muro de pago o una versión completa.", "Aucun PDF/EPUB librement accessible – la page ressemble à un paywall ou à une version payante."],
 litCiteManualHint: ["Bitte Literaturangaben prüfen und ergänzen:", "Please check and complete the publication details:", "Controlla e completa i dati bibliografici:", "Comprueba y completa los datos bibliográficos:", "Vérifiez et complétez les données bibliographiques :"],
 litCiteResolve: ["DOI auflösen", "Resolve DOI", "Risolvi DOI", "Resolver DOI", "Résoudre le DOI"],
     import: ["Importieren", "Import", "Importa", "Importar", "Importer"],

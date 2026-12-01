@@ -144,9 +144,9 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 .rmx-litcite-sub { color: var(--ark-text-muted); font-size: .75rem; }
 .rmx-litcite-doi { font-family: reMarkableSansStatic; font-size: .75rem; word-break: break-all; }
 .rmx-litcite-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.rmx-litcite-dlg { border: 1px solid var(--ark-divider-muted); border-radius: 8px; padding: 14px; width: min(320px, 92vw); }
-.rmx-litcite-dlg::backdrop { background: rgb(0 0 0 / .35); }
-.rmx-litcite-grid { display: grid; gap: 8px; margin: 10px 0; }
-.rmx-litcite-grid label { color: var(--ark-text-muted); display: grid; font-size: .75rem; gap: 2px; }
-.rmx-litcite-grid input { width: 100%; }
 .rmx-litcite { display: grid; gap: 8px; }
+.rmx-litcite-pick { display: flex; align-items: center; gap: 6px; }
+.rmx-litcite-pick label, .rmx-litcite-pick > span:first-child { color: var(--ark-text-muted); font-size: .75rem; white-space: nowrap; }
+.rmx-litcite-pick select { flex: 1 1 auto; min-width: 0; }
+.rmx-litcite-pick .ark-select { width: 100%; }
+.rmx-litcite-paywall { color: rgba(154, 106, 0, 1); }

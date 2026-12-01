@@ -742,6 +742,7 @@ function scanImagesInPage() {
 
 async function scanCurrentTab() {
   setImgStatus("stScanning", null, "Durchsuche Seite nach Bildern…");
+  $("grpImages").hidden = true;
   $("imageStrip").innerHTML = "";
   selectedSrcs.clear();
   minEdgeMax = 0;
@@ -795,6 +796,7 @@ function renderImageStrip() {
   const strip = $("imageStrip");
   const status = $("imageStatus");
 
+  $("grpImages").hidden = foundImages.length === 0;
   const visible = foundImages.filter(imgIncluded);
   if (foundImages.length === 0) {
     status.hidden = false;
@@ -949,7 +951,7 @@ function updateSendButton() {
      in Chrome, unabhaengig von CSS-Kaskade und Resource-Cache. */
   document.body.classList.toggle("rmx-nosrv", noneReady);
   $("grpPage").hidden = noneReady;
-  $("grpImages").hidden = noneReady;
+  $("grpImages").hidden = noneReady || foundImages.length === 0;
   $("sendPanel").hidden = noneReady;
   if (noneReady) $("statusBox").hidden = true;
   if (!sending) btn.textContent = files > 0 ? t("sendPdfCount", { n: files }) : t("sendBtnLabel", null, "Senden");
