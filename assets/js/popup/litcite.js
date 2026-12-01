@@ -337,7 +337,8 @@
   const RMXLitCite = (window.RMXLitCite = window.RMXLitCite || {});
   RMXLitCite.docLinks = function () { return (pub && pub.docLinks) || []; };
   RMXLitCite.scanDone = false; /* popup.js pollt dieses Flag (Timeout 15 s) */
-  RMXLitCite.onDetected = null; /* popup.js kann einen Callback setzen (Badge) */
+  /* onDetected setzt popup.js VOR diesem Skript (Badge-Callback) - hier
+     nicht anfassen, sonst wuerde der Callback verloren gehen. */
   RMXLitCite.handToLiterature = handToLiterature;
 
   waitForTab(async function () {
