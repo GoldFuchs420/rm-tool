@@ -45,6 +45,13 @@ function applyI18n() {
     el.setAttribute("aria-label", v);
   });
 }
+
+/* Literatur-Erkennung (litcite.js laedt NACH diesem Skript): Objekt hier
+   synchron anlegen und den Badge-Callback setzen - litcite.js uebernimmt
+   das bestehende Objekt (window.RMXLitCite = ... || {}), der Callback
+   bleibt also erhalten. So kann litcite.js den Badge melden, sobald es
+   eine Publikation erkennt, egal wann es geladen wird. */
+(window.RMXLitCite = window.RMXLitCite || {}).onDetected = function () { setBadge($("litBadge"), 1); };
 applyI18n();
 /* Dynamische Statuszeilen (Artikel- und Bilderbereich) merken sich ihren
    letzten Text; beim Sprachwechsel werden sie neu uebersetzt, statt vom
@@ -1238,9 +1245,8 @@ $("openLiterature").addEventListener("click", () => {
   serverComponent = RMXServers.mount($("serverPanel"), { onChange: updateSendButton });
   updateSendButton(); /* bis zum ersten Check gilt: kein Server → nur Serverpanel */
 
-  /* Literatur-Erkennung (Lit-Cite): Badge bei Treffer, Dokument-Links
-     fuer den Dokumente-Expander uebernehmen. */
-  window.RMXLitCite.onDetected = function () { setBadge($("litBadge"), 1); };
+  /* Dokument-Links fuer den Dokumente-Expander uebernehmen (der Scan
+     laeuft im Content-Script, siehe waitForDocLinks oben). */
   await Promise.all([prepareArticleSection(), scanCurrentTab(), waitForDocLinks()]);
   updateSendButton();
 })();
