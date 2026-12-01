@@ -214,14 +214,15 @@
    umfliesst ihn - 5px Abstand in alle Richtungen. */
 .rmx-table .nm > .rmx-iconbtn--nmfloat { flex: none; margin-left: auto; padding: 5px; width: 32px; height: 32px; }
 
-/* Vorschau-Button (runde 29): unter dem Dateityp-Icon in der linken
-   Spalte; bei aktiven Vorschaubildern liegt er unten rechts IM Bild. */
+/* Vorschau-Button (runde 29/30): bei aktiven Vorschaubildern liegt er in
+   einem eigenen Element unten rechts IM Bild (die Box umschliesst genau
+   das Bild); ohne Vorschaubilder sitzt er buendig unter dem Dateityp-Icon
+   (Abstand = Checkbox + Spalt, damit er unter dem ICON und nicht unter
+   der Checkbox steht). */
 .rmx-iconbtn--pv { padding: 5px; width: 30px; height: 30px; }
-.rmx-table td.c-side { position: relative; }
-.rmx-table td.c-side .c-pv { display: inline-flex; margin-top: 2px; }
-@media (min-width: 641px) {
-  html.rmx-thumbs-on .rmx-table td.c-side .c-pv { position: absolute; right: 12px; bottom: 6px; margin: 0; }
-}
+.rmx-table td.c-side .c-thumbbox { position: relative; display: inline-flex; max-width: 100%; }
+.rmx-table td.c-side .c-thumbbox .c-pv { position: absolute; right: 3px; bottom: 3px; margin: 0; }
+.rmx-table td.c-side .c-pv--plain { display: inline-flex; margin: 2px 0 0 30px; }
 
 /* Literature-Status am Buch-Button (runde 29): Eintrag vorhanden = braune
    Flaeche mit weissem Icon und weisser Umrandung; fehlt = graues Icon auf
@@ -509,6 +510,10 @@
   .rmx-table td.c-side { grid-area: side; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 
   .rmx-table td.c-side .c-side1, .rmx-table td.c-side .c-check, .rmx-table td.c-side .c-icon, .rmx-table td.c-side .c-type { display: inline-flex; margin: 0; }
+  /* Mobil (runde 30): Thumbbox bleibt genau so gross wie das Bild,
+     der Button liegt darin unten rechts; ohne Bild sitzt er mittig. */
+  .rmx-table td.c-side .c-thumbbox { display: inline-flex; }
+  .rmx-table td.c-side .c-pv--plain { margin: 0; align-self: center; }
 
   .rmx-table td.c-main { grid-area: main; overflow: visible; }
 

@@ -12,9 +12,13 @@ in der Optik von reMarkables eigenem Ark-Design.
 ## Funktionen
 
 ### Popup — senden mit einem Klick
-Kopfzeile (runde 28): Modul-Buttons (Dateiverwaltung, Literatur) links, die
-Sprachwahl ganz rechts oben und darunter rechts der Hinweis-Schalter — so
-passt alles ohne Abschneiden ins Popup-Fenster.
+Kopfzeile (runde 28/30): Modul-Buttons (Dateiverwaltung, Literatur) links,
+die Sprachwahl ganz rechts oben und darunter rechts der Hinweis-Schalter —
+die beiden Kopfzeilen stapeln sich sauber untereinander (Fix für die
+überlappenden Headerelemente). Leere Bereiche verschwinden jetzt vollständig:
+„Bilder“ nur wenn auswählbare Bilder übrig bleiben, „Dokumente“ nur bei
+verlinkten PDF/EPUBs, „Literature & Citation“ nur bei erkannten
+wissenschaftlichen Quellen — auch beim Start, bevor der Scan fertig ist.
 - **Artikel als PDF im Lesemodus**: Werbung, Navigation und Sidebars werden
   entfernt; echtes Kapitel-Umbrechen (keine Überschrift allein am Seitenende),
   Aufzählungen, Zitate, Fußzeile mit Quelle und Bild-Umfluss inkl. Orphan-Schutz.
@@ -33,11 +37,14 @@ passt alles ohne Abschneiden ins Popup-Fenster.
   gespeichert; der letzte Wert gilt als Default. 5 Sprachen (de, en, it, es, fr)
   direkt im Popup umschaltbar.
 - **Code-/Markdown-Links**: sources mit Endung `.js`, `.ts`, `.py`, `.sh`, ...
-  oder `.html` landen als formatierter Code im PDF (Zeilennummern,
-  GitHub-artiges Syntax-Highlighting, Klassen/Blöcke werden nicht zerteilt,
-  kompakte Ränder mit Zeilennummern am Seitenrand); der Dateiname trägt die
-  Endung (z. B. `widgets.js.pdf`) und `.md` wird weiter als lesbares Dokument
-  gerendert. Die Schriftgröße kommt aus dem Popup-Slider.
+  landen als formatierter Code im PDF (Zeilennummern, GitHub-artiges
+  Syntax-Highlighting, Klassen/Blöcke werden nicht zerteilt, kompakte Ränder
+  mit Zeilennummern am Seitenrand); der Dateiname trägt die Endung (z. B.
+  `widgets.js.pdf`) und `.md` wird weiter als lesbares Dokument gerendert.
+  Die Schriftgröße kommt aus dem Popup-Slider. `.html`-URLs gelten seit
+  Runde 30 NICHT mehr als Code — eine Webseite (z. B. tagesschau.de) wird
+  immer als lesbares, visuelles PDF gerendert; nur hochgeladene HTML-Dateien
+  werden weiterhin als Code formatiert.
 - **EPUB-Durchreichung**: `.epub`-Dateien und EPUB-Links werden unverändert
   an das Tablet gesendet — der Geräteimport unterstützt EPUB nativ, eine
   PDF-Umwandlung entfällt.
@@ -48,7 +55,7 @@ passt alles ohne Abschneiden ins Popup-Fenster.
 - Ordner-Navigation, Favoriten, Suche und Filter (Zeitraum 30/14/7 Tage mit
   Kalender-Icon, Dateitypen PDF/EPUB/Notebook je Checkbox).
 - **Header mit 5px Rand** (runde 29): Sprache und Hinweis-Schalter liegen in Dateimanager und Literatur ganz rechts am Rand — kein Überhang mehr, der Rand ist auf 5px begrenzt.
-- **Info- und Vorschau-Button neu sortiert** (runde 29): Das Info-Icon sitzt oben rechts neben dem Dateititel (5px Abstand, der Titeltext umfließt es), der Vorschau-Button wandert unter das Dateityp-Icon — bei aktiven Vorschaubildern liegt er unten rechts im Vorschaubild, wie beim Upload/Import.
+- **Info- und Vorschau-Button neu sortiert** (runde 29/30): Das Info-Icon sitzt oben rechts neben dem Dateititel (5px Abstand, der Titeltext umfließt es), der Vorschau-Button liegt bei aktiven Vorschaubildern in einem eigenen Element unten rechts auf der Ecke DES BILDES (wie beim Upload/Import); ohne Vorschaubilder sitzt er bündig unter dem Dateityp-Icon.
 - **Literatur-Buch-Button** (runde 28/29, je Dokumentzeile): Eintrag vorhanden = weißes Icon mit weißer Umrandung auf brauner Fläche, fehlt = graues Icon mit grauer Umrandung auf weißem Grund — ein Klick öffnet die Literatur-Ansicht mit dem Eintrag zur Datei in einem neuen Tab (`literature.html#doc=<uuid>`); fehlt noch kein Eintrag, wird der Datensatz sofort angelegt und automatisch in den Bearbeiten-Modus geschaltet. Die Details-Ansicht zeigt die Literaturangaben rein informativ an.
 - **Import** von PDF, EPUB, RMDoc, JPG/PNG/SVG, Markdown, Text, Code-Dateien
   (JS/TS/PY/SH ... werden als formatiertes PDF mit Zeilennummern umgewandelt,
@@ -60,7 +67,10 @@ passt alles ohne Abschneiden ins Popup-Fenster.
 - Inline-PDF-Vorschau, Details-Dialog, Mini-Vorschaubilder in der Dateiliste.
 
 ### Literatur — wissenschaftliches Arbeiten (neu in 1.3.0)
-Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
+Eigene Ansicht `literature.html` (Link im Dateimanager-Header). **Projekte sind
+das Zentrum** (runde 30): der Projekte-Tab steht vorn; Quellen und Stile sind
+als abgesetzte Verwaltung (kleiner, gedämpfter, hinter einem Trennstrich)
+angeordnet und bleiben voll nutzbar.
 
 - **Quellen**: Metadaten-Erkennung über DOI (Crossref), ISBN (Open Library,
   Fallback Google Books) und Website-Meta-Tags (Google Scholar/Highwire,
@@ -95,6 +105,7 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
 - **Datei-Details sind read-only**: Die Literaturangaben im Detail-Dialog des Dateimanagers zeigen nur noch Informationen (Runde 28) — Bearbeiten und Anlegen passieren in der Literatur-Ansicht, erreichbar über den Buch-Button in der Dateiliste (`literature.html#doc=<uuid>`).
 - **Fortschrittsanzeige** (runde 29): Ladebalken mit Klartext, was gerade passiert — Geräte-Dateiliste laden, Quelle anlegen, Export bauen — auch bei Vorgängen, die nicht direkt sichtbar sind.
 - **Projekt: Bearbeiten- und Vorschaumodus** (runde 29): Umschaltbar in der Gliederung. Die Vorschau blendet unnötige Elemente aus (Eingaben, Plus-Buttons, Drag-Bereiche, Seitenumbruch-Checkbox) und gibt Texte und Dokumente strukturiert untereinander aus. Kapitel sind in beiden Modi über ihre Überschrift ein-/ausklappbar; Dokumente werden inline gerendert — erste Seite als Vorschaubild, wie die PDF-Vorschau des Dateimanagers.
+- **Export-Fehler behoben** (runde 30): Der PDF-Export brach mit “cannot access pageHasContent before initialization” ab — behoben; Bilder im Export erhalten Bildunterschrift und Quellenangabe unter dem Bild.
 - **Offene Punkte vor dem Export** (runde 29): Der Abschnitt „Offene Punkte“ nennt je zitierter Quelle, WELCHE Metadaten fehlen (Titel, Autor:innen, Jahr) und welche Geräte-Dokumente fehlen oder verschoben wurden — mit dem Hinweis, dass der Export trotzdem möglich ist (Platzhalter). Fehlgeschlagene Exporte zeigen die echte Fehlermeldung statt eines generischen Hinweises.
 - **Gegenprüfung mit dem Gerät**: Jede Quelle zeigt einen Status-Badge, ob ein
   passendes Dokument auf dem reMarkable liegt (Titel-, DOI- und ISBN-Abgleich,
@@ -104,6 +115,7 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
 - **Kompakte, mobilefreundliche Oberfläche**: engere Gliederungs-Einzüge,
   bekannte Editor-Icons (Bearbeiten, Löschen, Hoch-/Runterladen, Undo/Redo),
   scrollbare Tabs und kompaktere Abstände auf kleinen Bildschirmen.
+- **Bilder nur im Projekt** (runde 30): Der eigene „Bildquellen“-Tab entfällt — Bilder werden im Projekt hochgeladen und nur dort gespeichert; sie werden mit dem Projekt exportiert bzw. als eine PDF zusammengefasst. Bilder werden beim Upload verkleinert und als JPEG eingebettet (deutlich weniger Speicher; behebt die „Speicherplatz voll“-Fehler). Jedes Bild hat Titel, Beschreibung und **Quellenangabe** (z. B. „Screenshot von …“, Archivfoto) — gepflegt direkt am Bild im Bearbeiten-Modus, in der Vorschau als Bildunterschrift mit Quellenzeile, im PDF-Export unter dem Bild.
 - **Stile**: APA 7, Harvard (Cite Them Right) 13, Chicago 18 (Author-Date),
   MLA 9 und ISO 690 als editierbare Profile (Autor-Jahr-Stile mit
   `et_al`-Schwelle, Seitenpräfix „S."/"p.", Jahr im Text ja/nein und
