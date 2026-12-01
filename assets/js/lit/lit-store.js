@@ -25,6 +25,7 @@
   const R = (window.RMXLit = window.RMXLit || {});
 
   const SRC_DIR = 'literature/sources/';
+  const IMG_DIR = 'literature/images/';
   const STYLE_DIR = 'literature/styles/';
   const PROJ_DIR = 'literature/projects/';
   const TMP_SUFFIX = '.tmp';
@@ -141,6 +142,7 @@
   }
 
   function sourcePath(id) { return SRC_DIR + sourceFileName(id) + '.json'; }
+  function imagePath(id) { return IMG_DIR + String(id || '').replace(/[\\/:*?"<>|]/g, '') + '.json'; }
   function stylePath(name) { return STYLE_DIR + String(name || '').replace(/[\\/:*?"<>|]/g, '') + '.json'; }
   function projectPath(id) { return PROJ_DIR + id + '/project.json'; }
   function historyPath(id) { return PROJ_DIR + id + '/history.jsonl'; }
@@ -148,6 +150,7 @@
 
   R.store = {
     SRC_DIR: SRC_DIR,
+    IMG_DIR: IMG_DIR,
     STYLE_DIR: STYLE_DIR,
     PROJ_DIR: PROJ_DIR,
     readFile: readFile,
@@ -156,6 +159,7 @@
     listDir: listDir,
     sourceFileName: sourceFileName,
     sourcePath: sourcePath,
+    imagePath: imagePath,
     stylePath: stylePath,
     projectPath: projectPath,
     historyPath: historyPath,
