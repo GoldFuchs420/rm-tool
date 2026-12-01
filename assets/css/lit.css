@@ -240,3 +240,12 @@
   .lit-checks { padding: 6px 10px; }
   .lit-import { padding: 8px 10px; }
 }
+
+/* Hochgeladene Projekt-Bilder (runde 23): lokale Bilder werden in der
+   Projektansicht angezeigt und beim PDF-Export eingebettet (auf dem
+   reMarkable selbst existieren keine Bilder). */
+.lit-item-img { max-width: 100%; border-radius: 6px; display: block; }
+.lit-item--img { cursor: grab; }
+
+/* Hinweis im Export-Kopf: eigene Zeile unterhalb der Button-Reihe. */
+.lit-hint--bar { flex-basis: 100%; }

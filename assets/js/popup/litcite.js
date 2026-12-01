@@ -139,7 +139,10 @@
       card.appendChild(doi);
     }
     const links = pub.docLinks || [];
-    if (links.length > 1) {
+    if (links.length >= 1) {
+      /* Auswahl ab dem ersten Dokument: auch bei nur einem Link sichtbar,
+         damit der Benutzer immer sieht, was uebertragen wird, und auch bei
+         reinen Abstract-Seiten zwischen angebotenen Dateien waehlen kann. */
       const wrap = document.createElement('label');
       wrap.className = 'rmx-litcite-pick';
       const span = document.createElement('span');
@@ -154,7 +157,7 @@
       });
       const cur = links.findIndex(function (l) { return l.href === pub.pdfUrl; });
       sel.value = String(cur >= 0 ? cur : 0);
-      pub.pdfUrl = links[sel.value ? Number(sel.value) : 0].href;
+      pub.pdfUrl = links[Number(sel.value || 0)].href;
       pub.pdfKind = links[Number(sel.value || 0)].kind;
       sel.addEventListener('change', function () {
         const pick = links[Number(sel.value) || 0];
@@ -163,13 +166,15 @@
       });
       wrap.append(span, sel);
       card.appendChild(wrap);
-    } else if (links.length === 1) {
-      pub.pdfUrl = links[0].href;
-      pub.pdfKind = links[0].kind;
-    } else if (!pub.pdfUrl && pub.paywall) {
+    } else if (!pub.pdfUrl) {
+      /* Kein Dokument verlinkt (z. B. nur Abstract): dezent hinweisen und
+         auf den Upload-Button unten verweisen; Paywall-Seiten bekommen den
+         Paywall-Hinweis statt des neutralen Texts. */
       const pw = document.createElement('div');
-      pw.className = 'rmx-litcite-sub rmx-litcite-paywall';
-      pw.textContent = t('litCitePaywall', null, 'Kein frei zugängliches PDF/EPUB gefunden.');
+      pw.className = 'rmx-litcite-sub' + (pub.paywall ? ' rmx-litcite-paywall' : '');
+      pw.textContent = pub.paywall
+        ? t('litCitePaywall', null, 'Kein frei zugängliches PDF/EPUB gefunden.')
+        : t('litCiteNoDoc', null, 'Kein PDF/EPUB auf der Seite verlinkt.');
       card.appendChild(pw);
     }
     const actions = document.createElement('div');
@@ -186,6 +191,22 @@
     litBtn.textContent = t('litSend');
     litBtn.addEventListener('click', function () { addToLiterature(); });
     actions.appendChild(litBtn);
+    /* Manueller Upload: PDF-/EPUB-Datei von diesem Geraet, wenn die Seite
+       selbst keinen Volltext anbietet (Abstract, Paywall). */
+    const upInput = document.createElement('input');
+    upInput.type = 'file';
+    upInput.accept = '.pdf,.epub,application/pdf,application/epub+zip';
+    upInput.addEventListener('change', function () {
+      const f = upInput.files && upInput.files[0];
+      if (f) uploadLocalFile(f);
+      upInput.value = '';
+    });
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = 'ark-button ark-button--secondary ark-button-small';
+    upBtn.textContent = t('litCiteUpload', null, 'PDF/EPUB hochladen');
+    upBtn.addEventListener('click', function () { upInput.click(); });
+    actions.appendChild(upBtn);
     card.appendChild(actions);
     body.appendChild(card);
     try { setBadge($('litBadge'), 1); } catch (e) { /* Badge optional */ }
@@ -211,6 +232,24 @@
     } catch (e) {
       setStatus('litCiteSentFail');
       return false;
+    }
+  }
+
+  /* Manuell gewaehlte Datei (PDF/EPUB) an alle bereiten Server senden. */
+  async function uploadLocalFile(file) {
+    const targets = readyServers();
+    if (!targets.length) { setStatus('litCiteNoServer'); return; }
+    setStatus('litCiteSending');
+    try {
+      const lower = (file.name || '').toLowerCase();
+      const ext = lower.endsWith('.epub') ? '.epub' : '.pdf';
+      const base = sanitizeFilename(pub && (pub.title || pub.docTitle || (currentTabInfo ? currentTabInfo.title : '')) || 'Publikation');
+      const name = base + ext;
+      const r = await uploadToAllServers(file, name, targets);
+      if (r.ok > 0) { setStatus('litCiteSentOk'); return; }
+      setStatus('litCiteSentFail');
+    } catch (e) {
+      setStatus('litCiteSentFail');
     }
   }
 

@@ -155,7 +155,7 @@
 
     function buildShell() {
       dlg.innerHTML = app.dlgHead('dlg-import-title', t('importTitle'), 'data-im="close"') +
-        '<div class="rmx-dialog__body"><div id="im-main" style="display:flex;flex-direction:column;gap:28px"></div>' +
+        '<div class="rmx-dialog__body"><p class="rmx-handbook">' + esc(t('hintFmImport')) + '</p><div id="im-main" style="display:flex;flex-direction:column;gap:28px"></div>' +
         '<div id="im-common" style="display:flex;flex-direction:column;gap:28px">' + app.outputs.fieldsHtml('im', state.folder, true) + app.outputs.namingFieldsHtml('im', vals) + '</div>' +
         '<div id="im-summary" class="responsive-body-sm" aria-live="polite" hidden></div></div>' +
         '<div class="rmx-dialog__foot" id="im-foot"></div>';

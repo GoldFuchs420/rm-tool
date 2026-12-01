@@ -27,7 +27,7 @@ in der Optik von reMarkables eigenem Ark-Design.
   erscheint eine Auswahl (Standard: `citation_pdf_url`); ein einzelnes
   Dokument wird direkt übernommen. Sieht die Seite nach Paywall/Vollversion
   aus (Kaufen/Abonnieren/Einloggen-Hinweise), gibt es einen dezenten Hinweis
-  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung.
+  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung. Ab **einem** verlinkten Dokument erscheint die Auswahl (auch bei reinen Abstract-Seiten); bei gar keinem Link lässt sich eine PDF-/EPUB-Datei von diesem Gerät hochladen.
 - **Schriftgröße pro Website und Dokumenttyp** (Artikel, PDF, Code, Markdown)
   gespeichert; der letzte Wert gilt als Default. 5 Sprachen (de, en, it, es, fr)
   direkt im Popup umschaltbar.
@@ -46,6 +46,7 @@ in der Optik von reMarkables eigenem Ark-Design.
 ### Dateimanager — das reMarkable im Browser
 - Ordner-Navigation, Favoriten, Suche und Filter (Zeitraum 30/14/7 Tage mit
   Kalender-Icon, Dateitypen PDF/EPUB/Notebook je Checkbox).
+- **Zu Quellen** (Literatur-Button in der Auswahlleiste): markierte PDFs werden an die Literatur-Ansicht übergeben und dort unter „Übernahmen“ als Quellen angelegt — inklusive automatischer Geräte-Zuweisung (Titel + UUID des Dokuments auf dem Tablet).
 - **Import** von PDF, EPUB, RMDoc, JPG/PNG/SVG, Markdown, Text, Code-Dateien
   (JS/TS/PY/SH ... werden als formatiertes PDF mit Zeilennummern umgewandelt,
   HTML ebenfalls als Code) sowie ZIP/TAR-Archiven: Vorschau entsteht
@@ -80,9 +81,10 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   (`history.jsonl` + Snapshots nach 200 Ops).
 - **Export**: Markdown vollständig; PDF mit pdf-lib inkl. Titelseite,
   römisch/arabischer Seitennummerierung, eingebetteten Handschrift-PDFs (live
-  vom Gerät geladen) und Literaturliste am Ende. Neben den Export-Buttons
+  vom Gerät geladen) , hochgeladene Bilder und Literaturliste am Ende. Neben den Export-Buttons
   überträgt **„Übertragen“** das Projekt-PDF direkt auf das reMarkable
   (fehlt kein Server, erscheint ein Hinweis statt eines Fehlers).
+- **Bilder hochladen**: „Bild einfügen“ akzeptiert auch lokale Dateien (PNG/JPG, automatisch auf 1400px verkleinert); sie erscheinen direkt in der Projektansicht, zählen nicht als fehlende Geräte-Dateien und werden beim PDF-Export mittig eingebettet.
 - **Gegenprüfung mit dem Gerät**: Jede Quelle zeigt einen Status-Badge, ob ein
   passendes Dokument auf dem reMarkable liegt (Titel-, DOI- und ISBN-Abgleich,
   Umlaute/Diakritika werden normalisiert). Nicht zugeordnet? Der Badge öffnet
@@ -96,18 +98,14 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   `et_al`-Schwelle, Seitenpräfix „S."/"p.", Jahr im Text ja/nein und
   Literaturlisten-Layout); eigene Profile sind sprachabhängig vorbelegt
   („u. a."/"und"/„S." auf Deutsch) und bleiben frei überarbeitbar.
-- Ein **Hinweis-Schalter** als On/Off-Switch im Header (auch im Dateimanager,
-  links neben dem Sprachwechsel) blendet erklärende Hinweise ein; die
-  Hinweissprache folgt der Projektsprache. Der Popup-Header hat einen
-  eigenen Literatur-Button (Buch-Symbol) neben der Dateiverwaltung
-  (Ordner-Symbol statt Emoji); die Literatur-Ansicht durchsucht Quellen über
-  ein Suchfeld und verwaltet Server exakt wie der Dateimanager.
+- Ein **Hinweis-Schalter** als On/Off-Switch in allen drei Fenstern (Popup-Header, Dateimanager- und Literatur-Kopfzeile) schaltet zwischen ausführlichem Handbuch-Modus und kompaktem Expertenmodus: eingeblendet werden erklärende Hinweise zu Seiten-Export, Literatur-Erkennung, Bildern, Serververwaltung, Suche/Filter und Import-Dialog; die Hinweissprache folgt der eingestellten Oberflächensprache. Der Popup-Header hat einen eigenen Literatur-Button (Buch-Symbol) neben der Dateiverwaltung (Ordner-Symbol statt Emoji); die Literatur-Ansicht durchsucht Quellen über ein Suchfeld und verwaltet Server exakt wie der Dateimanager.
 
 ### Server-Verwaltung — bei beiden Ansichten
 - Mehrere Server (Standard `https://10.11.99.1`), Erreichbarkeits-Check mit
-  Ampel-Status (grün / pulsierend = verbinde / rot).
-- **Basic-Auth-Login inline in der Serverliste** (alternativ der Browser-Dialog),
-  Knöpfe zum Kopieren der Adresse und zum Öffnen im neuen Tab.
+  Ampel-Status (grün / pulsierend = verbinde / gelb = Basic-Auth nötig / rot). Alle 30 Sekunden prüft ein stiller Hintergrund-Check alle Server erneut; unter der Liste steht „Zuletzt geprüft“ mit Uhrzeit, bei Verbindungsproblemen die konkrete Ursache je Server.
+- **Basic-Auth-Login inline in der Serverliste** (alternativ der Browser-Dialog);
+  die Verwaltungs-Knöpfe — Adresse öffnen und kopieren, entfernen, hinzufügen —
+  erscheinen nur im Verwaltungsmodus, also bei geöffnetem Zahnrad.
 - Eine gemeinsame Komponente (`assets/js/shared/servers.js`) für Popup und Dateimanager —
   identisches Verhalten ohne doppelten Code.
 

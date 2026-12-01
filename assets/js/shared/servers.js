@@ -35,6 +35,7 @@
       '<button type="button" class="rmx-srv-toggle" data-rmx-srv-toggle title="Server verwalten / alle anzeigen" aria-label="Server verwalten / alle anzeigen">⚙</button>' +
       "</div>" +
       '<ul class="rmx-srv-list" data-rmx-srv-list></ul>' +
+      '<p class="rmx-srv-lastcheck" data-rmx-srv-lastcheck hidden></p>' +
       '<form class="rmx-srv-add-form hidden" data-rmx-srv-addform>' +
       '<input type="text" class="rmx-srv-add-input" data-rmx-srv-addinput />' +
       '<button type="submit" class="rmx-srv-add-btn">+</button>' +
@@ -46,6 +47,7 @@
     const elList = root.querySelector("[data-rmx-srv-list]");
     const elAddForm = root.querySelector("[data-rmx-srv-addform]");
     const elAddInput = root.querySelector("[data-rmx-srv-addinput]");
+    const elLastCheck = root.querySelector("[data-rmx-srv-lastcheck]");
     elAddInput.placeholder = T("srvAddPh", "z. B. https://10.11.99.1");
 
     function esc(s) {
@@ -161,20 +163,24 @@
        popup/dateimanager "Senden" deaktivieren, solange KEIN Server online
        ist. Scheiternde Server bekommen ihre Fehlerzeilen unter dem eigenen Status. */
     let discovering = false;
-    async function runDiscovery() {
+    let lastCheckAt = null;
+    async function runDiscovery(silent) {
       if (discovering) return;
       discovering = true;
       elReload.classList.add("spinning");
       try {
         const list = servers;
-        list.forEach(function (s) { s._status = "checking"; s._errs = null; });
-        render();
-        onChange(readyServers());
+        if (!silent) {
+          list.forEach(function (s) { s._status = "checking"; s._errs = null; });
+          render();
+          onChange(readyServers());
+        }
         await Promise.all(list.map(async function (s) {
           const r = await probe(s);
           s._status = r.status;
           if (r.status === "offline") addServerError(s, failReason(r));
         }));
+        lastCheckAt = new Date();
         render();
         onChange(readyServers());
       } finally {
@@ -184,6 +190,15 @@
     }
     elReload.title = T("srvReload", "Verbindung erneut \u00fcberpr\u00fcfen");
     elReload.addEventListener("click", function () { runDiscovery(); });
+
+    /* Das Backend muss jederzeit erreichbar sein: stiller Re-Check alle
+       30 Sekunden (nur im Vordergrund), damit ein Verbindungsabbruch
+       sofort sichtbar wird, ohne dass die Liste jedes Mal auf "checking"
+       durchlaeuft. */
+    setInterval(function () {
+      if (discovering || (typeof document !== "undefined" && document.hidden)) return;
+      runDiscovery(true);
+    }, 30000);
 
     function buildLoginCard(s) {
       const card = document.createElement("div");
@@ -282,9 +297,12 @@
         label.textContent = { online: T("srvOnline", "bereit"), auth: T("srvAuth", "Login nötig"), offline: T("srvOffline", "offline"), checking: "…" }[s._status || "checking"];
 
         rowDiv.append(dot, url, label);
-        rowDiv.append(buildCopyBtn(s), buildOpenBtn(s));
 
         if (editMode) {
+          /* Link oeffnen/kopieren gehoert in den Verwaltungsmodus: im
+             Normal-View steht nur Status + Zustand, damit die Liste
+             kompakt bleibt. */
+          rowDiv.append(buildCopyBtn(s), buildOpenBtn(s));
           const del = document.createElement("button");
           del.type = "button";
           del.className = "rmx-srv-rm";
@@ -329,6 +347,15 @@
       const online = servers.filter(function (s) { return s._status === "online"; }).length;
       elSummary.textContent = servers.length && online ? T("srvSummary", "{o}/{n} erreichbar", { o: online, n: servers.length }) : "";
       elToggle.classList.toggle("active", editMode);
+
+      if (elLastCheck) {
+        if (lastCheckAt) {
+          const pad = function (x) { return (x < 10 ? "0" : "") + x; };
+          const stamp = pad(lastCheckAt.getHours()) + ":" + pad(lastCheckAt.getMinutes()) + ":" + pad(lastCheckAt.getSeconds());
+          elLastCheck.textContent = T("srvLastCheck", "Zuletzt gepr\u00fcft: {t}", { t: stamp });
+          elLastCheck.hidden = false;
+        } else elLastCheck.hidden = true;
+      }
     }
 
     elToggle.addEventListener("click", function () {
