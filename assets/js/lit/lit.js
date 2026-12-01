@@ -589,15 +589,6 @@
     return (data && data.message && data.message.items) || [];
   }
 
-  /** "Nachname Vorname, Nachname Vorname ..." -> [{family, given}]. */
-  function parseAuthors(str) {
-    return String(str || '').split(',').map(function (part) {
-      const words = part.trim().split(/\s+/).filter(Boolean);
-      if (!words.length) return null;
-      return { family: words[words.length - 1], given: words.slice(0, -1).join(' ') };
-    }).filter(Boolean);
-  }
-
   async function fetchMetadata(input) {
     const value = String(input || '').trim();
     if (!value) return;
