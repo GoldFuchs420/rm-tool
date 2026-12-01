@@ -100,19 +100,6 @@
       const a = b.getAttribute('data-dt');
       if (a === 'close') dlgD.close();
       else if (a === 'prev') app.previewDocument(dlgD.getAttribute('data-id'));
-      else if (a === 'lit-edit' || a === 'lit-open') {
-        /* Bearbeiten/Anlegen von Literatureintraegen passiert in der
-           Literatur-Ansicht. Mit lit_id (runde 27) oeffnet der Button den
-           Eintrag direkt (#src= und damit auf ihn gefiltert), sonst wird
-           die Quelle per Geraete-UUID gesucht bzw. angelegt (#doc=). */
-        const id = dlgD.getAttribute('data-id');
-        const target = dlgD.getAttribute('data-lit-src');
-        if (target) {
-          window.open(chrome.runtime.getURL('literature.html') + '#src=' + encodeURIComponent(target), '_blank');
-        } else if (id) {
-          window.open(chrome.runtime.getURL('literature.html') + '#doc=' + encodeURIComponent(id), '_blank');
-        }
-      }
     });
 
     let detailTok = 0;
@@ -141,23 +128,19 @@
       }
       rows.push([t('dId'), it.ID]);
       dlgD.setAttribute('data-id', id);
-      /* Runde 27: Literaturangaben hier nur ANZEIGEN. Kennt die Datei ihren
-         Literatureintrag (lit_id), oeffnet der Button genau diesen Eintrag
-         in der Literatur-Ansicht; sonst sucht/legt #doc= die Quelle an. */
+      /* Runde 28: Literaturangaben hier nur ANZEIGEN - das Bearbeiten bzw.
+         Anlegen passiert in der Literatur-Ansicht (Buch-Button in der
+         Dateiliste oeffnet dort den Eintrag zur Datei). */
       const litRows = (doc && litMeta) ? [['doi', 'litMetaDoi'], ['title', 'litMetaTitle'], ['authors', 'litMetaAuthors'],
         ['year', 'litMetaYear'], ['container_title', 'litMetaContainer'], ['publisher', 'litMetaPublisher']]
         .filter(function (f) { return litMeta[f[0]]; }) : [];
-      const litSrc = (doc && litMeta && litMeta.lit_id) ? String(litMeta.lit_id) : '';
-      dlgD.setAttribute('data-lit-src', litSrc);
-      const litBtnLabel = litSrc ? t('litOpenEntry') : (litRows.length ? t('litEditInLiterature') : t('litEditInLiteratureAdd'));
       const litHtml = doc ? '<fieldset class="rmx-litmeta"><legend>' + esc(t('litMetaLegend')) + '</legend>' +
         (litRows.length
           ? '<dl class="rmx-dl">' + litRows.map(function (f) {
               return '<div><dt class="responsive-body-sm rmx-muted">' + esc(t(f[1])) + '</dt><dd class="responsive-body-md">' + esc(litMeta[f[0]]) + '</dd></div>';
             }).join('') + '</dl>'
           : '<p class="responsive-body-sm rmx-muted">' + esc(t('litNoMeta')) + '</p>') +
-        '<div class="rmx-litmeta__send">' +
-        app.btn(litBtnLabel, 'data-dt="' + (litSrc ? 'lit-open' : 'lit-edit') + '" type="button"') + '</div></fieldset>' : '';
+        '</fieldset>' : '';
       dlgD.innerHTML = app.dlgHead('dlg-detail-title', t('detailTitle'), 'data-dt="close"') +
         '<div class="rmx-dialog__body">' +
         (doc ? '<div class="rmx-dpv" id="dt-prev" data-dt="prev" role="button" tabindex="0" aria-label="' + esc(t('preview')) + '"><span class="rmx-spinner"></span></div>' : '') +

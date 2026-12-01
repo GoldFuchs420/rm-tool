@@ -157,8 +157,11 @@
 
 /* ---------- Kompakte Dokumentauswahl (Projekt) ---------- */
 .lit-list--pick { max-height: 320px; overflow-y: auto; gap: 3px; margin: 10px 0; }
-.lit-row--pick { padding: 4px 10px; font-size: 13px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; text-align: left; }
-.lit-row--pick .lit-row-sub { flex: none; color: rgba(0, 0, 0, .45); font-size: 11px; }
+/* Titel und Pfad je eigene Zeile (runde 28), zu lange Eintraege werden
+   abgeschnitten - der volle Text steht im title-Attribut (Hover/Beruehren). */
+.lit-row--pick { padding: 4px 10px; font-size: 13px; display: flex; flex-direction: column; align-items: stretch; gap: 0; text-align: left; }
+.lit-row--pick .lit-row-main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lit-row--pick .lit-row-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgba(0, 0, 0, .45); font-size: 11px; }
 
 /* ---------- Hinweis-Schalter (wie Popup-Toggles) ---------- */
 .lit-switch-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -232,6 +235,9 @@
   border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px;
   padding: 8px 12px; margin: 4px 0; display: flex; flex-direction: column; gap: 6px;
 }
+/* Zustands-Outline (runde 28): braun = belegt/zugewiesen, grau = leer.
+   Gilt auch im zugeklappten Zustand - so bleibt der Zustand immer sichtbar. */
+.lit-sec--filled, .lit-fold--filled { border-color: rgba(154, 106, 0, .55); }
 .lit-sec > summary {
   cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px;
   font-size: 13px; font-weight: 600; opacity: .85; user-select: none;
@@ -267,9 +273,7 @@
 .lit-fold[open] > summary::before { transform: rotate(45deg); }
 .lit-fold .lit-grid { margin: 0; }
 
-/* Letzte Uploads oben im Dokument-Wahldialog (runde 27). */
-.lit-recent { margin-bottom: 0; }
-.lit-recent-title { font-size: 12px; font-weight: 600; opacity: .7; margin: 4px 0 0 0; }
+
 
 /* ---------- Kompakt + mobil (runde 22) ---------- */
 @media (max-width: 640px) {

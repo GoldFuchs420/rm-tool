@@ -35,7 +35,6 @@
       '<button type="button" class="rmx-srv-toggle" data-rmx-srv-toggle title="Server verwalten / alle anzeigen" aria-label="Server verwalten / alle anzeigen">⚙</button>' +
       "</div>" +
       '<ul class="rmx-srv-list" data-rmx-srv-list></ul>' +
-      '<p class="rmx-srv-lastcheck" data-rmx-srv-lastcheck hidden></p>' +
       '<form class="rmx-srv-add-form hidden" data-rmx-srv-addform>' +
       '<input type="text" class="rmx-srv-add-input" data-rmx-srv-addinput />' +
       '<button type="submit" class="rmx-srv-add-btn">+</button>' +
@@ -47,7 +46,6 @@
     const elList = root.querySelector("[data-rmx-srv-list]");
     const elAddForm = root.querySelector("[data-rmx-srv-addform]");
     const elAddInput = root.querySelector("[data-rmx-srv-addinput]");
-    const elLastCheck = root.querySelector("[data-rmx-srv-lastcheck]");
     elAddInput.placeholder = T("srvAddPh", "z. B. https://10.11.99.1");
 
     function esc(s) {
@@ -163,7 +161,6 @@
        popup/dateimanager "Senden" deaktivieren, solange KEIN Server online
        ist. Scheiternde Server bekommen ihre Fehlerzeilen unter dem eigenen Status. */
     let discovering = false;
-    let lastCheckAt = null;
     async function runDiscovery(silent) {
       if (discovering) return;
       discovering = true;
@@ -180,7 +177,6 @@
           s._status = r.status;
           if (r.status === "offline") addServerError(s, failReason(r));
         }));
-        lastCheckAt = new Date();
         render();
         onChange(readyServers());
       } finally {
@@ -347,15 +343,6 @@
       const online = servers.filter(function (s) { return s._status === "online"; }).length;
       elSummary.textContent = servers.length && online ? T("srvSummary", "{o}/{n} erreichbar", { o: online, n: servers.length }) : "";
       elToggle.classList.toggle("active", editMode);
-
-      if (elLastCheck) {
-        if (lastCheckAt) {
-          const pad = function (x) { return (x < 10 ? "0" : "") + x; };
-          const stamp = pad(lastCheckAt.getHours()) + ":" + pad(lastCheckAt.getMinutes()) + ":" + pad(lastCheckAt.getSeconds());
-          elLastCheck.textContent = T("srvLastCheck", "Zuletzt gepr\u00fcft: {t}", { t: stamp });
-          elLastCheck.hidden = false;
-        } else elLastCheck.hidden = true;
-      }
     }
 
     elToggle.addEventListener("click", function () {

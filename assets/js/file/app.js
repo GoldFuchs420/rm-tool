@@ -385,26 +385,7 @@
       '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="export" data-key="act:export"' + (busy ? ' disabled' : '') + '>' +
       icon('exportIcon') + label('export') +
       (n ? '<span class="rmx-count">' + n + '</span>' : '') + '</button>';
-    const litBusy = busy || !window.RMXLitBridge;
-    html += '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="lit-add" data-key="act:lit-add"' + (n && !litBusy ? '' : ' disabled') + ' title="' + esc(t('litToSources')) + '" aria-label="' + esc(t('litToSources')) + '">' +
-      icon('litIcon') + label('litToSources') +
-      (n ? '<span class="rmx-count">' + n + '</span>' : '') + '</button>';
     $('#actions').innerHTML = html;
-  }
-
-  /** Ausgewaehltes Dokument direkt in der Literatur bearbeiten/anlegen
-   *  (runde 26, kein Uebernahme-Pool mehr): Genau ein Dokument oeffnet
-   *  literature.html#doc=<uuid> in einem neuen Tab - existiert schon eine
-   *  Quelle dazu, wird sie inline geladen, sonst mit hinterlegter UUID
-   *  neu angelegt. */
-  async function sendSelectedToLiterature() {
-    const docs = Array.from(state.selected)
-      .map(function (id) { return state.items.get(id); })
-      .filter(function (it) { return it && !isFolder(it); });
-    if (!docs.length) { toast(t('litToSources') + ': ' + t('clearSelection'), true); return; }
-    if (docs.length !== 1) { toast(t('litOneOnly'), true); return; }
-    window.open(chrome.runtime.getURL('literature.html') + '#doc=' + encodeURIComponent(docs[0].ID), '_blank');
-    refreshSelectionUI();
   }
 
   function renderBanner() {
@@ -480,12 +461,34 @@
     const pill = function (fmt, label, title) {
       return '<button type="button" class="rmx-pill rmx-pill--' + fmt + '" data-dl="' + id + '" data-fmt="' + fmt + '" data-key="dl' + fmt + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon('importIcon', 16) + '<span>' + label + '</span></button>';
     };
-    const ib = function (attr, key, ico, title) {
-      return '<button type="button" class="rmx-iconbtn" ' + attr + '="' + id + '" data-key="' + key + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon(ico, 22) + '</button>';
+    const ib = function (attr, key, ico, title, cls) {
+      return '<button type="button" class="rmx-iconbtn' + (cls ? ' ' + cls : '') + '" ' + attr + '="' + id + '" data-key="' + key + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon(ico, 22) + '</button>';
     };
+    /* Buch-Button (runde 28): braun umrandet, wenn ein Literatureintrag
+       existiert (gesetzt in decorateLitButtons), sonst grau - in beiden
+       Faellen oeffnet er die Literaturansicht zum Dokument (neuer Tab). */
+    const litBtn = ib('data-lit', 'lit', 'litIcon', t('litEditInLiterature'), 'rmx-iconbtn--lit');
     return (doc ? pill('pdf', 'PDF', t('downloadPdf')) + pill('rmdoc', 'RMDoc', t('downloadRmdoc')) : '') +
-      (doc ? '<span class="iconpair">' + ib('data-pv', 'pv', 'eye', t('preview')) + ib('data-info', 'info', 'infoIcon', t('info')) + '</span>'
+      (doc ? litBtn + '<span class="iconpair">' + ib('data-pv', 'pv', 'eye', t('preview')) + ib('data-info', 'info', 'infoIcon', t('info')) + '</span>'
            : ib('data-info', 'info', 'infoIcon', t('info')));
+  }
+
+  /* Literatureintrags-Farbe der Buch-Buttons: braun = Eintrag vorhanden,
+     grau = fehlt. Ein einziger Metadaten-Read fuellt alle sichtbaren
+     Zeilen (runde 28). */
+  let litDecorTok = 0;
+  function decorateLitButtons() {
+    if (!window.RMXLitBridge || !window.RMXLitBridge.getAllMeta) return;
+    const tok = ++litDecorTok;
+    window.RMXLitBridge.getAllMeta().then(function (meta) {
+      if (tok !== litDecorTok) return;
+      document.querySelectorAll('button[data-lit]').forEach(function (b) {
+        const m = meta[b.getAttribute('data-lit')];
+        const has = !!(m && m.lit_id);
+        b.classList.toggle('rmx-iconbtn--lit-on', has);
+        b.classList.toggle('rmx-iconbtn--lit-off', !has);
+      });
+    }).catch(function () { /* Buttons bleiben grau */ });
   }
   function docRow(it, showPath) {
     const st = docStat(it.ID);
@@ -721,6 +724,7 @@
     $('#content').innerHTML = state.crawling ? crawlStatusHtml() : (curResults ? renderSearchView() : renderFolderView());
     if (app.observeThumbs) app.observeThumbs();
     updateFilterbar();
+    decorateLitButtons();
     // indeterminate state can only be set through the DOM
     document.querySelectorAll('input[data-ind]').forEach(function (c) { c.indeterminate = true; });
     document.documentElement.classList.toggle('rmx-thumbs-on', state.thumbs);
@@ -735,6 +739,14 @@
   }
 
   /* ================= events ================= */
+
+  /** Literaturansicht zum Dokument oeffnen (runde 28): literature.html#doc=<uuid>
+   *  in einem neuen Tab - existiert schon ein Eintrag, wird er geladen, sonst
+   *  mit hinterlegter UUID neu angelegt. */
+  function openLiteratureFor(id) {
+    if (!id) return;
+    window.open(chrome.runtime.getURL('literature.html') + '#doc=' + encodeURIComponent(id), '_blank');
+  }
 
   let folderIdsCache = { ver: -1, ids: [] };
   function allFolderIds() {
@@ -752,6 +764,8 @@
     if (chk) { e.stopPropagation(); toggleSelect(chk.getAttribute('data-chk')); return; }
     const pvBtn = target.closest('[data-pv]');
     if (pvBtn) { e.stopPropagation(); if (app.previewDocument) app.previewDocument(pvBtn.getAttribute('data-pv')); return; }
+    const litBtnEl = target.closest('[data-lit]');
+    if (litBtnEl) { e.stopPropagation(); openLiteratureFor(litBtnEl.getAttribute('data-lit')); return; }
     const infoBtn = target.closest('[data-info]');
     if (infoBtn) { e.stopPropagation(); if (app.openDetails) app.openDetails(infoBtn.getAttribute('data-info')); return; }
     const dlBtn = target.closest('[data-dl]');
@@ -772,7 +786,6 @@
       switch (act.getAttribute('data-act')) {
         case 'import': if (app.openImport) app.openImport([]); break;
         case 'export': openExport(); break;
-        case 'lit-add': sendSelectedToLiterature(); break;
         case 'refresh': crawl(); break;
         case 'select-all':
           (curResults ? curResults.filter(function (x) { return !isFolder(x); }).map(function (x) { return x.ID; }) : leaves(state.folder))

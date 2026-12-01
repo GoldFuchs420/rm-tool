@@ -190,32 +190,40 @@
     state.refStatus = await PR.checkReferences(project, provider);
   }
 
-  /** uuid -> Pfad (Ordner), aus dem Live-Baum des Geraets. */
+  /** uuid -> Pfad (Ordner), aus dem Live-Baum des Geraets. Parallele
+   *  Aufrufe teilen sich EINEN Baum-Lauf (In-Flight-Memoization, runde 28):
+   *  ohne das liefen beim Oeffnen des Quellen-Editors mehrere Walks
+   *  gleichzeitig und der Baum wurde mehrfach hintereinander geladen. */
   async function deviceIndex() {
-    const cache = deviceIndex._c;
-    if (cache) return cache;
-    const idx = {};
-    deviceIndex._items = [];
-    async function walk(folderId, path) {
-      const entries = await window.RMX.api.listFolder(folderId || '');
-      for (let i = 0; i < entries.length; i++) {
-        const e = entries[i];
-        // The proxy API returns ID / VissibleName / Type ('CollectionType') -
-        // see assets/js/api.js rawList() and the file manager (app.js).
-        const nm = e.VissibleName || e.name || e.visible_name || '';
-        const p = path ? path + '/' + nm : nm;
-        if (e.Type === 'CollectionType') {
-          await walk(e.ID, p);
-        } else if (e.ID) {
-          idx[e.ID] = p;
-          /* ModifiedClient merken: fuer "Letzte Uploads" im Quellen-Editor. */
-          deviceIndex._items.push({ id: e.ID, path: p, name: nm, modified: e.ModifiedClient || '' });
+    if (deviceIndex._c) return deviceIndex._c;
+    if (!deviceIndex._p) {
+      deviceIndex._p = (async function () {
+        const idx = {};
+        const items = [];
+        async function walk(folderId, path) {
+          const entries = await window.RMX.api.listFolder(folderId || '');
+          for (let i = 0; i < entries.length; i++) {
+            const e = entries[i];
+            // The proxy API returns ID / VissibleName / Type ('CollectionType') -
+            // see assets/js/api.js rawList() and the file manager (app.js).
+            const nm = e.VissibleName || e.name || e.visible_name || '';
+            const p = path ? path + '/' + nm : nm;
+            if (e.Type === 'CollectionType') {
+              await walk(e.ID, p);
+            } else if (e.ID) {
+              idx[e.ID] = p;
+              items.push({ id: e.ID, path: p, name: nm, modified: e.ModifiedClient || '' });
+            }
+          }
         }
-      }
+        await walk('', '');
+        deviceIndex._items = items;
+        deviceIndex._c = idx;
+        return idx;
+      })();
+      try { return await deviceIndex._p; } finally { deviceIndex._p = null; }
     }
-    await walk('', '');
-    deviceIndex._c = idx;
-    return idx;
+    return deviceIndex._p;
   }
 
   async function deviceHas(uuid) { return !!(await deviceIndex())[uuid]; }
@@ -245,7 +253,13 @@
   }
 
   async function saveProject() {
-    await S.writeFile(S.projectPath(state.project.id), state.project);
+    try {
+      await S.writeFile(S.projectPath(state.project.id), state.project);
+    } catch (e) {
+      /* Projekte tragen eingebettete Bilder; bei vollem Storage-Kontingent
+         (Resource::kQuotaBytes) wenigstens eine Klartext-Meldung (runde 28). */
+      toast(t('img_up_quota'));
+    }
   }
 
   /** Eine aendernde Aktion: Op aufzeichnen, speichern, pruefen, neu zeichnen. */
@@ -639,15 +653,18 @@
     authorsWrap.appendChild(authorsInp);
 
     /* Aus-/einklappbare Abschnitte (runde 27, mobile-freundlich): die
-       Basisdaten stehen offen, alles Seltenere ist zugeklappt. */
-    const fold = function (titleKey, open) {
-      const d = el('details', { class: 'lit-fold' });
+       Basisdaten stehen offen, alles Seltenere ist zugeklappt. Die Outline
+       zeigt den Zustand (runde 28): braun = Felder belegt, grau = leer. */
+    const anyOf = function (keys) { return keys.some(function (k) { return s[k] != null && String(s[k]) !== ''; }); };
+    const fold = function (titleKey, open, filled) {
+      const d = el('details', { class: 'lit-fold' + (filled ? ' lit-fold--filled' : '') });
       if (open) d.setAttribute('open', 'open');
       d.appendChild(el('summary', { text: t(titleKey) }));
       return d;
     };
 
-    const basic = fold('sec_basic', true);
+    const basic = fold('sec_basic', true,
+      anyOf(['title', 'year', 'container_title', 'publisher']) || (s.authors || []).length > 0);
     basic.appendChild(authorsWrap);
     basic.appendChild(field('src_title', 'title'));
     basic.appendChild(field('src_year', 'year'));
@@ -662,7 +679,7 @@
     grid.appendChild(field('src_doi', 'doi'));
     grid.appendChild(field('src_isbn', 'isbn'));
     grid.appendChild(field('src_url', 'url'));
-    box.appendChild(fold('sec_details', false)).appendChild(grid);
+    box.appendChild(fold('sec_details', false, anyOf(['volume', 'issue', 'pages', 'doi', 'isbn', 'url']))).appendChild(grid);
 
     /* Geraete-Dokumente, getrennt nach Rolle (runde 26): Vollversion und
        Abstract je eigene Sektion, weitere zugehoerige Dokumente (Kapitel-
@@ -690,7 +707,9 @@
          vorhandener Zuweisung aufgeklappt startet. */
       const assigned = kind === 'related' ? (s.related || []).length > 0
         : !!(kind === 'full' ? s.pdf_doc_id : s.abstract_doc_id);
-      const sec = el('details', { class: 'lit-sec' });
+      /* Outline zeigt den Zustand (runde 28): braun = Dokument zugewiesen,
+         grau = leer (CSS-Klassen .lit-sec--filled / default). */
+      const sec = el('details', { class: 'lit-sec' + (assigned ? ' lit-sec--filled' : '') });
       if (assigned) sec.setAttribute('open', 'open');
       sec.appendChild(el('summary', { class: 'lit-sec-title', text: t(titleKey) }));
       const list = el('div', { class: 'lit-list lit-devlist' });
@@ -1271,6 +1290,20 @@
     });
   }
 
+  /** Bilddatei speichern und das Storage-Kontingent abfangen (runde 28):
+   *  chrome.storage.local wirft bei vollem Kontingent Resource::kQuotaBytes
+   *  als unbehandelten Promise-Fehler; hier landet der Nutzer statt dessen
+   *  mit einer verstaendlichen Meldung. */
+  async function saveImageFile(img) {
+    try {
+      await S.writeFile(S.imagePath(img.id), img);
+      return true;
+    } catch (e) {
+      toast(t('img_up_quota'));
+      return false;
+    }
+  }
+
   /* ---------------------- Bildquellen (runde 25) ---------------------- */
 
   /** Bildquellen-Bibliothek: Bilder gibt es auf dem reMarkable nicht -
@@ -1297,7 +1330,8 @@
           shrinkImage(file, function (dataUrl) {
             if (!dataUrl) { toast(t('img_up_fail')); return; }
             const img = { id: 'img_' + PR.uuid(), title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''), desc: '', data: dataUrl, added_at: new Date().toISOString().slice(0, 10) };
-            S.writeFile(S.imagePath(img.id), img).then(async function () {
+            saveImageFile(img).then(async function (ok) {
+              if (!ok) return;
               await loadAll();
               toast(t('img_up_ok'));
               render();
@@ -1363,7 +1397,7 @@
       onclick: async function () {
         img.title = tIn.value.trim() || img.title;
         img.desc = dIn.value;
-        await S.writeFile(S.imagePath(img.id), img);
+        if (!(await saveImageFile(img))) return;
         await loadAll();
         dlg.close();
         render();
@@ -1415,7 +1449,8 @@
           shrinkImage(file, function (dataUrl) {
             if (!dataUrl) { toast(t('img_up_fail')); return; }
             const src = { id: 'img_' + PR.uuid(), title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''), desc: '', data: dataUrl, added_at: new Date().toISOString().slice(0, 10) };
-            S.writeFile(S.imagePath(src.id), src).then(async function () {
+            saveImageFile(src).then(async function (ok) {
+              if (!ok) return;
               await loadAll();
               const ref = 'img_' + PR.uuid().slice(0, 8);
               if (!state.project.images) state.project.images = {};
@@ -1449,35 +1484,43 @@
     const q = el('input', { class: 'lit-input lit-input--grow', type: 'search', placeholder: t('pick_search'), 'aria-label': t('search') });
     bar.appendChild(q);
     const list = el('div', { class: 'lit-list lit-list--pick' });
-    const recentList = el('div', { class: 'lit-list lit-list--pick lit-recent' });
     const refresh = el('button', {
       class: 'lit-btn lit-btn--sm', html: ico('undo') + '<span>' + t('pick_refresh') + '</span>',
       title: t('pick_refresh'), 'aria-label': t('pick_refresh'),
       onclick: async function () {
-        clear(list); clear(recentList);
+        clear(list);
         list.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
         invalidateDeviceIndex();
         try { await deviceIndex(); } catch (e) { /* leere Liste genuegt */ }
-        buildEntries(); drawRecents(); drawRows();
+        buildEntries(); drawRows();
       }
     });
     bar.appendChild(refresh);
     dlg.appendChild(bar);
-    dlg.appendChild(recentList);
     dlg.appendChild(list);
     dlg.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    /* Auch ohne Auswahl schliessen: Klick neben den Dialog (Backdrop). */
+    if (!dlg._litBackdrop) {
+      dlg._litBackdrop = true;
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    }
     let entries = [];
+    /* Absteigend nach Aenderungsdatum (runde 28): frische Uploads stehen
+       automatisch oben, naeher an dem, was man gerade gesendet hat. */
     const buildEntries = function () {
       const items = deviceIndex._items || [];
-      entries = items.slice().sort(function (a, b) { return String(a.path).localeCompare(String(b.path)); }).map(function (it) {
+      entries = items.slice().sort(function (a, b) { return String(b.modified || '').localeCompare(String(a.modified || '')); }).map(function (it) {
         const parts = String(it.path).split('/');
         return { id: it.id, name: parts[parts.length - 1], folder: parts.slice(0, -1).join('/') || '/', modified: it.modified || '' };
       });
     };
     const mkRow = function (en) {
       const row = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
+      /* Titel und Pfad je eigene Zeile, zu lange Eintraege werden
+         abgeschnitten (CSS); vollstaendig sichtbar bei Hover/Beruehren. */
       row.appendChild(el('span', { class: 'lit-row-main', text: en.name }));
       row.appendChild(el('span', { class: 'lit-row-sub', text: en.folder }));
+      row.title = en.folder && en.folder !== '/' ? en.folder + '/' + en.name : en.name;
       row.addEventListener('click', function () {
         dlg.close();
         // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
@@ -1485,18 +1528,6 @@
         onCollect({ id: en.id });
       });
       return row;
-    };
-    /* Letzte Uploads oben (runde 27): die zehn juengsten Geraete-Dokumente,
-       Quick-Zugriff auf den frisch hochgeladenen Stapel. */
-    const drawRecents = function () {
-      clear(recentList);
-      const recents = entries.filter(function (en) { return en.modified; })
-        .sort(function (a, b) { return String(b.modified).localeCompare(String(a.modified)); })
-        .slice(0, 10);
-      if (!recents.length) { recentList.setAttribute('style', 'display:none'); return; }
-      recentList.removeAttribute('style');
-      recentList.appendChild(el('p', { class: 'lit-recent-title', text: t('recent_uploads') }));
-      recents.forEach(function (en) { recentList.appendChild(mkRow(en)); });
     };
     const drawRows = function () {
       clear(list);
@@ -1511,7 +1542,7 @@
     q.addEventListener('input', drawRows);
     /* Cache verwenden: deviceIndex() wurde beim Start vorgeladen. */
     try { await deviceIndex(); } catch (e) { /* entries bleibt leer */ }
-    buildEntries(); drawRecents(); drawRows();
+    buildEntries(); drawRows();
     dlg.showModal();
     q.focus();
   }
