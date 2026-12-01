@@ -19,10 +19,14 @@ body { width: 360px; max-height: 600px; overflow-y: auto; padding-bottom: 10px; 
 }
 .rmx-popup-section--send { border-bottom: none; }
 
-/* Rechts im Kopf: Dateiverwaltung + Sprachwahl (kompakte Variante der
-   .ark-select/.rmx-lang aus app.css). */
-.rmx-popup-tools { display: flex; align-items: center; gap: 6px; }
-.rmx-popup-lang.rmx-lang { position: relative; width: auto; flex: none; }
+/* Kopf in zwei Zeilen (runde 28): oben Modul-Buttons links und die
+   Sprachwahl ganz rechts, darunter Titel links und der Hinweis-Schalter
+   rechts unter der Sprache. Passt so ohne Umbruch ins Popup-Fenster. */
+.rmx-popup-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.rmx-popup-row--sub { margin-top: 8px; }
+.rmx-popup-mods { display: flex; align-items: center; gap: 6px; flex: none; }
+.rmx-popup-hints { display: inline-flex; align-items: center; flex: none; }
+.rmx-popup-lang.rmx-lang { position: relative; width: auto; flex: none; max-width: 9rem; }
 .rmx-popup-lang > select {
   height: 2rem; padding: 0 1.4rem 0 .5rem; font-size: .8125rem; font-weight: 600;
   appearance: none; -webkit-appearance: none; border: 0; color: inherit; background: none;
@@ -153,9 +157,3 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 .rmx-docrow__txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; }
 .rmx-docrow__tag { flex: 0 0 auto; font-family: reMarkableSansStatic; font-size: .6875rem; color: var(--ark-text-muted); border: 1px solid var(--ark-divider-muted); border-radius: 4px; padding: 0 4px; }
 
-/* Kopf umbricht statt zu ueberlaufen: mit Hinweis-Schalter + Icons +
-   Sprachwahl passt sonst das Sprachfeld nicht mehr ins Popup-Fenster. */
-.rmx-popup-header { flex-wrap: wrap; row-gap: 6px; }
-.rmx-popup-tools { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; min-width: 0; }
-.rmx-popup-lang.rmx-lang { width: 3.5rem; min-width: 0; }
-.rmx-popup-lang > select { width: 100%; text-overflow: ellipsis; }

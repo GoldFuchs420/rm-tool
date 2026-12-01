@@ -39,7 +39,7 @@
   function buildSwitch() {
     const wrap = document.createElement('span');
     wrap.id = 'lit-hints-wrap';
-    wrap.setAttribute('style', 'display:inline-flex;align-items:center;gap:7px;margin-right:12px');
+    wrap.setAttribute('style', 'display:inline-flex;align-items:center;gap:7px');
 
     const input = document.createElement('input');
     input.type = 'checkbox';
@@ -72,10 +72,10 @@
 
   function wire() {
     if (document.getElementById('lit-hints-toggle')) return;
-    /* In ALLEN Fenstern: Dateimanager/Literatur (Kopfzeile), Popup
-       (.rmx-popup-tools neben den Icon-Buttons). */
+    /* In ALLEN Fenstern: Dateimanager/Literatur (Kopfzeile), Popup im
+       eigenen Platz rechts unter der Sprache (.rmx-popup-hints). */
     const host = document.querySelector('.rmx-hdr-tools') ||
-      document.querySelector('.rmx-popup-tools') ||
+      document.querySelector('.rmx-popup-hints') ||
       document.getElementById('hdr-hints');
     if (!host) return;
     const langsel = document.getElementById('langsel');

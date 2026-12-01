@@ -20,6 +20,9 @@
 
   /** Literaturangaben je Datei (doi, title, authors, year, ...). */
   R.getMeta = async function (id) { const m = await readAll(META, {}); return m[id] || null; };
+  /** Ganze Metadaten-Map auf einmal (Dateimanager fuellt damit alle
+   *  Buch-Buttons in einem Read, runde 28). */
+  R.getAllMeta = async function () { return readAll(META, {}); };
   R.setMeta = async function (id, meta) {
     const m = await readAll(META, {});
     if (meta) m[id] = meta; else delete m[id];

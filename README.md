@@ -12,6 +12,9 @@ in der Optik von reMarkables eigenem Ark-Design.
 ## Funktionen
 
 ### Popup — senden mit einem Klick
+Kopfzeile (runde 28): Modul-Buttons (Dateiverwaltung, Literatur) links, die
+Sprachwahl ganz rechts oben und darunter rechts der Hinweis-Schalter — so
+passt alles ohne Abschneiden ins Popup-Fenster.
 - **Artikel als PDF im Lesemodus**: Werbung, Navigation und Sidebars werden
   entfernt; echtes Kapitel-Umbrechen (keine Überschrift allein am Seitenende),
   Aufzählungen, Zitate, Fußzeile mit Quelle und Bild-Umfluss inkl. Orphan-Schutz.
@@ -44,7 +47,7 @@ in der Optik von reMarkables eigenem Ark-Design.
 ### Dateimanager — das reMarkable im Browser
 - Ordner-Navigation, Favoriten, Suche und Filter (Zeitraum 30/14/7 Tage mit
   Kalender-Icon, Dateitypen PDF/EPUB/Notebook je Checkbox).
-- **Zu Quellen** (Literatur-Button in der Auswahlleiste): bei genau einem markierten Dokument öffnet die Literatur-Ansicht in einem neuen Tab — Dateizuordnung findet ausschließlich dort statt.
+- **Literatur-Buch-Button** (runde 28, je Dokumentzeile zwischen Download- und Vorschau-/Details-Knöpfen): braun umrandet, wenn ein Literatureintrag existiert, grau, wenn er fehlt — in beiden Fällen öffnet ein Klick die Literatur-Ansicht mit dem Eintrag zur Datei in einem neuen Tab (`literature.html#doc=<uuid>`). Die Details-Ansicht zeigt die Literaturangaben rein informativ an.
 - **Import** von PDF, EPUB, RMDoc, JPG/PNG/SVG, Markdown, Text, Code-Dateien
   (JS/TS/PY/SH ... werden als formatiertes PDF mit Zeilennummern umgewandelt,
   HTML ebenfalls als Code) sowie ZIP/TAR-Archiven: Vorschau entsteht
@@ -84,10 +87,10 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   (fehlt kein Server, erscheint ein Hinweis statt eines Fehlers).
 - **Bilder hochladen**: „Bild einfügen“ akzeptiert auch lokale Dateien (PNG/JPG, automatisch auf 1400px verkleinert); sie erscheinen direkt in der Projektansicht, zählen nicht als fehlende Geräte-Dateien und werden beim PDF-Export mittig eingebettet.
 - **Bildquellen-Tab**: Bilder gibt es auf dem reMarkable technisch nicht — sie leben in einer eigenen Bibliothek (Titel + Beschreibung, Thumbnail-Kacheln) und werden in Projekten verlinkt statt kopiert; „Bild einfügen“ wählt aus der Bibliothek oder lädt neu hoch (Uploads landen automatisch in der Bibliothek). Die `unlimitedStorage`-Berechtigung behebt den `kQuotaBytes`-Fehler beim Bild-Hochladen (Data-URLs konnten das 10-MB-Limit von `chrome.storage.local` füllen).
-- **Quellen-Editor in Sektionen** (Runde 26/27): Vollversion, Abstract und weitere zugehörige Dokumente (`src.related`) werden getrennt gepflegt und sind aus-/einklappbar — offen nur bei vorhandener Zuweisung; fehlende Dateien sind direkt ersichtlich („fehlt“). Basisdaten stehen offen, Seltenes (Band, Seiten, DOI, ISBN, URL) ist zugeklappt; beim Bearbeiten wird nur der aktuelle Eintrag gezeigt. **Dokument wählen** ist vorgeladen (kein Warten), mit Refresh-Knopf und den zehn letzten Uploads oben. Beim Speichern schreibt der Editor die Literaturdaten inklusive `lit_id` in die Geräte-Metadaten, sodass der Dateimanager den Eintrag direkt öffnen kann.
+- **Quellen-Editor in Sektionen** (Runde 26/27): Vollversion, Abstract und weitere zugehörige Dokumente (`src.related`) werden getrennt gepflegt und sind aus-/einklappbar — offen nur bei vorhandener Zuweisung; fehlende Dateien sind direkt ersichtlich („fehlt“). Basisdaten stehen offen, Seltenes (Band, Seiten, DOI, ISBN, URL) ist zugeklappt; beim Bearbeiten wird nur der aktuelle Eintrag gezeigt. **Dokument wählen** ist vorgeladen (kein Warten), mit Refresh-Knopf und den zehn letzten Uploads oben. Beim Speichern schreibt der Editor die Literaturdaten inklusive `lit_id` in die Geräte-Metadaten, sodass der Dateimanager den Eintrag direkt öffnen kann. Seit Runde 28 ohne den Abschnitt „Letzte Uploads“ — die Liste ist standardmäßig absteigend nach Änderungsdatum sortiert (frische Uploads stehen automatisch oben); Titel und Pfad stehen je in einer eigenen, abgeschnittenen Zeile (vollständiger Text bei Hover/Berühren), und der Dialog lässt sich auch ohne Auswahl über den Backdrop schließen. Sektionen und Falt-Gruppen zeigen über ihre Outline den Zustand: braun = belegt, grau = leer.
 - **Literaturverzeichnis ohne Dubletten**: Im Projekt werden Quellen, die bereits im Verzeichnis stehen, in der Auswahl nicht erneut angeboten — jede Quelle erscheint genau einmal.
 - **Löschen mit Schutz**: Quellen und Bildquellen lassen sich nur löschen, wenn sie in keinem Projekt verwendet werden (Hinweis nennt die Zahl; Verweise werden nie automatisch mitgelöscht).
-- **Datei-Details sind read-only**: Die Literaturangaben im Detail-Dialog des Dateimanagers zeigen nur noch Informationen; kennt die Datei ihren Literatureintrag (`lit_id`), öffnet „Eintrag in Literatur öffnen“ genau diesen Eintrag gefiltert (`literature.html#src=<id>`), sonst legt „Als wissenschaftliche Quelle hinzufügen“ die Quelle per Geräte-UUID an (`literature.html#doc=<uuid>`).
+- **Datei-Details sind read-only**: Die Literaturangaben im Detail-Dialog des Dateimanagers zeigen nur noch Informationen (Runde 28) — Bearbeiten und Anlegen passieren in der Literatur-Ansicht, erreichbar über den Buch-Button in der Dateiliste (`literature.html#doc=<uuid>`).
 - **Gegenprüfung mit dem Gerät**: Jede Quelle zeigt einen Status-Badge, ob ein
   passendes Dokument auf dem reMarkable liegt (Titel-, DOI- und ISBN-Abgleich,
   Umlaute/Diakritika werden normalisiert). Nicht zugeordnet? Der Badge öffnet
@@ -107,7 +110,7 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
 - Burger-Menü und eingeklapptes Navigationsmenü sitzen mit nur 5px Abstand am linken
   Fensterrand (Dateimanager und Literatur).
 - Mehrere Server (Standard `https://10.11.99.1`), Erreichbarkeits-Check mit
-  Ampel-Status (grün / pulsierend = verbinde / gelb = Basic-Auth nötig / rot). Alle 30 Sekunden prüft ein stiller Hintergrund-Check alle Server erneut; unter der Liste steht „Zuletzt geprüft“ mit Uhrzeit, bei Verbindungsproblemen die konkrete Ursache je Server.
+  Ampel-Status (grün / pulsierend = verbinde / gelb = Basic-Auth nötig / rot). Alle 30 Sekunden prüft ein stiller Hintergrund-Check alle Server erneut; bei Verbindungsproblemen zeigt der Server die konkrete Ursache an.
 - **Basic-Auth-Login inline in der Serverliste** (alternativ der Browser-Dialog);
   die Verwaltungs-Knöpfe — Adresse öffnen und kopieren, entfernen, hinzufügen —
   erscheinen nur im Verwaltungsmodus, also bei geöffnetem Zahnrad.

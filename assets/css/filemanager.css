@@ -215,6 +215,13 @@
 
 .rmx-acts .iconpair .rmx-iconbtn + .rmx-iconbtn { margin-left: -6px; }
 
+/* Literature-Status am Buch-Button (runde 28): braun umrandet = Eintrag
+   vorhanden, grau umrandet = fehlt. Der Zustand wird nach dem Rendern
+   aus den Literatur-Metadaten gesetzt (decorateLitButtons). */
+.rmx-iconbtn--lit { border: 1px solid var(--ark-divider-muted); }
+.rmx-iconbtn--lit-on { border-color: var(--rmx-brown, #6b4f3a); color: var(--rmx-brown, #6b4f3a); }
+.rmx-iconbtn--lit-off { border-color: var(--ark-divider-muted); color: var(--ark-text-muted, inherit); }
+
 /* Own row within the file list row */
 .rmx-table .rmx-acts.far { justify-content: flex-end; margin-top: 20px; flex-wrap: wrap; row-gap: 2px; }
 
@@ -581,4 +588,3 @@
 /* ---------- Details: Literaturangaben + Uebergabe an die Literatur ---------- */
 .rmx-litmeta { border: 1px solid rgba(0, 0, 0, .15); border-radius: 10px; display: grid; gap: 8px; margin: 12px 0 0; padding: 8px 12px 12px; }
 .rmx-litmeta legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
-.rmx-litmeta__send { margin-top: 2px; }

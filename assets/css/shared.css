@@ -397,11 +397,6 @@ body.rmx-nosrv .rmx-footer { display: none; }
 
 .hidden { display: none !important; }
 
-
-/* "Zuletzt geprueft"-Zeile unter der Serverliste (runde 23): kleine,
-   dezente Info, damit klar ist, wie aktuell der Status ist. */
-.rmx-srv-lastcheck { font-family: reMarkableSansStatic; font-size: .75rem; color: var(--ark-text-muted); margin: 0; padding: 0 6px; }
-
 /* ---------- Handbuch-Modus (runde 23) ---------- */
 /* Erklaerende Hinweise in popup + dateimanager: nur sichtbar, wenn der
    Hinweis-Schalter (body.hints-on) aktiv ist - sonst kompakter
