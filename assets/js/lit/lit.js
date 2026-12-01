@@ -218,13 +218,6 @@
     return idx;
   }
 
-  /** Die zuletzt veraenderten Geraete-Dokumente (Quick-Zuweisung im Editor). */
-  async function recentUploads(n) {
-    await deviceIndex();
-    return (deviceIndex._items || []).slice().sort(function (a, b) {
-      return String(b.modified || '').localeCompare(String(a.modified || ''));
-    }).slice(0, n || 10);
-  }
   async function deviceHas(uuid) { return !!(await deviceIndex())[uuid]; }
   async function folderOf(uuid) {
     const idx = await deviceIndex();
@@ -287,10 +280,23 @@
   /* ============================= Quellen ============================= */
 
   function renderSources(body) {
-    body.appendChild(el('p', { class: 'lit-hint', text: ht('hint_sources') }));
-    body.appendChild(el('p', { class: 'lit-hint', text: ht('src_raw_saved') }));
     if (!state.srcType) state.srcType = 'all';
     if (!state.srcSort) state.srcSort = 'added';
+
+    /* Editor-Modus (runde 27): beim Bearbeiten/Anlegen nur den aktuellen
+       Eintrag zeigen - Suche, Filter und Liste bleiben ausgeblendet.
+       Schliessen (Speichern/Abbrechen) kehrt zur Liste zurueck. */
+    if (state.editorSource) {
+      const existing = state.sources.some(function (x) { return x.id && x.id === state.editorSource.id; });
+      const ed = renderSourceEditor();
+      ed.insertBefore(el('h3', { class: 'lit-h3', text: existing ? t('src_edit') : t('src_add') }), ed.firstChild);
+      body.appendChild(ed);
+      requestAnimationFrame(function () { try { ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* aeltere Browser */ } });
+      return;
+    }
+
+    body.appendChild(el('p', { class: 'lit-hint', text: ht('hint_sources') }));
+    body.appendChild(el('p', { class: 'lit-hint', text: ht('src_raw_saved') }));
 
     /* Suche: filtert Titel, Autor:innen, DOI/ISBN/URL, Jahr. */
     const searchWrap = el('div', { class: 'lit-bar lit-searchbar' });
@@ -339,15 +345,6 @@
     body.appendChild(suggestBox);
     wireSuggestions(input, suggestBox);
 
-    if (state.editorSource) {
-      const existing = state.sources.some(function (x) { return x.id && x.id === state.editorSource.id; });
-      const ed = renderSourceEditor();
-      ed.insertBefore(el('h3', { class: 'lit-h3', text: existing ? t('src_edit') : t('src_add') }), ed.firstChild);
-      body.appendChild(ed);
-      /* Bearbeiten sichtbar machen (runde 25): der Editor steht ueber der
-         Liste - dorthin scrollen, sonst wirkt der Klick wie "nichts passiert". */
-      requestAnimationFrame(function () { try { ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* aeltere Browser */ } });
-    }
     body.appendChild(el('div', { id: 'lit-source-list' }));
     renderSourceList();
   }
@@ -640,12 +637,24 @@
     authorsInp.value = (s.authors || []).map(function (a) { return a.family + ', ' + (a.given || ''); }).join('\n');
     authorsInp.addEventListener('input', function () { s.authors = DT.normAuthors(authorsInp.value.split('\n')); });
     authorsWrap.appendChild(authorsInp);
-    box.appendChild(authorsWrap);
 
-    box.appendChild(field('src_title', 'title'));
-    box.appendChild(field('src_year', 'year'));
-    box.appendChild(field('src_container', 'container_title'));
-    box.appendChild(field('src_publisher', 'publisher'));
+    /* Aus-/einklappbare Abschnitte (runde 27, mobile-freundlich): die
+       Basisdaten stehen offen, alles Seltenere ist zugeklappt. */
+    const fold = function (titleKey, open) {
+      const d = el('details', { class: 'lit-fold' });
+      if (open) d.setAttribute('open', 'open');
+      d.appendChild(el('summary', { text: t(titleKey) }));
+      return d;
+    };
+
+    const basic = fold('sec_basic', true);
+    basic.appendChild(authorsWrap);
+    basic.appendChild(field('src_title', 'title'));
+    basic.appendChild(field('src_year', 'year'));
+    basic.appendChild(field('src_container', 'container_title'));
+    basic.appendChild(field('src_publisher', 'publisher'));
+    box.appendChild(basic);
+
     const grid = el('div', { class: 'lit-grid' });
     grid.appendChild(field('src_volume', 'volume'));
     grid.appendChild(field('src_issue', 'issue'));
@@ -653,7 +662,7 @@
     grid.appendChild(field('src_doi', 'doi'));
     grid.appendChild(field('src_isbn', 'isbn'));
     grid.appendChild(field('src_url', 'url'));
-    box.appendChild(grid);
+    box.appendChild(fold('sec_details', false)).appendChild(grid);
 
     /* Geraete-Dokumente, getrennt nach Rolle (runde 26): Vollversion und
        Abstract je eigene Sektion, weitere zugehoerige Dokumente (Kapitel-
@@ -677,8 +686,13 @@
       render();
     };
     const docSection = function (titleKey, kind) {
-      const sec = el('div', { class: 'lit-sec' });
-      sec.appendChild(el('span', { class: 'lit-sec-title', text: t(titleKey) }));
+      /* Jede Dokument-Rolle ist ein eigener Abschnitt, der nur bei
+         vorhandener Zuweisung aufgeklappt startet. */
+      const assigned = kind === 'related' ? (s.related || []).length > 0
+        : !!(kind === 'full' ? s.pdf_doc_id : s.abstract_doc_id);
+      const sec = el('details', { class: 'lit-sec' });
+      if (assigned) sec.setAttribute('open', 'open');
+      sec.appendChild(el('summary', { class: 'lit-sec-title', text: t(titleKey) }));
       const list = el('div', { class: 'lit-list lit-devlist' });
       list.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
       const bar = el('div', { class: 'lit-bar' });
@@ -730,45 +744,6 @@
     box.appendChild(docSection('sec_abstract', 'abstract'));
     box.appendChild(docSection('sec_related', 'related'));
 
-    /* Letzte Uploads (runde 26): Quick-Zuweisung fuer den frisch hoch-
-       geladenen Stapel - jede Zeile kann Vollversion, Abstract oder
-       weiteres Dokument werden. */
-    const recentSec = el('div', { class: 'lit-sec' });
-    recentSec.appendChild(el('span', { class: 'lit-sec-title', text: t('recent_uploads') }));
-    const recentList = el('div', { class: 'lit-list lit-devlist' });
-    recentList.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
-    recentSec.appendChild(recentList);
-    box.appendChild(recentSec);
-    (async function () {
-      let recents = [];
-      try { recents = await recentUploads(10); } catch (e) { recents = []; }
-      clear(recentList);
-      if (!recents.length) { recentList.appendChild(el('p', { class: 'lit-empty', text: t('src_dev_none') })); return; }
-      recents.forEach(function (r2) {
-        const row = el('div', { class: 'lit-row lit-row--tight' });
-        row.appendChild(el('span', { class: 'lit-row-main', text: r2.name }));
-        row.appendChild(el('span', { class: 'lit-row-sub', text: String(r2.path).split('/').slice(0, -1).join('/') || '/' }));
-        const acts = el('span', { class: 'lit-row-actions' });
-        acts.appendChild(el('button', {
-          class: 'lit-btn lit-btn--sm', html: ico('check'),
-          title: t('sec_full'), 'aria-label': t('sec_full'),
-          onclick: function () { applyDoc('full', r2.id); }
-        }));
-        acts.appendChild(el('button', {
-          class: 'lit-btn lit-btn--sm', html: ico('file'),
-          title: t('sec_abstract'), 'aria-label': t('sec_abstract'),
-          onclick: function () { applyDoc('abstract', r2.id); }
-        }));
-        acts.appendChild(el('button', {
-          class: 'lit-btn lit-btn--sm', html: ico('plus'),
-          title: t('sec_related'), 'aria-label': t('sec_related'),
-          onclick: function () { applyDoc('related', r2.id); }
-        }));
-        row.appendChild(acts);
-        recentList.appendChild(row);
-      });
-    })();
-
     const actions = el('div', { class: 'lit-bar' });
     actions.appendChild(el('button', {
       class: 'lit-btn', text: t('src_save'),
@@ -776,6 +751,23 @@
         if (!s.id) s.id = s.doi || s.isbn || PR.uuid();
         s.updated_at = new Date().toISOString().slice(0, 10);
         await S.writeFile(S.sourcePath(s.id), s);
+        /* Meta-Bruecke (runde 27): zugewiesene Geraete-Dokumente zeigen die
+           Literaturdaten (inkl. lit_id) - der Dateimanager oeffnet darueber
+           direkt den zugehoerigen Eintrag (literature.html#src=<id>). */
+        const BR = window.RMXLitBridge;
+        if (BR && BR.setMeta && (s.pdf_doc_id || s.abstract_doc_id)) {
+          const meta = {
+            lit_id: s.id,
+            title: s.title || null,
+            doi: s.doi || null,
+            authors: (s.authors || []).map(function (a) { return [a.family, a.given].filter(Boolean).join(' '); }).filter(Boolean).join(', '),
+            year: s.year ? String(s.year) : null,
+            container_title: s.container_title || null,
+            publisher: s.publisher || null
+          };
+          if (s.pdf_doc_id) await BR.setMeta(s.pdf_doc_id, meta);
+          if (s.abstract_doc_id) await BR.setMeta(s.abstract_doc_id, meta);
+        }
         state.editorSource = null;
         await loadAll();
         runChecks();
@@ -1442,7 +1434,10 @@
   }
 
   /** Dokument vom Geraet waehlen (4.1): Live-Baum, kompakte Liste ohne
-   *  Upload/Download, Details oder Vorschau — nur auswaehlen und einfuegen. */
+   *  Upload/Download, Details oder Vorschau — nur auswaehlen und einfuegen.
+   *  Runde 27: der Baum wird beim Start vorgeladen und im Cache gehalten
+   *  (schnell, ohne Wartezeit); ein Refresh-Knopf laedt bei Bedarf neu,
+   *  die zuletzt veraenderten Dateien stehen oben. */
   async function pickDocument(onCollect) {
     const dlg = document.getElementById('lit-dialog');
     clear(dlg);
@@ -1450,20 +1445,59 @@
     dlg.appendChild(el('p', { class: 'lit-hint', text: t('pick_sub') }));
     /* Kompakte Suche (runde 26): filtert Name und Pfad, ohne die grosse
        Dateimanager-Suche nachzubauen. */
-    const q = el('input', { class: 'lit-input', type: 'search', placeholder: t('pick_search'), 'aria-label': t('search') });
-    dlg.appendChild(q);
+    const bar = el('div', { class: 'lit-bar' });
+    const q = el('input', { class: 'lit-input lit-input--grow', type: 'search', placeholder: t('pick_search'), 'aria-label': t('search') });
+    bar.appendChild(q);
     const list = el('div', { class: 'lit-list lit-list--pick' });
+    const recentList = el('div', { class: 'lit-list lit-list--pick lit-recent' });
+    const refresh = el('button', {
+      class: 'lit-btn lit-btn--sm', html: ico('undo') + '<span>' + t('pick_refresh') + '</span>',
+      title: t('pick_refresh'), 'aria-label': t('pick_refresh'),
+      onclick: async function () {
+        clear(list); clear(recentList);
+        list.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
+        invalidateDeviceIndex();
+        try { await deviceIndex(); } catch (e) { /* leere Liste genuegt */ }
+        buildEntries(); drawRecents(); drawRows();
+      }
+    });
+    bar.appendChild(refresh);
+    dlg.appendChild(bar);
+    dlg.appendChild(recentList);
     dlg.appendChild(list);
     dlg.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
     let entries = [];
-    try {
-      invalidateDeviceIndex();
-      const idx = await deviceIndex();
-      entries = Object.keys(idx).sort(function (a, b) { return idx[a].localeCompare(idx[b]); }).map(function (id) {
-        const parts = idx[id].split('/');
-        return { id: id, name: parts[parts.length - 1], folder: parts.slice(0, -1).join('/') || '/' };
+    const buildEntries = function () {
+      const items = deviceIndex._items || [];
+      entries = items.slice().sort(function (a, b) { return String(a.path).localeCompare(String(b.path)); }).map(function (it) {
+        const parts = String(it.path).split('/');
+        return { id: it.id, name: parts[parts.length - 1], folder: parts.slice(0, -1).join('/') || '/', modified: it.modified || '' };
       });
-    } catch (e) { entries = []; }
+    };
+    const mkRow = function (en) {
+      const row = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: en.name }));
+      row.appendChild(el('span', { class: 'lit-row-sub', text: en.folder }));
+      row.addEventListener('click', function () {
+        dlg.close();
+        // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
+        // dann die UUID setzen — so wird der Status-Check nicht umgangen.
+        onCollect({ id: en.id });
+      });
+      return row;
+    };
+    /* Letzte Uploads oben (runde 27): die zehn juengsten Geraete-Dokumente,
+       Quick-Zugriff auf den frisch hochgeladenen Stapel. */
+    const drawRecents = function () {
+      clear(recentList);
+      const recents = entries.filter(function (en) { return en.modified; })
+        .sort(function (a, b) { return String(b.modified).localeCompare(String(a.modified)); })
+        .slice(0, 10);
+      if (!recents.length) { recentList.setAttribute('style', 'display:none'); return; }
+      recentList.removeAttribute('style');
+      recentList.appendChild(el('p', { class: 'lit-recent-title', text: t('recent_uploads') }));
+      recents.forEach(function (en) { recentList.appendChild(mkRow(en)); });
+    };
     const drawRows = function () {
       clear(list);
       const needle = q.value.trim().toLowerCase();
@@ -1472,21 +1506,12 @@
       });
       if (!entries.length) { list.appendChild(el('p', { class: 'lit-empty', text: t('pick_none') })); return; }
       if (!shown.length) { list.appendChild(el('p', { class: 'lit-empty', text: t('no_results') })); return; }
-      shown.forEach(function (en) {
-        const row = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
-        row.appendChild(el('span', { class: 'lit-row-main', text: en.name }));
-        row.appendChild(el('span', { class: 'lit-row-sub', text: en.folder }));
-        row.addEventListener('click', function () {
-          dlg.close();
-          // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
-          // dann die UUID setzen — so wird der Status-Check nicht umgangen.
-          onCollect({ id: en.id });
-        });
-        list.appendChild(row);
-      });
+      shown.forEach(function (en) { list.appendChild(mkRow(en)); });
     };
     q.addEventListener('input', drawRows);
-    drawRows();
+    /* Cache verwenden: deviceIndex() wurde beim Start vorgeladen. */
+    try { await deviceIndex(); } catch (e) { /* entries bleibt leer */ }
+    buildEntries(); drawRecents(); drawRows();
     dlg.showModal();
     q.focus();
   }
@@ -1792,16 +1817,34 @@
 
   /* ------------------------------ Start ------------------------------ */
 
-  /* deep link: literature.html#doc=<uuid> aus den Datei-Details des
-     Dateimanagers ("In Literatur bearbeiten/hinzufuegen"). */
+  /* deep links (runde 27):
+     - literature.html#doc=<uuid> aus den Datei-Details des Dateimanagers
+       ("In Literatur bearbeiten/hinzufuegen")
+     - literature.html#src=<id> springt direkt auf EINEN Literatureintrag:
+       die Quellenliste ist auf diesen Eintrag gefiltert und der Editor
+       steht offen (Popup-Uebergabe und Dateimanager-Metadaten). */
   async function openDocHash() {
-    const m = /^#doc=(.+)$/.exec(window.location.hash || '');
-    if (!m) return;
-    const uuid = decodeURIComponent(m[1]);
+    const mDoc = /^#doc=(.+)$/.exec(window.location.hash || '');
+    const mSrc = /^#src=(.+)$/.exec(window.location.hash || '');
+    if (mSrc) {
+      const id = decodeURIComponent(mSrc[1]);
+      state.tab = 'sources';
+      const hit = state.sources.filter(function (s) { return s.id === id; })[0];
+      if (hit) {
+        /* Auf diesen Eintrag gefiltert: Suche vorausfuellen, Editor offen. */
+        state.query = hit.title || hit.id;
+        state.editorSource = JSON.parse(JSON.stringify(hit));
+        render();
+        return;
+      }
+    }
+    if (!mDoc) return;
+    const uuid = decodeURIComponent(mDoc[1]);
     state.tab = 'sources';
     /* 1. Quelle, die das Dokument schon referenziert: inline bearbeiten. */
     const hit = state.sources.filter(function (s) { return s.pdf_doc_id === uuid; })[0];
     if (hit) {
+      state.query = hit.title || hit.id;
       state.editorSource = JSON.parse(JSON.stringify(hit));
       render();
       return;
@@ -1822,6 +1865,9 @@
     }
     render();
     await openDocHash();
+    /* Geraete-Baum im Hintergrund vorladen (runde 27): der Dokument-Wahl-
+       dialog oeffnet dadurch ohne Wartezeit; deviceIndex() nutzt den Cache. */
+    deviceIndex().catch(function () { /* offline: Dialog zeigt leere Liste */ });
     /* Hinweise neu zeichnen, wenn der Schalter im Header umgelegt wird. */
     document.addEventListener('rmx-lit-hints', function () { if (state.tab === 'projects' && state.project) render(); });
   }

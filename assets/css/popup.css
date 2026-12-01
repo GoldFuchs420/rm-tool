@@ -146,11 +146,12 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 .rmx-litcite-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .rmx-litcite { display: grid; gap: 8px; }
 .rmx-litcite-paywall { color: rgba(154, 106, 0, 1); }
-/* Slot-Zeilen Vollversion/Abstract (runde 25): Label + Dropdown, alles
-   wird nur ueber den Haupt-Senden-Button geschickt. */
-.rmx-litcite-slot { display: flex; align-items: center; gap: 6px; }
-.rmx-litcite-slot-label { color: var(--ark-text-muted); font-size: .75rem; white-space: nowrap; min-width: 5.5em; }
-.rmx-litcite-slot-sel { flex: 1 1 auto; min-width: 0; }
+/* Dokumente-Expander (runde 27): verlinkte PDF/EPUBs der Seite als
+   kompakte Checkbox-Zeilen, verschickt ueber den Haupt-Senden-Button. */
+.rmx-doclist { display: grid; gap: 2px; }
+.rmx-docrow { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; min-width: 0; }
+.rmx-docrow__txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; }
+.rmx-docrow__tag { flex: 0 0 auto; font-family: reMarkableSansStatic; font-size: .6875rem; color: var(--ark-text-muted); border: 1px solid var(--ark-divider-muted); border-radius: 4px; padding: 0 4px; }
 
 /* Kopf umbricht statt zu ueberlaufen: mit Hinweis-Schalter + Icons +
    Sprachwahl passt sonst das Sprachfeld nicht mehr ins Popup-Fenster. */
