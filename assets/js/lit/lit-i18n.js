@@ -123,6 +123,7 @@
     src_dev_ok: ["Auf dem Tablet", "On the tablet", "Sul tablet", "En la tablet", "Sur la tablette"],
     src_dev_missing: ["Nicht auf dem Tablet", "Not on the tablet", "Non sul tablet", "No está en la tablet", "Absent de la tablette"],
     src_dev_found: ["Auf dem Tablet ({n})", "On the tablet ({n})", "Sul tablet ({n})", "En la tablet ({n})", "Sur la tablette ({n})"],
+    abstract_doc: ["Abstract-Dokument", "Abstract document", "Documento abstract", "Documento de abstract", "Document abstrait"],
     src_dev_none: ["Kein passendes Dokument auf dem Tablet.", "No matching document on the tablet.", "Nessun documento corrispondente sul tablet.", "Ningún documento coincidente en la tablet.", "Aucun document correspondant sur la tablette."],
     export_md: ["Markdown exportieren", "Export Markdown", "Esporta Markdown", "Exportar Markdown", "Exporter Markdown"],
     export_pdf: ["PDF exportieren", "Export PDF", "Esporta PDF", "Exportar PDF", "Exporter PDF"],

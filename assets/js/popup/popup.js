@@ -148,7 +148,11 @@ async function uploadToAllServers(blob, filename, targets) {
     if (r.code != null) return t("upFailHttp", { url, code: r.code }, `✗ ${url} (HTTP ${r.code})`);
     return t("upFail", { msg: `${url} ${r.msg || ""}`.trim() }, `✗ ${url} (${r.msg || ""})`);
   });
-  return { ok, fail: results.length - ok, total: results.length, detail: detail.join("\n") };
+  return {
+    ok, fail: results.length - ok, total: results.length, detail: detail.join("\n"),
+    /* Ergebnisse je Server (fuer UUID-Rueck lookup nach dem Upload, runde 24) */
+    results: results.map((r, i) => ({ ok: !!r.ok, code: r.code != null ? r.code : null, msg: r.msg || null, server: targets[i] }))
+  };
 }
 
 /* ---------------------------------------------------------------------
@@ -1083,6 +1087,11 @@ async function sendNow({ article, images } = {}) {
         }
         const res = await uploadToAllServers(blob, filename, targets);
         settle(i, resultClass(res), res);
+        /* Zitieren reist mit: nach erfolgreichem Seiten-Upload die UUID des
+           Dokuments suchen und die Quelle an die Literatur uebergeben. */
+        if (res.ok > 0 && window.RMXLitCite && window.RMXLitCite.onWebsiteSent) {
+          try { window.RMXLitCite.onWebsiteSent(filename, res); } catch (e) { /* Literatur optional */ }
+        }
       } else if (f.kind === "images") {
         const { blob, loadedCount, totalCount } = await buildImagesPdf(f.list);
         if (!blob || loadedCount === 0) { settle(i, "fail", { label: t("imgNoneLoaded") }); return; }

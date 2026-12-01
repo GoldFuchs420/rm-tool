@@ -379,16 +379,17 @@
   function renderActions() {
     const n = selectedDocCount();
     const busy = state.crawling || !state.connection;
-    $('#actions').innerHTML =
+    let html =
       '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="import" data-key="act:import">' +
       icon('importIcon') + label('import') + '</button>' +
       '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="export" data-key="act:export"' + (busy ? ' disabled' : '') + '>' +
       icon('exportIcon') + label('export') +
       (n ? '<span class="rmx-count">' + n + '</span>' : '') + '</button>';
-      const litBusy = busy || !window.RMXLitBridge;
-      html += '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="lit-add" data-key="act:lit-add"' + (n && !litBusy ? '' : ' disabled') + ' title="' + esc(t('litToSources')) + '" aria-label="' + esc(t('litToSources')) + '">' +
+    const litBusy = busy || !window.RMXLitBridge;
+    html += '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="lit-add" data-key="act:lit-add"' + (n && !litBusy ? '' : ' disabled') + ' title="' + esc(t('litToSources')) + '" aria-label="' + esc(t('litToSources')) + '">' +
       icon('litIcon') + label('litToSources') +
       (n ? '<span class="rmx-count">' + n + '</span>' : '') + '</button>';
+    $('#actions').innerHTML = html;
   }
 
   /** Ausgewaehlte Dokumente an die Literatur uebergeben (runde 23): landen

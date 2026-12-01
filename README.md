@@ -19,6 +19,7 @@ in der Optik von reMarkables eigenem Ark-Design.
   als durchscrollbarer Streifen — zusammenhängend als ein PDF oder, per Schalter
   „Ein Bild pro PDF", als Einzeldateien. Bildnamen aus dem Alt-Text, sonst
   „Bilder von {Titel} – n". Minimalbreiten-Slider filtert Icons und Zierbilder.
+- **Zitieren reist mit**: Wird eine wissenschaftliche Quelle erkannt und „Literature & Citation“ angezeigt, legt das Senden der Webseite als PDF automatisch die passende Quelle in der Literatur-Ansicht an — verknüpft mit dem frisch hochgeladenen PDF.
 - **Kombinierbar**: Webseite und Bilder gehen mit einem Klick gemeinsam an alle
   erreichbaren Server; der Status-Expander zeigt je Datei ✓/✗ je Server. Die
   Expander erscheinen nur, wenn es etwas zu tun gibt: „Literature & Citation“
@@ -27,7 +28,7 @@ in der Optik von reMarkables eigenem Ark-Design.
   erscheint eine Auswahl (Standard: `citation_pdf_url`); ein einzelnes
   Dokument wird direkt übernommen. Sieht die Seite nach Paywall/Vollversion
   aus (Kaufen/Abonnieren/Einloggen-Hinweise), gibt es einen dezenten Hinweis
-  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung. Ab **einem** verlinkten Dokument erscheint die Auswahl (auch bei reinen Abstract-Seiten); bei gar keinem Link lässt sich eine PDF-/EPUB-Datei von diesem Gerät hochladen.
+  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung. Ab **einem** verlinkten Dokument erscheint die Auswahl (auch bei reinen Abstract-Seiten); bei gar keinem Link lässt sich eine PDF-/EPUB-Datei von diesem Gerät hochladen. Uploads laufen in zwei Schienen — **Vollversion** und **Abstract** — und werden beide vermerkt; nach jedem Upload ermittelt die Erweiterung die UUID des neuen Dokuments auf dem Tablet (über die Geräteliste) und übergibt sie mit den Literaturangaben, sodass die Quelle in der Literatur-Ansicht sofort als auf dem Tablet liegend markiert ist.
 - **Schriftgröße pro Website und Dokumenttyp** (Artikel, PDF, Code, Markdown)
   gespeichert; der letzte Wert gilt als Default. 5 Sprachen (de, en, it, es, fr)
   direkt im Popup umschaltbar.
@@ -101,6 +102,8 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
 - Ein **Hinweis-Schalter** als On/Off-Switch in allen drei Fenstern (Popup-Header, Dateimanager- und Literatur-Kopfzeile) schaltet zwischen ausführlichem Handbuch-Modus und kompaktem Expertenmodus: eingeblendet werden erklärende Hinweise zu Seiten-Export, Literatur-Erkennung, Bildern, Serververwaltung, Suche/Filter und Import-Dialog; die Hinweissprache folgt der eingestellten Oberflächensprache. Der Popup-Header hat einen eigenen Literatur-Button (Buch-Symbol) neben der Dateiverwaltung (Ordner-Symbol statt Emoji); die Literatur-Ansicht durchsucht Quellen über ein Suchfeld und verwaltet Server exakt wie der Dateimanager.
 
 ### Server-Verwaltung — bei beiden Ansichten
+- Burger-Menü und eingeklapptes Navigationsmenü sitzen mit nur 5px Abstand am linken
+  Fensterrand (Dateimanager und Literatur).
 - Mehrere Server (Standard `https://10.11.99.1`), Erreichbarkeits-Check mit
   Ampel-Status (grün / pulsierend = verbinde / gelb = Basic-Auth nötig / rot). Alle 30 Sekunden prüft ein stiller Hintergrund-Check alle Server erneut; unter der Liste steht „Zuletzt geprüft“ mit Uhrzeit, bei Verbindungsproblemen die konkrete Ursache je Server.
 - **Basic-Auth-Login inline in der Serverliste** (alternativ der Browser-Dialog);

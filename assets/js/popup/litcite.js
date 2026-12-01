@@ -163,6 +163,11 @@
         const pick = links[Number(sel.value) || 0];
         pub.pdfUrl = pick.href;
         pub.pdfKind = pick.kind;
+        /* Manuelles Auswaehlen = der Nutzer moechte dieses Dokument als
+           wissenschaftliche Quelle nutzen; bereits vermerkte UUIDs der
+           Vollversion gehoeren zum vorher gewaehlten Dokument. */
+        pub.manualPick = true;
+        pub.full = { uuid: null, name: null };
       });
       wrap.append(span, sel);
       card.appendChild(wrap);
@@ -177,6 +182,15 @@
         : t('litCiteNoDoc', null, 'Kein PDF/EPUB auf der Seite verlinkt.');
       card.appendChild(pw);
     }
+    const notes = [];
+    if (pub.full && (pub.full.uuid || pub.full.name)) notes.push(t('litCiteFull', null, 'Vollversion') + ': ' + (pub.full.name || pub.full.uuid));
+    if (pub.abstract && (pub.abstract.uuid || pub.abstract.name)) notes.push(t('litCiteAbstract', null, 'Abstract') + ': ' + (pub.abstract.name || pub.abstract.uuid));
+    notes.forEach(function (ntx) {
+      const nf = document.createElement('div');
+      nf.className = 'rmx-litcite-sub';
+      nf.textContent = '\u2713 ' + ntx;
+      card.appendChild(nf);
+    });
     const actions = document.createElement('div');
     actions.className = 'rmx-litcite-actions';
     const sendBtn = document.createElement('button');
@@ -193,20 +207,23 @@
     actions.appendChild(litBtn);
     /* Manueller Upload: PDF-/EPUB-Datei von diesem Geraet, wenn die Seite
        selbst keinen Volltext anbietet (Abstract, Paywall). */
-    const upInput = document.createElement('input');
-    upInput.type = 'file';
-    upInput.accept = '.pdf,.epub,application/pdf,application/epub+zip';
-    upInput.addEventListener('change', function () {
-      const f = upInput.files && upInput.files[0];
-      if (f) uploadLocalFile(f);
-      upInput.value = '';
+    [['full', 'litCiteUploadFull'], ['abstract', 'litCiteUploadAbstract']].forEach(function (pair) {
+      const slot = pair[0];
+      const upInput = document.createElement('input');
+      upInput.type = 'file';
+      upInput.accept = '.pdf,.epub,application/pdf,application/epub+zip';
+      upInput.addEventListener('change', function () {
+        const f = upInput.files && upInput.files[0];
+        if (f) uploadSlot(slot, f);
+        upInput.value = '';
+      });
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'ark-button ark-button--secondary ark-button-small';
+      upBtn.textContent = t(pair[1], null, slot === 'full' ? 'Vollversion hochladen' : 'Abstract hochladen');
+      upBtn.addEventListener('click', function () { upInput.click(); });
+      actions.appendChild(upBtn);
     });
-    const upBtn = document.createElement('button');
-    upBtn.type = 'button';
-    upBtn.className = 'ark-button ark-button--secondary ark-button-small';
-    upBtn.textContent = t('litCiteUpload', null, 'PDF/EPUB hochladen');
-    upBtn.addEventListener('click', function () { upInput.click(); });
-    actions.appendChild(upBtn);
     card.appendChild(actions);
     body.appendChild(card);
     try { setBadge($('litBadge'), 1); } catch (e) { /* Badge optional */ }
@@ -226,7 +243,11 @@
       const ext = pub.pdfKind === 'epub' ? '.epub' : '.pdf';
       const name = sanitizeFilename(pub.title || pub.docTitle || (currentTabInfo ? currentTabInfo.title : '') || 'Publikation') + ext;
       const r = await uploadToAllServers(blob, name, targets);
-      if (r.ok > 0) { setStatus('litCiteSentOk'); return true; }
+      if (r.ok > 0) {
+        pub.full = { uuid: await lookupUuid(name, r), name: name };
+        setStatus('litCiteSentOk');
+        return true;
+      }
       setStatus('litCiteSentFail');
       return false;
     } catch (e) {
@@ -235,8 +256,42 @@
     }
   }
 
-  /* Manuell gewaehlte Datei (PDF/EPUB) an alle bereiten Server senden. */
-  async function uploadLocalFile(file) {
+  /* Hilfen fuer den Geraete-Abgleich nach dem Upload (runde 24): Der
+     Upload-Endpunkt antwortet ohne Koerper, daher die UUID ueber das
+     Root-Listing des ersten erfolgreichen Servers ermitteln. */
+  function stripExt(name) { return String(name || '').replace(/\.(pdf|epub)$/i, ''); }
+  async function findDeviceUuid(server, filename) {
+    try {
+      const headers = { Authorization: RMXServers.authHeaderFor(server) };
+      const res = await fetch(server.url + '/documents/', { headers: headers, credentials: 'omit' });
+      if (!res.ok) return null;
+      const list = await res.json();
+      const want = stripExt(filename).toLowerCase();
+      let best = null;
+      (Array.isArray(list) ? list : []).forEach(function (it) {
+        if (!it || !it.ID) return;
+        if (stripExt(it.VissibleName).toLowerCase() === want) {
+          if (!best || new Date(it.ModifiedClient) > new Date(best.ModifiedClient)) best = it;
+        }
+      });
+      return best ? best.ID : null;
+    } catch (e) { return null; }
+  }
+  async function lookupUuid(filename, res) {
+    const results = res && res.results;
+    if (!results || !results.length) return null;
+    for (let i = 0; i < results.length; i++) {
+      if (results[i] && results[i].ok && results[i].server) {
+        const uuid = await findDeviceUuid(results[i].server, filename);
+        if (uuid) return uuid;
+      }
+    }
+    return null;
+  }
+
+  /* Manuell gewaehlte Datei (PDF/EPUB) an alle bereiten Server senden und
+     als Vollversion ODER Abstract vermerken (runde 24). */
+  async function uploadSlot(slot, file) {
     const targets = readyServers();
     if (!targets.length) { setStatus('litCiteNoServer'); return; }
     setStatus('litCiteSending');
@@ -244,18 +299,24 @@
       const lower = (file.name || '').toLowerCase();
       const ext = lower.endsWith('.epub') ? '.epub' : '.pdf';
       const base = sanitizeFilename(pub && (pub.title || pub.docTitle || (currentTabInfo ? currentTabInfo.title : '')) || 'Publikation');
-      const name = base + ext;
+      const name = base + (slot === 'abstract' ? ' (Abstract)' : '') + ext;
       const r = await uploadToAllServers(file, name, targets);
-      if (r.ok > 0) { setStatus('litCiteSentOk'); return; }
+      if (r.ok > 0) {
+        const rec = { uuid: await lookupUuid(name, r), name: name };
+        if (slot === 'abstract') pub.abstract = rec; else { pub.full = rec; pub.manualPick = true; }
+        renderCard();
+        setStatus('litCiteSentOk');
+        return;
+      }
       setStatus('litCiteSentFail');
     } catch (e) {
       setStatus('litCiteSentFail');
     }
   }
 
-  /* Erkannte Angaben per litbridge an die Literatur-Ansicht uebergeben. */
-  async function addToLiterature() {
-    if (!pub || !BR) return;
+  /* Erkannte Angaben plus vermerkte Geraete-Dokumente (Vollversion und
+     Abstract) per litbridge an die Literatur-Ansicht uebergeben. */
+  function pubMeta() {
     const meta = {
       doi: pub.doi || '',
       title: pub.title || pub.docTitle || '',
@@ -264,9 +325,35 @@
       container_title: pub.container_title || '',
       publisher: pub.publisher || ''
     };
-    const id = String(pub.doi || (currentTabInfo ? currentTabInfo.url : '') || meta.title);
+    if (pub.full && pub.full.uuid) { meta.pdf_doc_id = pub.full.uuid; meta.pdf_doc_name = pub.full.name || ''; }
+    if (pub.abstract && pub.abstract.uuid) { meta.abstract_doc_id = pub.abstract.uuid; meta.abstract_doc_name = pub.abstract.name || ''; }
+    return meta;
+  }
+  function pubId() {
+    return String(pub.doi || (currentTabInfo ? currentTabInfo.url : '') || (pub.title || pub.docTitle || ''));
+  }
+  async function handToLiterature() {
+    const meta = pubMeta();
+    const id = pubId();
     await BR.setMeta(id, meta);
     await BR.enqueue({ id: id, label: meta.title || id, folder: currentTabInfo ? currentTabInfo.hostname : '' });
+  }
+  async function addToLiterature() {
+    if (!pub || !BR) return;
+    await handToLiterature();
+    setStatus('litSent');
+  }
+
+  /* Website-2-PDF: das Zitieren reist mit (runde 24). Nach dem Senden der
+     Webseite als PDF wird das erzeugte Dokument auf dem Geraet gesucht und
+     als Vollversion der Quelle vermerkt — nur wenn Literatur & Zitierung
+     aktiv (Expander sichtbar) und eine Publikation erkannt wurde. */
+  async function onWebsiteSent(filename, res) {
+    if (!pub || !pub.detected || !BR) return;
+    const grp = document.getElementById('grpLiterature');
+    if (!grp || grp.hidden) return;
+    pub.full = { uuid: await lookupUuid(filename, res), name: filename };
+    await handToLiterature();
     setStatus('litSent');
   }
 
@@ -309,6 +396,8 @@
     } catch (e) { raw = null; }
     if (!raw) { notDetected({}); return; }
     pub = raw;
+    pub.full = { uuid: null, name: null };      // Vollversion (device doc)
+    pub.abstract = { uuid: null, name: null };  // Abstract (device doc)
     const grp = document.getElementById('grpLiterature');
     if (grp) grp.hidden = false;
     if (raw.doi && DT) {
@@ -348,6 +437,9 @@
       if (pub && pub.detected) renderCard();
     });
   }
+
+  const RMXLitCite = (window.RMXLitCite = window.RMXLitCite || {});
+  RMXLitCite.onWebsiteSent = onWebsiteSent;
 
   waitForTab(function () {
     try { setBadge($('litBadge'), 0); } catch (e) { /* Badge optional */ }
