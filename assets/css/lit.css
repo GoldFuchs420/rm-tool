@@ -380,3 +380,18 @@
   border: 1px solid rgba(0, 0, 0, .15); border-radius: 6px; background: #fff;
 }
 .lit-textblock-view { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- Runde 30 ---------- */
+
+/* Tabs: Projekte sind das Zentrum, Quellen/Stile sind abgesetzte
+   Verwaltung (kleiner, gedampfter, mit Trennstrich davor). */
+.lit-tabsep { width: 1px; align-self: stretch; margin: 4px 8px; background: rgba(0, 0, 0, .12); }
+.lit-tab--primary { font-weight: 600; }
+.lit-tab--sec { font-size: 12.5px; opacity: .75; padding-bottom: 7px; }
+.lit-tab--sec.lit-tab--active { opacity: 1; font-weight: 600; }
+
+/* Bildangaben direkt am Bild (runde 30): Felder im Bearbeiten-Modus,
+   Bildunterschrift + Quellenzeile in der Vorschau und im Export. */
+.lit-imgfields { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.lit-imgcap { margin: 4px 0 0; font-size: 12.5px; color: rgba(0, 0, 0, .6); overflow-wrap: anywhere; }
+.lit-imgsrc { margin: 2px 0 0; font-size: 11.5px; color: rgba(0, 0, 0, .45); font-style: italic; overflow-wrap: anywhere; }

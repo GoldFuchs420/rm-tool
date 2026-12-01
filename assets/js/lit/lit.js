@@ -167,10 +167,6 @@
   async function loadAll() {
     const srcFiles = await S.listDir(S.SRC_DIR);
     state.sources = srcFiles.filter(function (f) { return f.data; }).map(function (f) { return f.data; });
-    /* Bildquellen (runde 25): Bilder existieren auf dem reMarkable nicht,
-       sie leben in einer eigenen Bibliothek mit Titel + Beschreibung. */
-    const imgFiles = await S.listDir(S.IMG_DIR);
-    state.images = imgFiles.filter(function (f) { return f.data; }).map(function (f) { return f.data; });
     state.profiles = await ST.loadAll();
     const projDirs = await S.listDir(S.PROJ_DIR);
     const seen = {};
@@ -309,9 +305,15 @@
   function render() {
     const tabs = document.getElementById('lit-tabs');
     clear(tabs);
-    [['sources', 'tab_sources'], ['images', 'tab_images'], ['projects', 'tab_projects'], ['styles', 'tab_styles']].forEach(function (pair) {
+    /* Projekte sind das Zentrum (runde 30): eigener Primaer-Tab vorn.
+       Quellen und Stile gehoeren zur Verwaltung und sind visuell abgesetzt
+       (kleiner, gedämpfter, mit Trennstrich). */
+    [['projects', 'tab_projects', 'lit-tab lit-tab--primary']].concat(
+      [['sources', 'tab_sources', 'lit-tab lit-tab--sec'], ['styles', 'tab_styles', 'lit-tab lit-tab--sec']]
+    ).forEach(function (pair, idx) {
+      if (idx === 1) tabs.appendChild(el('span', { class: 'lit-tabsep', 'aria-hidden': 'true' }));
       tabs.appendChild(el('button', {
-        class: 'lit-tab' + (state.tab === pair[0] ? ' lit-tab--active' : ''),
+        class: pair[2] + (state.tab === pair[0] ? ' lit-tab--active' : ''),
         text: t(pair[1]),
         onclick: function () { state.tab = pair[0]; render(); }
       }));
@@ -319,7 +321,6 @@
     const body = document.getElementById('lit-body');
     clear(body);
     if (state.tab === 'sources') renderSources(body);
-    else if (state.tab === 'images') renderImages(body);
     else if (state.tab === 'projects') renderProjects(body);
     else renderStyles(body);
   }
@@ -1286,6 +1287,25 @@
         wrap.appendChild(im);
         wrap.classList.add('lit-item--img');
         label = meta.caption || meta.title || '';
+        /* Titel, Beschreibung und Quellenangabe direkt am Bild pflegen
+           (runde 30) - im Bearbeiten-Modus als Felder, in der Vorschau
+           als saubere Bildunterschrift mit Quellenzeile. */
+        if (preview) {
+          if (meta.caption) wrap.appendChild(el('p', { class: 'lit-imgcap', text: meta.caption }));
+          if (meta.source) wrap.appendChild(el('p', { class: 'lit-imgsrc', text: t('img_src_line', { src: meta.source }) }));
+        } else {
+          const fields = el('div', { class: 'lit-imgfields' });
+          const tIn = el('input', { class: 'lit-input lit-input--sm', value: meta.title || '', placeholder: t('img_title'), 'aria-label': t('img_title') });
+          tIn.addEventListener('change', function () { meta.title = tIn.value; saveProject(); });
+          fields.appendChild(tIn);
+          const cIn = el('input', { class: 'lit-input lit-input--sm', value: meta.caption || '', placeholder: t('img_desc'), 'aria-label': t('img_desc') });
+          cIn.addEventListener('change', function () { meta.caption = cIn.value; saveProject(); });
+          fields.appendChild(cIn);
+          const sIn = el('input', { class: 'lit-input lit-input--sm', value: meta.source || '', placeholder: t('img_source'), 'aria-label': t('img_source') });
+          sIn.addEventListener('change', function () { meta.source = sIn.value; saveProject(); });
+          fields.appendChild(sIn);
+          wrap.appendChild(fields);
+        }
       } else {
         label = meta.title || it.ref || '';
       }
@@ -1429,14 +1449,20 @@
     const img = new Image();
     img.onload = function () {
       try {
-        const MAX = 1400;
+        const MAX = 1200;
         const scale = Math.min(1, MAX / Math.max(img.width || 1, img.height || 1));
         const cv = document.createElement('canvas');
         cv.width = Math.max(1, Math.round((img.width || 1) * scale));
         cv.height = Math.max(1, Math.round((img.height || 1) * scale));
-        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        const ctx = cv.getContext('2d');
+        /* Weisser Grund (runde 30): transparente PNG-Flaechen wuerden im
+           JPEG schwarz; JPEG spart ausserdem einen Grossteil der Groesse
+           (Data-URLs leben im Projekt-Speicher). */
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(img, 0, 0, cv.width, cv.height);
         URL.revokeObjectURL(url);
-        cb(cv.toDataURL(/png/i.test(file.type) ? 'image/png' : 'image/jpeg', 0.85));
+        cb(cv.toDataURL('image/jpeg', 0.82));
       } catch (e) { URL.revokeObjectURL(url); cb(null); }
     };
     img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
@@ -1448,189 +1474,36 @@
         if (!dataUrl) { toast(t('img_up_fail')); return; }
         const ref = 'img_' + PR.uuid().slice(0, 8);
         if (!state.project.images) state.project.images = {};
-        state.project.images[ref] = { title: file.name || 'Bild', caption: '', data: dataUrl };
+        /* Bilder leben NUR im Projekt (runde 30) - mit Titel, Beschreibung
+           und Quellenangabe (z. B. Screenshot einer Webseite, Archivfoto). */
+        state.project.images[ref] = {
+          title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''),
+          caption: '', source: '', data: dataUrl
+        };
         recordAndRender('add_item', { node_id: node.id, item: PR.newItem('image', ref), order: order });
         toast(t('img_up_ok'));
       });
     });
   }
 
-  /** Bilddatei speichern und das Storage-Kontingent abfangen (runde 28):
-   *  chrome.storage.local wirft bei vollem Kontingent Resource::kQuotaBytes
-   *  als unbehandelten Promise-Fehler; hier landet der Nutzer statt dessen
-   *  mit einer verstaendlichen Meldung. */
-  async function saveImageFile(img) {
-    try {
-      await S.writeFile(S.imagePath(img.id), img);
-      return true;
-    } catch (e) {
-      toast(t('img_up_quota'));
-      return false;
-    }
-  }
-
-  /* ---------------------- Bildquellen (runde 25) ---------------------- */
-
-  /** Bildquellen-Bibliothek: Bilder gibt es auf dem reMarkable nicht -
-   *  sie werden hier als eigene Eintraege mit Titel + Beschreibung
-   *  verwaltet und in Projekten verlinkt (srcId) statt kopiert. */
-  function imageUsedCount(img) {
-    let n = 0;
-    state.projects.forEach(function (p) {
-      Object.keys(p.images || {}).forEach(function (ref) {
-        const m = p.images[ref];
-        if (m && m.srcId === img.id) n++;
-      });
-    });
-    return n;
-  }
-
-  function renderImages(body) {
-    body.appendChild(el('p', { class: 'lit-hint', text: ht('hint_images') }));
-    const bar = el('div', { class: 'lit-bar' });
-    bar.appendChild(el('button', {
-      class: 'lit-btn lit-btn--primary', text: t('img_add'),
-      onclick: function () {
-        pickImageFile(function (file) {
-          shrinkImage(file, function (dataUrl) {
-            if (!dataUrl) { toast(t('img_up_fail')); return; }
-            const img = { id: 'img_' + PR.uuid(), title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''), desc: '', data: dataUrl, added_at: new Date().toISOString().slice(0, 10) };
-            saveImageFile(img).then(async function (ok) {
-              if (!ok) return;
-              await loadAll();
-              toast(t('img_up_ok'));
-              render();
-            });
-          });
-        });
-      }
-    }));
-    body.appendChild(bar);
-    if (!state.images.length) {
-      body.appendChild(el('p', { class: 'lit-empty', text: t('img_empty') }));
-      return;
-    }
-    const grid = el('div', { class: 'lit-imggrid' });
-    state.images.forEach(function (img) {
-      const card = el('div', { class: 'lit-imgcard' });
-      const th = el('div', { class: 'lit-imgcard-thumb' });
-      if (img.data) {
-        const im = el('img', { alt: img.title || '' });
-        im.src = img.data;
-        th.appendChild(im);
-      }
-      card.appendChild(th);
-      card.appendChild(el('div', { class: 'lit-imgcard-title', text: img.title || '' }));
-      if (img.desc) card.appendChild(el('div', { class: 'lit-imgcard-desc', text: img.desc }));
-      const acts = el('div', { class: 'lit-bar' });
-      acts.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('src_edit'), onclick: function () { openImageDialog(img); } }));
-      acts.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('src_delete'),
-        onclick: async function () {
-          const used = imageUsedCount(img);
-          if (used > 0) { toast(t('img_used', { n: used })); return; }
-          if (!window.confirm(t('confirm_delete'))) return;
-          await S.deleteFile(S.imagePath(img.id));
-          await loadAll();
-          render();
-        }
-      }));
-      card.appendChild(acts);
-      grid.appendChild(card);
-    });
-    body.appendChild(grid);
-  }
-
-  function openImageDialog(img) {
-    const dlg = document.getElementById('lit-dialog');
-    clear(dlg);
-    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('src_edit') }));
-    const f1 = el('label', { class: 'lit-field' });
-    f1.appendChild(el('span', { class: 'lit-field-label', text: t('img_title') }));
-    const tIn = el('input', { class: 'lit-input', value: img.title || '' });
-    f1.appendChild(tIn);
-    dlg.appendChild(f1);
-    const f2 = el('label', { class: 'lit-field' });
-    f2.appendChild(el('span', { class: 'lit-field-label', text: t('img_desc') }));
-    const dIn = el('textarea', { class: 'lit-input lit-input--area', rows: '3' });
-    dIn.value = img.desc || '';
-    f2.appendChild(dIn);
-    dlg.appendChild(f2);
-    const bar = el('div', { class: 'lit-bar' });
-    bar.appendChild(el('button', {
-      class: 'lit-btn lit-btn--primary', text: t('src_save'),
-      onclick: async function () {
-        img.title = tIn.value.trim() || img.title;
-        img.desc = dIn.value;
-        if (!(await saveImageFile(img))) return;
-        await loadAll();
-        dlg.close();
-        render();
-      }
-    }));
-    bar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
-    dlg.appendChild(bar);
-    dlg.showModal();
-  }
-
-  /** Bild fuer ein Projekt auswaehlen: aus der Bibliothek oder neu hochladen.
-   *  Der Upload landet automatisch auch in der Bibliothek (eine Quelle der
-   *  Wahrheit, verlinkt ueber srcId statt kopiert). */
+  /** Bild fuer ein Projekt (runde 30): Datei waehlen, verkleinern und nur
+   *  im Projekt ablegen - ein gemeinsames Bildverzeichnis gibt es nicht,
+   *  die Daten wandern beim Export mit dem Projekt mit. Titel,
+   *  Beschreibung und Quellenangabe pflegt man direkt am Bild im Projekt. */
   function pickImage(onAdd) {
-    const dlg = document.getElementById('lit-dialog');
-    clear(dlg);
-    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('item_add_image') }));
-    const list = el('div', { class: 'lit-list lit-list--pick' });
-    if (state.images.length) {
-      state.images.forEach(function (img) {
-        const row = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
-        const th = el('span', { class: 'lit-row-thumb' });
-        if (img.data) {
-          const im = el('img', { alt: '' });
-          im.src = img.data;
-          th.appendChild(im);
-        }
-        row.appendChild(th);
-        row.appendChild(el('span', { class: 'lit-row-main', text: img.title || '' }));
-        if (img.desc) row.appendChild(el('span', { class: 'lit-row-sub', text: img.desc }));
-        row.addEventListener('click', function () {
-          dlg.close();
-          const ref = 'img_' + PR.uuid().slice(0, 8);
-          if (!state.project.images) state.project.images = {};
-          state.project.images[ref] = { title: img.title, caption: img.desc || '', data: img.data, srcId: img.id };
-          onAdd(ref);
-        });
-        list.appendChild(row);
+    pickImageFile(function (file) {
+      shrinkImage(file, function (dataUrl) {
+        if (!dataUrl) { toast(t('img_up_fail')); return; }
+        const ref = 'img_' + PR.uuid().slice(0, 8);
+        if (!state.project.images) state.project.images = {};
+        state.project.images[ref] = {
+          title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''),
+          caption: '', source: '', data: dataUrl
+        };
+        onAdd(ref);
+        toast(t('img_up_ok'));
       });
-    } else {
-      list.appendChild(el('p', { class: 'lit-empty', text: t('img_empty') }));
-    }
-    dlg.appendChild(list);
-    const bar = el('div', { class: 'lit-bar' });
-    bar.appendChild(el('button', {
-      class: 'lit-btn', text: t('item_upload_image'),
-      onclick: function () {
-        pickImageFile(function (file) {
-          shrinkImage(file, function (dataUrl) {
-            if (!dataUrl) { toast(t('img_up_fail')); return; }
-            const src = { id: 'img_' + PR.uuid(), title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''), desc: '', data: dataUrl, added_at: new Date().toISOString().slice(0, 10) };
-            saveImageFile(src).then(async function (ok) {
-              if (!ok) return;
-              await loadAll();
-              const ref = 'img_' + PR.uuid().slice(0, 8);
-              if (!state.project.images) state.project.images = {};
-              state.project.images[ref] = { title: src.title, caption: '', data: src.data, srcId: src.id };
-              dlg.close();
-              onAdd(ref);
-              toast(t('img_up_ok'));
-            });
-          });
-        });
-      }
-    }));
-    bar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
-    dlg.appendChild(bar);
-    dlg.showModal();
+    });
   }
 
   /** Dokument vom Geraet waehlen (4.1): Live-Baum, kompakte Liste ohne
