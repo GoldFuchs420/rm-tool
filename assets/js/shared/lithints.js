@@ -72,7 +72,11 @@
 
   function wire() {
     if (document.getElementById('lit-hints-toggle')) return;
-    const host = document.querySelector('.rmx-hdr-tools') || document.getElementById('hdr-hints');
+    /* In ALLEN Fenstern: Dateimanager/Literatur (Kopfzeile), Popup
+       (.rmx-popup-tools neben den Icon-Buttons). */
+    const host = document.querySelector('.rmx-hdr-tools') ||
+      document.querySelector('.rmx-popup-tools') ||
+      document.getElementById('hdr-hints');
     if (!host) return;
     const langsel = document.getElementById('langsel');
     const sw = buildSwitch();

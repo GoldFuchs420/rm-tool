@@ -61,6 +61,7 @@
         blocks.body.push({ kind: 'doc', text: label, item: it, status: status });
       } else if (it.type === 'image') {
         const meta = project.images[it.ref] || {};
+        if (meta.data) blocks.body.push({ kind: 'image', data: meta.data, item: it });
         if (meta.title) blocks.body.push({ kind: 'p', text: meta.title, item: it });
         if (meta.caption) blocks.body.push({ kind: 'ref', text: meta.caption, item: it });
       } else if (it.type === 'citation') {
@@ -141,6 +142,8 @@
         out.push('');
         out.push(blk.cite);
         out.push('');
+      } else if (blk.kind === 'image') {
+        if (blk.item && blk.item.width_pct) out.push('<!-- Bild: ' + ((project.images[blk.item.ref] || {}).title || '') + ' -->');
       } else if (blk.kind === 'doc') {
         const statusNote = blk.status === 'moved' ? ' (verschoben)' :
           blk.status === 'missing' ? ' (fehlt auf dem reMarkable)' : '';
@@ -283,6 +286,25 @@
         y -= 4;
         drawLines(wrap(blk.cite, serifBold, BODY, PAGE_W - MARGIN * 2 - 24), serifBold, BODY, MARGIN + 24, 0);
         y -= 6;
+      } else if (blk.kind === 'image') {
+        /* Hochgeladenes Bild (Data-URL, runde 23): direkt einbetten. */
+        try {
+          const b64 = blk.data.slice(blk.data.indexOf(',') + 1);
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let bi = 0; bi < bin.length; bi++) bytes[bi] = bin.charCodeAt(bi);
+          const emb = /^data:image\/png/i.test(blk.data) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+          ensure(Math.min(emb.height, PAGE_H - MARGIN * 2 - 20) + 12);
+          const maxW = (PAGE_W - MARGIN * 2) * ((blk.item.width_pct || 100) / 100);
+          const maxH = PAGE_H - MARGIN * 2 - 40;
+          const sc = Math.min(maxW / emb.width, maxH / emb.height, 1);
+          const w = emb.width * sc, h = emb.height * sc;
+          page.drawImage(emb, { x: MARGIN + ((PAGE_W - MARGIN * 2) - w) / 2, y: y - h, width: w, height: h });
+          y -= h + 14;
+          pageHasContent = true;
+        } catch (e2) {
+          drawLines(wrap('[Bild konnte nicht eingebettet werden]', serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
+        }
       } else if (blk.kind === 'doc') {
         let blob = null;
         if (o.loadDocumentPdf && blk.status !== 'missing') {

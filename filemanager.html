@@ -22,6 +22,8 @@
     <script defer src="/assets/js/shared/i18n.js"></script>
     <script defer src="/assets/js/lit/lit-i18n.js"></script>
     <script defer src="/assets/js/shared/lithints.js"></script>
+    <!-- Literatur-Uebernahme: "Zu Quellen"-Button im Dateimanager (runde 23) -->
+    <script defer src="/assets/js/shared/litbridge.js"></script>
     <script defer src="/assets/js/shared/api.js"></script>
     <script defer src="/assets/js/shared/rmx-bridge.js"></script>
     <script defer src="/assets/js/file/rmdoc.js"></script>
@@ -61,13 +63,16 @@
 
     <main class="rmx-main">
       <div class="rmx-container">
+        <p class="rmx-handbook" data-i18n="hintFmServer">Die Statusleiste zeigt jeden konfigurierten Proxy mit Ampelfarbe und prüft alle 30 Sekunden still im Hintergrund. Über das Zahnrad verwalten Sie Server: Adresse öffnen und kopieren, entfernen, hinzufügen. Bei Verbindungsproblemen erscheint die Ursache unter dem jeweiligen Server.</p>
         <div class="rmx-titlebar">
           <nav class="ark-breadcrumbs rmx-crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
           <nav class="rmx-actions" id="actions"></nav>
         </div>
         <div id="banner" role="status"></div>
         <div id="filterbar"></div>
+        <p class="rmx-handbook" data-i18n="hintFmSearch">Die Suche durchsucht den aktuellen Ordnerbaum nach Name und Typ; der Pfeil neben der Sortierung dreht die Reihenfolge um.</p>
         <div class="rmx-toolbar" id="toolbar"></div>
+        <p class="rmx-handbook" data-i18n="hintFmDocs">Wählen Sie Dateien über die Checkboxen aus, um sie zu exportieren oder an die Literatur zu übergeben. „Zu Quellen“ legt in der Literatur-Ansicht Queleneinträge an, die automatisch mit dem Dokument auf dem Tablet verknüpft sind.</p>
         <div id="content"></div>
       </div>
     </main>

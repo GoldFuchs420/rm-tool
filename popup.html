@@ -29,6 +29,7 @@
     </summary>
     <div class="rmx-xbody">
       <p id="articleStatus" class="responsive-body-sm rmx-muted" >—</p>
+      <p class="rmx-handbook" data-i18n="hintPopupPage">Der Artikel wird als lesbares PDF gesendet: Werbung und Navigation werden entfernt, Kapitel brechen sauber um, Bilder fließen mit um den Text. Die Schriftgröße gilt pro Website und Dokumenttyp.</p>
       <div class="rmx-field-row">
         <label for="fontSlider" class="responsive-body-sm rmx-muted" data-i18n="fontSize">Schriftgröße</label>
         <input id="fontSlider" type="range" min="10" max="28" value="16" step="1" />
@@ -45,6 +46,7 @@
     </summary>
     <div class="rmx-xbody">
       <p id="litCiteStatus" class="responsive-body-sm rmx-muted">—</p>
+      <p class="rmx-handbook" data-i18n="hintPopupLit">Erkennt das Popup eine wissenschaftliche Quelle (DOI, Meta-Tags), erscheinen Titel, Autoren und ein passendes Dokument. Ohne Volltext können Sie eine PDF-/EPUB-Datei von diesem Gerät hochladen oder ein verlinktes Dokument wählen; „An Literatur“ legt den Eintrag in der Literatur-Ansicht an.</p>
       <div id="litCiteBody" class="rmx-litcite"></div>
     </div>
   </details>
@@ -57,6 +59,7 @@
     </summary>
     <div class="rmx-xbody">
       <p id="imageStatus" class="responsive-body-sm rmx-muted">—</p>
+      <p class="rmx-handbook" data-i18n="hintPopupImages">Alle echten Bilder der Seite werden gesammelt. Über die Minimalbreite filtern Sie Icons und Zierbilder aus; der Einzelmodus erzeugt je Bild ein eigenes PDF.</p>
       <div id="imageStrip" class="image-strip"></div>
       <div id="minEdgeRow" class="rmx-field-row rmx-minedge-row" hidden>
         <label class="responsive-body-sm rmx-muted" data-i18n="minEdge">Breite</label>
@@ -102,6 +105,7 @@
 
   <section id="sendPanel" class="rmx-popup-section rmx-popup-section--send">
     <button id="sendBtn" type="button" class="ark-button ark-button--primary ark-button-large" disabled style="width:100%">Senden</button>
+    <p class="rmx-handbook" data-i18n="hintPopupSend" style="margin:6px 0 0">Gesendet wird an alle erreichbaren Server; der Status-Expander zeigt je Datei und Server, ob es geklappt hat.</p>
   </section>
 
   <script src="assets/js/shared/filename.js"></script>
@@ -112,6 +116,8 @@
   <script src="assets/js/file/textpdf.js"></script>
   <script src="assets/js/popup/popup.js"></script>
   <script src="assets/js/shared/litbridge.js"></script>
+  <script src="assets/js/lit/lit-i18n.js"></script>
+  <script src="assets/js/shared/lithints.js"></script>
   <script src="assets/js/lit/lit-detect.js"></script>
   <script src="assets/js/popup/litcite.js"></script>
 </body>

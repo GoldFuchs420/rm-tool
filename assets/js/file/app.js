@@ -32,6 +32,7 @@
     pdf: 'M224,152a8,8,0,0,1-8,8H192v16h16a8,8,0,0,1,0,16H192v16a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8h32A8,8,0,0,1,224,152ZM92,172a28,28,0,0,1-28,28H56v8a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8H64A28,28,0,0,1,92,172Zm-16,0a12,12,0,0,0-12-12H56v24h8A12,12,0,0,0,76,172Zm88,8a36,36,0,0,1-36,36H112a8,8,0,0,1-8-8V152a8,8,0,0,1,8-8h16A36,36,0,0,1,164,180Zm-16,0a20,20,0,0,0-20-20h-8v40h8A20,20,0,0,0,148,180ZM40,112V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88v24a8,8,0,0,1-16,0V96H152a8,8,0,0,1-8-8V40H56v72a8,8,0,0,1-16,0ZM160,80h28.69L160,51.31Z',
     importIcon: 'M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z',
     exportIcon: 'M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96H80a8,8,0,0,1,0,16H56v96H200V112H176a8,8,0,0,1,0-16h24A16,16,0,0,1,216,112ZM93.66,69.66,120,43.31V136a8,8,0,0,0,16,0V43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66Z',
+    litIcon: 'M232,208V64a8,8,0,0,0-8-8H160a32,32,0,0,0-32,32,32,32,0,0,0-32-32H32a8,8,0,0,0-8,8V208a8,8,0,0,0,8,8H120a8,8,0,0,0,8-8V96a16,16,0,0,1,32,0V208a8,8,0,0,0,8,8h56A8,8,0,0,0,232,208Z',
     sort: 'M128,128a8,8,0,0,1-8,8H48a8,8,0,0,1,0-16h72A8,8,0,0,1,128,128ZM48,72H184a8,8,0,0,0,0-16H48a8,8,0,0,0,0,16Zm56,112H48a8,8,0,0,0,0,16h56a8,8,0,0,0,0-16Zm125.66-21.66a8,8,0,0,0-11.32,0L192,188.69V112a8,8,0,0,0-16,0v76.69l-26.34-26.35a8,8,0,0,0-11.32,11.32l40,40a8,8,0,0,0,11.32,0l40-40A8,8,0,0,0,229.66,162.34Z',
     caret: 'M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z',
     close: 'M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z',
@@ -384,6 +385,29 @@
       '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="export" data-key="act:export"' + (busy ? ' disabled' : '') + '>' +
       icon('exportIcon') + label('export') +
       (n ? '<span class="rmx-count">' + n + '</span>' : '') + '</button>';
+      const litBusy = busy || !window.RMXLitBridge;
+      html += '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="lit-add" data-key="act:lit-add"' + (n && !litBusy ? '' : ' disabled') + ' title="' + esc(t('litToSources')) + '" aria-label="' + esc(t('litToSources')) + '">' +
+      icon('litIcon') + label('litToSources') +
+      (n ? '<span class="rmx-count">' + n + '</span>' : '') + '</button>';
+  }
+
+  /** Ausgewaehlte Dokumente an die Literatur uebergeben (runde 23): landen
+   *  in der Uebernahme-Warteschlange (litbridge) und werden in der
+   *  Literatur-Ansicht zu Quellen mit Geraete-Bezug (pdf_doc_id). */
+  async function sendSelectedToLiterature() {
+    const BR = window.RMXLitBridge;
+    if (!BR || !BR.enqueue) return;
+    const docs = Array.from(state.selected)
+      .map(function (id) { return state.items.get(id); })
+      .filter(function (it) { return it && !isFolder(it); });
+    if (!docs.length) { toast(t('litToSources') + ': ' + t('clearSelection'), true); return; }
+    for (let i = 0; i < docs.length; i++) {
+      const it = docs[i];
+      if (BR.setMeta) await BR.setMeta(it.ID, { pdf_doc_id: it.ID, pdf_doc_name: it.VissibleName });
+      await BR.enqueue({ id: it.ID, label: it.VissibleName, folder: '' });
+    }
+    toast(t('litAdded', { n: docs.length }));
+    refreshSelectionUI();
   }
 
   function renderBanner() {
@@ -751,6 +775,7 @@
       switch (act.getAttribute('data-act')) {
         case 'import': if (app.openImport) app.openImport([]); break;
         case 'export': openExport(); break;
+        case 'lit-add': sendSelectedToLiterature(); break;
         case 'refresh': crawl(); break;
         case 'select-all':
           (curResults ? curResults.filter(function (x) { return !isFolder(x); }).map(function (x) { return x.ID; }) : leaves(state.folder))
@@ -789,6 +814,7 @@
   function onChange(e) {
     if (e.target.id === 'lang-select') {
       R.setLang(e.target.value);
+      if (R.applyI18n) R.applyI18n();
       try { rtf = new Intl.RelativeTimeFormat(R.lang, { numeric: 'auto' }); } catch (err) { /* old browser */ }
       const q = state.filter.q;
       renderFrame(); buildFilterbar(); $('#f-q').value = q; syncFilterFields(); filterFolderSig = ''; render();
@@ -1103,6 +1129,7 @@
     // /folder/<id> deep links from the original UI -> hash route
     const m = /^\/folder\/([^/]+)/.exec(location.pathname);
     if (m && !location.hash) history.replaceState(null, '', '/#/folder/' + m[1]);
+    if (R.applyI18n) R.applyI18n();
     renderFrame();
     const content = $('#content');
     document.addEventListener('click', onClick);

@@ -250,6 +250,8 @@
     walkItems(project, function (it) {
       if ((it.type === 'document' || it.type === 'image') && it.ref && !seen[it.ref]) {
         seen[it.ref] = true;
+        /* Hochgeladene Bilder (Data-URL) liegen nicht auf dem Geraet. */
+        if (it.type === 'image' && project.images && project.images[it.ref] && project.images[it.ref].data) return;
         ids.push(it.ref);
       }
     });
@@ -267,7 +269,10 @@
       project.documents[id].last_known_folder = folder;
     }
     walkItems(project, function (it) {
-      if ((it.type === 'document' || it.type === 'image') && it.ref) it.status = statuses[it.ref] || 'missing';
+      if ((it.type === 'document' || it.type === 'image') && it.ref) {
+        if (it.type === 'image' && project.images && project.images[it.ref] && project.images[it.ref].data) { it.status = 'ok'; return; }
+        it.status = statuses[it.ref] || 'missing';
+      }
     });
     return statuses;
   }
