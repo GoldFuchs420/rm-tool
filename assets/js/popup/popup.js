@@ -299,6 +299,8 @@ $("fontSlider").addEventListener("input", () => {
 $("fontSlider").addEventListener("change", () => saveSettingsForHost(currentTabInfo?.hostname));
 $("grpPage").addEventListener("toggle", updateSendButton);
 $("grpImages").addEventListener("toggle", updateSendButton);
+/* "Literature & Citation" ausgewaehlt? Steuert Badge + Senden-Button-Label. */
+$("grpLiterature").addEventListener("toggle", updateSendButton);
 
 /* Schalter: alle gewaehlten Bilder in EINEM zusammenhaengenden PDF (Standard)
    oder ein eigenes PDF je Bild. Die Wahl bleibt gespeichert. */
@@ -944,8 +946,12 @@ function updateSendButton() {
   const hasArticle = $("grpPage").open && articleReady;
   const n = foundImages.filter((img) => selectedSrcs.has(img.src) && imgIncluded(img)).length;
   const imgIncl = $("grpImages").open;
-  /* Gesamte PDFs: Webseite (0/1) plus Bilder (Einzelmodus: je Bild, sonst 1). */
-  const files = (hasArticle ? 1 : 0) + (imgIncl && n > 0 ? (onePerPdf ? n : 1) : 0);
+  /* Literatur-Slots (Vollversion/Abstract) zaehlen als eigene Dateien. */
+  const lit = window.RMXLitCite && window.RMXLitCite.getPending ? window.RMXLitCite.getPending() : null;
+  const citeActive = !!(lit && lit.active);
+  /* Gesamte PDFs: Webseite (0/1) plus Bilder (Einzelmodus: je Bild, sonst 1)
+     plus gewaehlte Literatur-Slots. */
+  const files = (hasArticle ? 1 : 0) + (imgIncl && n > 0 ? (onePerPdf ? n : 1) : 0) + (citeActive ? lit.slots.length : 0);
   const btn = $("sendBtn");
   btn.disabled = files === 0 || readyServers().length === 0 || sending;
   /* Kein Server erreichbar: nur das Serverpanel zeigen (Senden/Konfiguration
@@ -958,12 +964,18 @@ function updateSendButton() {
   $("grpImages").hidden = noneReady || foundImages.length === 0;
   $("sendPanel").hidden = noneReady;
   if (noneReady) $("statusBox").hidden = true;
-  if (!sending) btn.textContent = files > 0 ? t("sendPdfCount", { n: files }) : t("sendBtnLabel", null, "Senden");
+  if (!sending) {
+    if (citeActive) btn.textContent = t("sendAndCite", null, "Senden & Zitieren");
+    else btn.textContent = files > 0 ? t("sendPdfCount", { n: files }) : t("sendBtnLabel", null, "Senden");
+  }
   /* Zaehlbadge im Expander-Kopf (Platz fix reserviert). Grau ausgeblendeter
      leerer Kreis solange nichts gesendet wird (z. B. Bilder ausgewaehlt,
      Expander aber zu – der Schalter ist inaktiv). */
   setBadge($("pageBadge"), hasArticle ? 1 : 0);
   setBadge($("imgBadge"), imgIncl ? n : 0);
+  /* Literatur-Badge nur, wenn der Expander ausgewaehlt ist (sonst keine
+     Nummer - es wird dann auch nichts angelegt). */
+  setBadge($("litBadge"), citeActive ? 1 : 0);
 }
 
 function setBadge(el, n) {
@@ -1017,7 +1029,9 @@ async function sendNow({ article, images } = {}) {
   if (!targets.length) return;
   const wantArticle = !!article;
   const wantImages = Array.isArray(images) && images.length > 0;
-  if (!wantArticle && !wantImages) return;
+  const lit = window.RMXLitCite && window.RMXLitCite.getPending ? window.RMXLitCite.getPending() : null;
+  const litSlots = lit && lit.active ? lit.slots : [];
+  if (!wantArticle && !wantImages && !litSlots.length) return;
 
   /* der beim Senden aktive Wert gilt als letzter Default (global gespeichert) */
   await saveSettingsForHost(currentTabInfo?.hostname);
@@ -1028,6 +1042,7 @@ async function sendNow({ article, images } = {}) {
      Einzelmodus = eine Datei pro Bild. */
   const files = [];
   if (wantArticle) files.push({ kind: "article" });
+  litSlots.forEach((s) => files.push({ kind: "lit", slot: s }));
   if (wantImages && onePerPdf) {
     const bases = imageBaseNames(images);
     images.forEach((img, i) => files.push({ kind: "image", img, base: bases[i] }));
@@ -1043,10 +1058,13 @@ async function sendNow({ article, images } = {}) {
   const spin = $("statusSpin");
   spin.hidden = false;
 
+  let articleInfo = null;
+  const litResults = [];
   const rows = files.map((f) => {
     const li = statusRow(
       f.kind === "article" ? (textSource ? textSource.name : (currentTabInfo?.title || t("pageAsPdfHead")))
         : f.kind === "images" ? t("imagesFrom", { title: (currentTabInfo?.pageTitle || currentTabInfo?.title || "").trim() || t("imagesHead") })
+        : f.kind === "lit" ? (f.slot.slot === "abstract" ? t("litCiteAbstract", null, "Abstract") : t("litCiteFull", null, "Vollversion"))
         : f.base
     );
     resultsEl.appendChild(li);
@@ -1087,11 +1105,9 @@ async function sendNow({ article, images } = {}) {
         }
         const res = await uploadToAllServers(blob, filename, targets);
         settle(i, resultClass(res), res);
-        /* Zitieren reist mit: nach erfolgreichem Seiten-Upload die UUID des
-           Dokuments suchen und die Quelle an die Literatur uebergeben. */
-        if (res.ok > 0 && window.RMXLitCite && window.RMXLitCite.onWebsiteSent) {
-          try { window.RMXLitCite.onWebsiteSent(filename, res); } catch (e) { /* Literatur optional */ }
-        }
+        /* Zitieren reist mit: das Seiten-PDF dient als Vollversion, wenn kein
+           eigener Slot gewaehlt wurde (onSendCompleted entscheidet das). */
+        if (res.ok > 0) articleInfo = { filename: filename, res: res };
       } else if (f.kind === "images") {
         const { blob, loadedCount, totalCount } = await buildImagesPdf(f.list);
         if (!blob || loadedCount === 0) { settle(i, "fail", { label: t("imgNoneLoaded") }); return; }
@@ -1104,6 +1120,20 @@ async function sendNow({ article, images } = {}) {
         } else {
           settle(i, resultClass(res), res);
         }
+      } else if (f.kind === "lit") {
+        let blob;
+        if (f.slot.kind === "file") {
+          blob = f.slot.blob;
+        } else {
+          const dl = await fetch(f.slot.url, { cache: "no-store" });
+          if (!dl.ok) throw new Error("HTTP " + dl.status);
+          blob = await dl.blob();
+        }
+        const baseName = sanitizeFilename((lit.meta && lit.meta.title) || currentTabInfo?.title || "Publikation");
+        const filename = baseName + (f.slot.slot === "abstract" ? " (Abstract)" : "") + (f.slot.ext || ".pdf");
+        const res = await uploadToAllServers(blob, filename, targets);
+        settle(i, resultClass(res), res);
+        litResults.push({ slot: f.slot.slot, filename: filename, res: res });
       } else {
         const { blob } = await buildImagesPdf([f.img]);
         if (!blob) { settle(i, "fail", { label: t("imgOneFail", { name: f.base }) }); return; }
@@ -1114,6 +1144,12 @@ async function sendNow({ article, images } = {}) {
       settle(i, "fail", { label: String(e.message || e), detail: String(e.message || e) });
     }
   }));
+
+  /* Zitieren reist mit: UUIDs suchen und die Quelle EINMAL an die Literatur
+     uebergeben - nur wenn der Expander ausgewaehlt ist (sonst nichts). */
+  if (lit && lit.active && (articleInfo || litResults.length) && window.RMXLitCite && window.RMXLitCite.onSendCompleted) {
+    try { await window.RMXLitCite.onSendCompleted({ article: articleInfo, slots: litResults }); } catch (e) { /* Literatur optional */ }
+  }
 
   spin.hidden = true;
   sending = false;

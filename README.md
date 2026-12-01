@@ -19,7 +19,7 @@ in der Optik von reMarkables eigenem Ark-Design.
   als durchscrollbarer Streifen — zusammenhängend als ein PDF oder, per Schalter
   „Ein Bild pro PDF", als Einzeldateien. Bildnamen aus dem Alt-Text, sonst
   „Bilder von {Titel} – n". Minimalbreiten-Slider filtert Icons und Zierbilder.
-- **Zitieren reist mit**: Wird eine wissenschaftliche Quelle erkannt und „Literature & Citation“ angezeigt, legt das Senden der Webseite als PDF automatisch die passende Quelle in der Literatur-Ansicht an — verknüpft mit dem frisch hochgeladenen PDF.
+- **Zitieren reist mit**: Wird eine wissenschaftliche Quelle erkannt und „Literature & Citation“ ausgewählt (Expander geöffnet), heißt der Senden-Button „Senden & Zitieren“ — gesendet wird ausschließlich über diesen einen Button. Ist der Expander nicht ausgewählt, wird nichts angelegt und der Badge bleibt leer. Das Seiten-PDF dient automatisch als Vollversion, wenn kein eigener Slot gewählt wurde.
 - **Kombinierbar**: Webseite und Bilder gehen mit einem Klick gemeinsam an alle
   erreichbaren Server; der Status-Expander zeigt je Datei ✓/✗ je Server. Die
   Expander erscheinen nur, wenn es etwas zu tun gibt: „Literature & Citation“
@@ -28,7 +28,7 @@ in der Optik von reMarkables eigenem Ark-Design.
   erscheint eine Auswahl (Standard: `citation_pdf_url`); ein einzelnes
   Dokument wird direkt übernommen. Sieht die Seite nach Paywall/Vollversion
   aus (Kaufen/Abonnieren/Einloggen-Hinweise), gibt es einen dezenten Hinweis
-  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung. Ab **einem** verlinkten Dokument erscheint die Auswahl (auch bei reinen Abstract-Seiten); bei gar keinem Link lässt sich eine PDF-/EPUB-Datei von diesem Gerät hochladen. Uploads laufen in zwei Schienen — **Vollversion** und **Abstract** — und werden beide vermerkt; nach jedem Upload ermittelt die Erweiterung die UUID des neuen Dokuments auf dem Tablet (über die Geräteliste) und übergibt sie mit den Literaturangaben, sodass die Quelle in der Literatur-Ansicht sofort als auf dem Tablet liegend markiert ist.
+  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung. Runde 25: **Vollversion** und **Abstract** sind zwei Dropdown-Slots — eindeutig erkennbare Downloads (z. B. `citation_pdf_url`, Abstract-Link) werden automatisch vorgeschlagen, bei Unsicherheit wählt der Nutzer (oder lädt über „Datei von diesem Gerät …“ eine PDF/EPUB hoch). Gesendet wird alles gemeinsam über den Senden-Button; danach ermittelt die Erweiterung die UUID jedes Dokuments auf dem Tablet und übergibt sie mit den Literaturangaben, sodass die Quelle in der Literatur-Ansicht sofort als auf dem Tablet liegend markiert ist.
 - **Schriftgröße pro Website und Dokumenttyp** (Artikel, PDF, Code, Markdown)
   gespeichert; der letzte Wert gilt als Default. 5 Sprachen (de, en, it, es, fr)
   direkt im Popup umschaltbar.
@@ -86,6 +86,10 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   überträgt **„Übertragen“** das Projekt-PDF direkt auf das reMarkable
   (fehlt kein Server, erscheint ein Hinweis statt eines Fehlers).
 - **Bilder hochladen**: „Bild einfügen“ akzeptiert auch lokale Dateien (PNG/JPG, automatisch auf 1400px verkleinert); sie erscheinen direkt in der Projektansicht, zählen nicht als fehlende Geräte-Dateien und werden beim PDF-Export mittig eingebettet.
+- **Bildquellen-Tab**: Bilder gibt es auf dem reMarkable technisch nicht — sie leben in einer eigenen Bibliothek (Titel + Beschreibung, Thumbnail-Kacheln) und werden in Projekten verlinkt statt kopiert; „Bild einfügen“ wählt aus der Bibliothek oder lädt neu hoch (Uploads landen automatisch in der Bibliothek).
+- **Vom Gerät …**: neuer Button im Quellen-Tab — ein Dokument vom Tablet auswählen und direkt als Quelle anlegen (Geräte-Bezug vorbefüllt). Übernahmen (Dateimanager/Popup) bieten drei Wege: passenden bestehenden Eintrag zuordnen, per DOI befüllen oder manuell befüllen.
+- **Löschen mit Schutz**: Quellen und Bildquellen lassen sich nur löschen, wenn sie in keinem Projekt verwendet werden (Hinweis nennt die Zahl; Verweise werden nie automatisch mitgelöscht).
+- **Datei-Details sind read-only**: Die Literaturangaben im Detail-Dialog des Dateimanagers zeigen nur noch Informationen; „In Literatur bearbeiten“ bzw. „Als wissenschaftliche Quelle hinzufügen“ öffnet die Literatur-Ansicht mit dem Dokument (`literature.html#doc=<uuid>`).
 - **Gegenprüfung mit dem Gerät**: Jede Quelle zeigt einen Status-Badge, ob ein
   passendes Dokument auf dem reMarkable liegt (Titel-, DOI- und ISBN-Abgleich,
   Umlaute/Diakritika werden normalisiert). Nicht zugeordnet? Der Badge öffnet

@@ -108,6 +108,12 @@
         await window.RMXLitBridge.enqueue({ id: id, label: it.VissibleName, folder: app.pathLabel(app.pk(it)) });
         app.toast(t('litSent'));
       }
+      else if (a === 'lit-edit') {
+        /* Bearbeiten/Anlegen von Literatureintraegen passiert in der
+           Literatur-Ansicht - die Details zeigen nur noch Informationen. */
+        const id = dlgD.getAttribute('data-id');
+        if (id) window.open(chrome.runtime.getURL('literature.html') + '#doc=' + encodeURIComponent(id), '_blank');
+      }
     });
 
     let detailTok = 0;
@@ -136,29 +142,29 @@
       }
       rows.push([t('dId'), it.ID]);
       dlgD.setAttribute('data-id', id);
-      const metaHtml = (doc && litMeta) ? '<fieldset class="rmx-litmeta"><legend>' + esc(t('litMetaLegend')) + '</legend>' +
-        [['doi', 'litMetaDoi'], ['title', 'litMetaTitle'], ['authors', 'litMetaAuthors'],
-         ['year', 'litMetaYear'], ['container_title', 'litMetaContainer'], ['publisher', 'litMetaPublisher']].map(function (f) {
-          return '<label class="rmx-litmeta__field"><span>' + esc(t(f[1])) + '</span>' +
-            '<input class="ark-input" data-litmeta="' + f[0] + '" value="' + esc(litMeta[f[0]] || '') + '" /></label>';
-        }).join('') +
-        '<div class="rmx-litmeta__send">' + app.btn(t('litSend'), 'data-dt="tolit" type="button"') + '</div></fieldset>' : '';
+      /* Runde 25: Literaturangaben hier nur NOCH ANZEIGEN (read-only).
+         Bearbeiten/Anlegen passiert in der Literatur-Ansicht
+         (literature.html#doc=<uuid>). */
+      const litRows = (doc && litMeta) ? [['doi', 'litMetaDoi'], ['title', 'litMetaTitle'], ['authors', 'litMetaAuthors'],
+        ['year', 'litMetaYear'], ['container_title', 'litMetaContainer'], ['publisher', 'litMetaPublisher']]
+        .filter(function (f) { return litMeta[f[0]]; }) : [];
+      const litHtml = doc ? '<fieldset class="rmx-litmeta"><legend>' + esc(t('litMetaLegend')) + '</legend>' +
+        (litRows.length
+          ? '<dl class="rmx-dl">' + litRows.map(function (f) {
+              return '<div><dt class="responsive-body-sm rmx-muted">' + esc(t(f[1])) + '</dt><dd class="responsive-body-md">' + esc(litMeta[f[0]]) + '</dd></div>';
+            }).join('') + '</dl>'
+          : '<p class="responsive-body-sm rmx-muted">' + esc(t('litNoMeta')) + '</p>') +
+        '<div class="rmx-litmeta__send">' +
+        app.btn(litRows.length ? t('litEditInLiterature') : t('litEditInLiteratureAdd'), 'data-dt="lit-edit" type="button"') +
+        app.btn(t('litSend'), 'data-dt="tolit" type="button"') + '</div></fieldset>' : '';
       dlgD.innerHTML = app.dlgHead('dlg-detail-title', t('detailTitle'), 'data-dt="close"') +
         '<div class="rmx-dialog__body">' +
         (doc ? '<div class="rmx-dpv" id="dt-prev" data-dt="prev" role="button" tabindex="0" aria-label="' + esc(t('preview')) + '"><span class="rmx-spinner"></span></div>' : '') +
         '<dl class="rmx-dl">' + rows.map(function (r) {
           return '<div><dt class="responsive-body-sm rmx-muted">' + esc(r[0]) + '</dt><dd class="responsive-body-md">' + esc(r[1]) + (r[0] === t('dFav') && it.Bookmarked ? ' ' + icon('starFill', 16, 'class="rmx-starinl"') : '') + '</dd></div>';
-        }).join('') + '</dl>' + (metaHtml || '') + '</div>';
+        }).join('') + '</dl>' + (litHtml || '') + '</div>';
       dlgD.setAttribute('aria-labelledby', 'dlg-detail-title');
       if (!dlgD.open) dlgD.showModal();
-      if (doc && litMeta) {
-        dlgD.querySelectorAll('[data-litmeta]').forEach(function (inp) {
-          inp.addEventListener('change', function () {
-            litMeta[inp.getAttribute('data-litmeta')] = inp.value;
-            if (window.RMXLitBridge) window.RMXLitBridge.setMeta(id, litMeta);
-          });
-        });
-      }
       if (doc) {
         const tok = ++detailTok;
         app.getPdf(id).then(function (pdf) { return R.pdfview.firstPageCanvas(pdf, 560); }).then(function (canvas) {

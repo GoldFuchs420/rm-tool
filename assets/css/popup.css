@@ -145,11 +145,12 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 .rmx-litcite-doi { font-family: reMarkableSansStatic; font-size: .75rem; word-break: break-all; }
 .rmx-litcite-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .rmx-litcite { display: grid; gap: 8px; }
-.rmx-litcite-pick { display: flex; align-items: center; gap: 6px; }
-.rmx-litcite-pick label, .rmx-litcite-pick > span:first-child { color: var(--ark-text-muted); font-size: .75rem; white-space: nowrap; }
-.rmx-litcite-pick select { flex: 1 1 auto; min-width: 0; }
-.rmx-litcite-pick .ark-select { width: 100%; }
 .rmx-litcite-paywall { color: rgba(154, 106, 0, 1); }
+/* Slot-Zeilen Vollversion/Abstract (runde 25): Label + Dropdown, alles
+   wird nur ueber den Haupt-Senden-Button geschickt. */
+.rmx-litcite-slot { display: flex; align-items: center; gap: 6px; }
+.rmx-litcite-slot-label { color: var(--ark-text-muted); font-size: .75rem; white-space: nowrap; min-width: 5.5em; }
+.rmx-litcite-slot-sel { flex: 1 1 auto; min-width: 0; }
 
 /* Kopf umbricht statt zu ueberlaufen: mit Hinweis-Schalter + Icons +
    Sprachwahl passt sonst das Sprachfeld nicht mehr ins Popup-Fenster. */

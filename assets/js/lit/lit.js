@@ -136,6 +136,10 @@
   async function loadAll() {
     const srcFiles = await S.listDir(S.SRC_DIR);
     state.sources = srcFiles.filter(function (f) { return f.data; }).map(function (f) { return f.data; });
+    /* Bildquellen (runde 25): Bilder existieren auf dem reMarkable nicht,
+       sie leben in einer eigenen Bibliothek mit Titel + Beschreibung. */
+    const imgFiles = await S.listDir(S.IMG_DIR);
+    state.images = imgFiles.filter(function (f) { return f.data; }).map(function (f) { return f.data; });
     state.profiles = await ST.loadAll();
     const projDirs = await S.listDir(S.PROJ_DIR);
     const seen = {};
@@ -194,11 +198,14 @@
       const entries = await window.RMX.api.listFolder(folderId || '');
       for (let i = 0; i < entries.length; i++) {
         const e = entries[i];
-        const p = path ? path + '/' + (e.name || e.visible_name || '') : (e.name || e.visible_name || '');
-        if (e.type === 'Collection' || e.type === 'folder' || e.is_folder) {
-          await walk(e.id, p);
-        } else {
-          idx[e.id] = p;
+        // The proxy API returns ID / VissibleName / Type ('CollectionType') -
+        // see assets/js/api.js rawList() and the file manager (app.js).
+        const nm = e.VissibleName || e.name || e.visible_name || '';
+        const p = path ? path + '/' + nm : nm;
+        if (e.Type === 'CollectionType') {
+          await walk(e.ID, p);
+        } else if (e.ID) {
+          idx[e.ID] = p;
         }
       }
     }
@@ -250,7 +257,7 @@
   function render() {
     const tabs = document.getElementById('lit-tabs');
     clear(tabs);
-    [['sources', 'tab_sources'], ['projects', 'tab_projects'], ['styles', 'tab_styles']].forEach(function (pair) {
+    [['sources', 'tab_sources'], ['images', 'tab_images'], ['projects', 'tab_projects'], ['styles', 'tab_styles']].forEach(function (pair) {
       tabs.appendChild(el('button', {
         class: 'lit-tab' + (state.tab === pair[0] ? ' lit-tab--active' : ''),
         text: t(pair[1]),
@@ -260,6 +267,7 @@
     const body = document.getElementById('lit-body');
     clear(body);
     if (state.tab === 'sources') renderSources(body);
+    else if (state.tab === 'images') renderImages(body);
     else if (state.tab === 'projects') renderProjects(body);
     else renderStyles(body);
   }
@@ -329,14 +337,23 @@
     const input = el('input', { class: 'lit-input lit-input--grow', placeholder: t('src_search_ph') });
     const fetchBtn = el('button', { class: 'lit-btn', text: t('src_fetch'), onclick: function () { fetchMetadata(input.value); } });
     const manualBtn = el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_manual'), onclick: function () { state.editorSource = DT.blankSource(); render(); } });
-    bar.appendChild(input); bar.appendChild(fetchBtn); bar.appendChild(manualBtn);
+    const devBtn = el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_from_device'), title: t('src_from_device'), onclick: function () { pickDocument(function (doc) { addDeviceSource(doc.id); }); } });
+    bar.appendChild(input); bar.appendChild(fetchBtn); bar.appendChild(manualBtn); bar.appendChild(devBtn);
     body.appendChild(bar);
     const suggestBox = el('div', { class: 'lit-suggest' });
     suggestBox.setAttribute('style', 'display:none');
     body.appendChild(suggestBox);
     wireSuggestions(input, suggestBox);
 
-    if (state.editorSource) body.appendChild(renderSourceEditor());
+    if (state.editorSource) {
+      const existing = state.sources.some(function (x) { return x.id && x.id === state.editorSource.id; });
+      const ed = renderSourceEditor();
+      ed.insertBefore(el('h3', { class: 'lit-h3', text: existing ? t('src_edit') : t('src_add') }), ed.firstChild);
+      body.appendChild(ed);
+      /* Bearbeiten sichtbar machen (runde 25): der Editor steht ueber der
+         Liste - dorthin scrollen, sonst wirkt der Klick wie "nichts passiert". */
+      requestAnimationFrame(function () { try { ed.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* aeltere Browser */ } });
+    }
     body.appendChild(el('div', { id: 'lit-source-list' }));
     renderSourceList();
   }
@@ -449,6 +466,39 @@
     dlg.appendChild(bar);
     if (typeof dlg.showModal === 'function') dlg.showModal();
   }
+  /** In wie vielen Projekten wird diese Quelle zitiert? (Loesch-Sperre) */
+  function sourceUsedCount(s) {
+    let n = 0;
+    state.projects.forEach(function (p) {
+      PR.walkItems(p, function (it) { if (it.type === 'citation' && it.source_id === s.id) n++; });
+    });
+    return n;
+  }
+
+  /** Bestehende Quellen, deren Titel zum uebergebenen Dokument passt (Modus A). */
+  function matchingSources(entry) {
+    const nt = normTitle(entry.label || '');
+    if (!nt || nt.length < 8) return [];
+    return state.sources.filter(function (s) {
+      const st = normTitle(s.title);
+      if (!st) return false;
+      return (st.indexOf(nt) >= 0 || nt.indexOf(st) >= 0) && Math.min(st.length, nt.length) >= 8;
+    });
+  }
+
+  /** Dokument vom Geraet als neue Quelle anlegen: Editor mit Geraete-Bezug. */
+  async function addDeviceSource(uuid) {
+    let name = null;
+    try { const idx = await deviceIndex(); name = (idx[uuid] || '').split('/').pop() || null; } catch (e) { name = null; }
+    const src = DT.blankSource();
+    src.type = 'article';
+    src.title = name ? String(name).replace(/\.(pdf|epub)$/i, '') : null;
+    src.pdf_doc_id = uuid;
+    src.pdf_doc_name = name || uuid;
+    state.editorSource = src;
+    render();
+  }
+
   function renderSourceRow(s) {
     const label = s.authors && s.authors.length
       ? F.namesBibliography(s.authors, state.profiles[0] || ST.getBuiltin('apa-7'), 'apa')
@@ -476,6 +526,10 @@
     actions.appendChild(el('button', {
       class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('trash'), title: t('src_delete'), 'aria-label': t('src_delete'),
       onclick: async function () {
+        /* Loeschen nur, wenn die Quelle in keinem Projekt zitiert wird -
+           Verweise werden niemals automatisch mitgeloescht (runde 25). */
+        const used = sourceUsedCount(s);
+        if (used > 0) { toast(t('src_used_in', { n: used })); return; }
         if (!window.confirm(t('confirm_delete'))) return;
         await S.deleteFile(S.sourcePath(s.id));
         await loadAll();
@@ -572,6 +626,45 @@
     Object.keys(m).forEach(function (k) { if (stored[k]) m[k] = stored[k]; });
     dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('imp_meta_title') }));
     dlg.appendChild(el('p', { class: 'lit-hint', text: (t('imp_linked') + ' ' + (entry.label || entry.id)).trim() }));
+    /* Drei Wege (runde 25): A) passenden bestehenden Eintrag zuordnen,
+       B) per DOI automatisch befuellen, C) manuell befuellen. */
+    const matches = matchingSources(entry);
+    const modeWrap = el('label', { class: 'lit-field' });
+    modeWrap.appendChild(el('span', { class: 'lit-field-label', text: t('imp_mode') }));
+    const modeSel = el('select', { class: 'lit-input' });
+    [['assign', 'imp_mode_assign'], ['doi', 'imp_mode_doi'], ['manual', 'imp_mode_manual']].forEach(function (o) {
+      const op = document.createElement('option');
+      op.value = o[0];
+      op.textContent = t(o[1]);
+      modeSel.appendChild(op);
+    });
+    modeSel.value = matches.length ? 'assign' : 'doi';
+    modeWrap.appendChild(modeSel);
+    dlg.appendChild(modeWrap);
+    const secAssign = el('div', { class: 'lit-list' });
+    if (!matches.length) secAssign.appendChild(el('p', { class: 'lit-empty', text: t('imp_assign_none') }));
+    matches.forEach(function (s) {
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: (s.title || s.id) + (s.year ? ' (' + s.year + ')' : '') }));
+      row.appendChild(el('span', { class: 'lit-row-sub', text: s.doi ? 'DOI ' + s.doi : '' }));
+      row.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', text: t('imp_assign_existing'),
+        onclick: async function () {
+          s.pdf_doc_id = entry.id;
+          s.pdf_doc_name = entry.label || null;
+          await S.writeFile(S.sourcePath(s.id), s);
+          if (BR && BR.removeFromInbox) await BR.removeFromInbox(entry.id);
+          if (BR && BR.listInbox) state.litInbox = await BR.listInbox();
+          await loadAll();
+          runChecks();
+          toast(t('imp_saved'));
+          dlg.close();
+          render();
+        }
+      }));
+      secAssign.appendChild(row);
+    });
+    dlg.appendChild(secAssign);
     const grid = el('div', { class: 'lit-grid' });
     const inputs = {};
     [['doi', 'litMetaDoi'], ['title', 'litMetaTitle'], ['authors', 'litMetaAuthors'],
@@ -598,8 +691,8 @@
       }
       if (src.raw_json) m.raw_json = src.raw_json;
     };
-    const bar = el('div', { class: 'lit-bar' });
-    bar.appendChild(el('button', {
+    const resolveBar = el('div', { class: 'lit-bar' });
+    resolveBar.appendChild(el('button', {
       class: 'lit-btn', text: t('imp_resolve'),
       onclick: async function () {
         const doi = String(m.doi || '').trim();
@@ -612,7 +705,7 @@
         } catch (e2) { toast(t('det_no_match')); }
       }
     }));
-    bar.appendChild(el('button', {
+    resolveBar.appendChild(el('button', {
       class: 'lit-btn', text: t('imp_search_cr'),
       onclick: async function () {
         const q = String(m.title || '').trim();
@@ -640,8 +733,17 @@
         });
       }
     }));
-    bar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('imp_later'), onclick: function () { dlg.close(); } }));
-    dlg.appendChild(bar);
+    dlg.appendChild(resolveBar);
+    const saveBar = el('div', { class: 'lit-bar' });
+    saveBar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('imp_later'), onclick: function () { dlg.close(); } }));
+    dlg.appendChild(saveBar);
+    const showMode = function () {
+      const mv = modeSel.value;
+      secAssign.style.display = mv === 'assign' ? '' : 'none';
+      resolveBar.style.display = mv === 'manual' ? 'none' : '';
+    };
+    modeSel.addEventListener('change', showMode);
+    showMode();
     dlg.appendChild(el('button', {
       class: 'lit-btn lit-btn--primary', text: t('imp_add'),
       onclick: async function () {
@@ -1146,7 +1248,7 @@
       };
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_text'), onclick: function () { add('text'); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_doc'), onclick: function () { pickDocument(function (doc) { add('document', doc.id); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_image'), onclick: function () { pickDocument(function (doc) { add('image', doc.id); }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_image'), onclick: function () { pickImage(function (ref) { add('image', ref); }); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), text: '+ ' + t('item_upload_image'), onclick: function () { addUploadedImage(node, 0); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_citation'), onclick: function () { if (state.sources.length) add('citation', state.sources[0].id); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_sub'), onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
@@ -1232,7 +1334,7 @@
     };
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), text: '+ ' + t('item_add_text'), onclick: function () { addAfter('text'); } }));
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), text: '+ ' + t('item_add_doc'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id); }); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), text: '+ ' + t('item_add_image'), onclick: function () { pickDocument(function (doc) { addAfter('image', doc.id); }); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), text: '+ ' + t('item_add_image'), onclick: function () { pickImage(function (ref) { addAfter('image', ref); }); } }));
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), text: '+ ' + t('item_upload_image'), onclick: function () { addUploadedImage(node, index + 1); } }));
     actions.appendChild(el('button', {
       class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), text: '+ ' + t('item_add_citation'),
@@ -1305,6 +1407,168 @@
         toast(t('img_up_ok'));
       });
     });
+  }
+
+  /* ---------------------- Bildquellen (runde 25) ---------------------- */
+
+  /** Bildquellen-Bibliothek: Bilder gibt es auf dem reMarkable nicht -
+   *  sie werden hier als eigene Eintraege mit Titel + Beschreibung
+   *  verwaltet und in Projekten verlinkt (srcId) statt kopiert. */
+  function imageUsedCount(img) {
+    let n = 0;
+    state.projects.forEach(function (p) {
+      Object.keys(p.images || {}).forEach(function (ref) {
+        const m = p.images[ref];
+        if (m && m.srcId === img.id) n++;
+      });
+    });
+    return n;
+  }
+
+  function renderImages(body) {
+    body.appendChild(el('p', { class: 'lit-hint', text: ht('hint_images') }));
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', {
+      class: 'lit-btn lit-btn--primary', text: t('img_add'),
+      onclick: function () {
+        pickImageFile(function (file) {
+          shrinkImage(file, function (dataUrl) {
+            if (!dataUrl) { toast(t('img_up_fail')); return; }
+            const img = { id: 'img_' + PR.uuid(), title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''), desc: '', data: dataUrl, added_at: new Date().toISOString().slice(0, 10) };
+            S.writeFile(S.imagePath(img.id), img).then(async function () {
+              await loadAll();
+              toast(t('img_up_ok'));
+              render();
+            });
+          });
+        });
+      }
+    }));
+    body.appendChild(bar);
+    if (!state.images.length) {
+      body.appendChild(el('p', { class: 'lit-empty', text: t('img_empty') }));
+      return;
+    }
+    const grid = el('div', { class: 'lit-imggrid' });
+    state.images.forEach(function (img) {
+      const card = el('div', { class: 'lit-imgcard' });
+      const th = el('div', { class: 'lit-imgcard-thumb' });
+      if (img.data) {
+        const im = el('img', { alt: img.title || '' });
+        im.src = img.data;
+        th.appendChild(im);
+      }
+      card.appendChild(th);
+      card.appendChild(el('div', { class: 'lit-imgcard-title', text: img.title || '' }));
+      if (img.desc) card.appendChild(el('div', { class: 'lit-imgcard-desc', text: img.desc }));
+      const acts = el('div', { class: 'lit-bar' });
+      acts.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('src_edit'), onclick: function () { openImageDialog(img); } }));
+      acts.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('src_delete'),
+        onclick: async function () {
+          const used = imageUsedCount(img);
+          if (used > 0) { toast(t('img_used', { n: used })); return; }
+          if (!window.confirm(t('confirm_delete'))) return;
+          await S.deleteFile(S.imagePath(img.id));
+          await loadAll();
+          render();
+        }
+      }));
+      card.appendChild(acts);
+      grid.appendChild(card);
+    });
+    body.appendChild(grid);
+  }
+
+  function openImageDialog(img) {
+    const dlg = document.getElementById('lit-dialog');
+    clear(dlg);
+    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('src_edit') }));
+    const f1 = el('label', { class: 'lit-field' });
+    f1.appendChild(el('span', { class: 'lit-field-label', text: t('img_title') }));
+    const tIn = el('input', { class: 'lit-input', value: img.title || '' });
+    f1.appendChild(tIn);
+    dlg.appendChild(f1);
+    const f2 = el('label', { class: 'lit-field' });
+    f2.appendChild(el('span', { class: 'lit-field-label', text: t('img_desc') }));
+    const dIn = el('textarea', { class: 'lit-input lit-input--area', rows: '3' });
+    dIn.value = img.desc || '';
+    f2.appendChild(dIn);
+    dlg.appendChild(f2);
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', {
+      class: 'lit-btn lit-btn--primary', text: t('src_save'),
+      onclick: async function () {
+        img.title = tIn.value.trim() || img.title;
+        img.desc = dIn.value;
+        await S.writeFile(S.imagePath(img.id), img);
+        await loadAll();
+        dlg.close();
+        render();
+      }
+    }));
+    bar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    dlg.appendChild(bar);
+    dlg.showModal();
+  }
+
+  /** Bild fuer ein Projekt auswaehlen: aus der Bibliothek oder neu hochladen.
+   *  Der Upload landet automatisch auch in der Bibliothek (eine Quelle der
+   *  Wahrheit, verlinkt ueber srcId statt kopiert). */
+  function pickImage(onAdd) {
+    const dlg = document.getElementById('lit-dialog');
+    clear(dlg);
+    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('item_add_image') }));
+    const list = el('div', { class: 'lit-list lit-list--pick' });
+    if (state.images.length) {
+      state.images.forEach(function (img) {
+        const row = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
+        const th = el('span', { class: 'lit-row-thumb' });
+        if (img.data) {
+          const im = el('img', { alt: '' });
+          im.src = img.data;
+          th.appendChild(im);
+        }
+        row.appendChild(th);
+        row.appendChild(el('span', { class: 'lit-row-main', text: img.title || '' }));
+        if (img.desc) row.appendChild(el('span', { class: 'lit-row-sub', text: img.desc }));
+        row.addEventListener('click', function () {
+          dlg.close();
+          const ref = 'img_' + PR.uuid().slice(0, 8);
+          if (!state.project.images) state.project.images = {};
+          state.project.images[ref] = { title: img.title, caption: img.desc || '', data: img.data, srcId: img.id };
+          onAdd(ref);
+        });
+        list.appendChild(row);
+      });
+    } else {
+      list.appendChild(el('p', { class: 'lit-empty', text: t('img_empty') }));
+    }
+    dlg.appendChild(list);
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', {
+      class: 'lit-btn', text: t('item_upload_image'),
+      onclick: function () {
+        pickImageFile(function (file) {
+          shrinkImage(file, function (dataUrl) {
+            if (!dataUrl) { toast(t('img_up_fail')); return; }
+            const src = { id: 'img_' + PR.uuid(), title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''), desc: '', data: dataUrl, added_at: new Date().toISOString().slice(0, 10) };
+            S.writeFile(S.imagePath(src.id), src).then(async function () {
+              await loadAll();
+              const ref = 'img_' + PR.uuid().slice(0, 8);
+              if (!state.project.images) state.project.images = {};
+              state.project.images[ref] = { title: src.title, caption: '', data: src.data, srcId: src.id };
+              dlg.close();
+              onAdd(ref);
+              toast(t('img_up_ok'));
+            });
+          });
+        });
+      }
+    }));
+    bar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    dlg.appendChild(bar);
+    dlg.showModal();
   }
 
   /** Dokument vom Geraet waehlen (4.1): Live-Baum, kompakte Liste ohne
@@ -1634,6 +1898,31 @@
 
   /* ------------------------------ Start ------------------------------ */
 
+  /* deep link: literature.html#doc=<uuid> aus den Datei-Details des
+     Dateimanagers ("In Literatur bearbeiten/hinzufuegen"). */
+  async function openDocHash() {
+    const m = /^#doc=(.+)$/.exec(window.location.hash || '');
+    if (!m) return;
+    const uuid = decodeURIComponent(m[1]);
+    state.tab = 'sources';
+    /* 1. Quelle, die das Dokument schon referenziert. */
+    const hit = state.sources.filter(function (s) { return s.pdf_doc_id === uuid; })[0];
+    if (hit) {
+      state.editorSource = JSON.parse(JSON.stringify(hit));
+      render();
+      return;
+    }
+    /* 2. Uebernahme aus dem Dateimanager/Popup (Warteschlange). */
+    const entry = (state.litInbox || []).filter(function (en) { return en.id === uuid; })[0];
+    if (entry) {
+      render();
+      openMetaDialog(entry);
+      return;
+    }
+    /* 3. Neue Quelle mit Geraete-Bezug anlegen. */
+    await addDeviceSource(uuid);
+  }
+
   async function init() {
     if (!document.getElementById('lit-tabs')) return;
     await loadAll();
@@ -1644,6 +1933,7 @@
       if (p) { state.project = p; state.profile = profileOf(p); await refreshStatus(); runChecks(); state.tab = 'projects'; }
     }
     render();
+    await openDocHash();
     /* Hinweise neu zeichnen, wenn der Schalter im Header umgelegt wird. */
     document.addEventListener('rmx-lit-hints', function () { if (state.tab === 'projects' && state.project) render(); });
   }
