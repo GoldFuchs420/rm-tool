@@ -814,7 +814,11 @@ function renderImageStrip() {
   const strip = $("imageStrip");
   const status = $("imageStatus");
 
-  $("grpImages").hidden = foundImages.length === 0;
+  /* Runde 30: Gruppe ganz aus, wenn nichts Auswaehlbares uebrig bleibt -
+     ausser der Slider hat alles gefiltert (dann sichtbar lassen, damit
+     der Nutzer zurueckdrehen kann). */
+  const visN = foundImages.filter(imgIncluded).length;
+  $("grpImages").hidden = visN === 0 && !(minEdgeMax > 0);
   const visible = foundImages.filter(imgIncluded);
   if (foundImages.length === 0) {
     status.hidden = false;
@@ -1034,7 +1038,11 @@ function updateSendButton() {
      in Chrome, unabhaengig von CSS-Kaskade und Resource-Cache. */
   document.body.classList.toggle("rmx-nosrv", noneReady);
   $("grpPage").hidden = noneReady;
-  $("grpImages").hidden = noneReady || foundImages.length === 0;
+  /* Bilder (runde 30): ganz ausblenden, wenn NICHTS auswaehlbar uebrig bleibt
+     - ausser der Nutzer hat selbst per Slider alles weggefiltert (dann bleibt
+     die Gruppe mit Statusmeldung sichtbar, damit der Slider erreichbar ist). */
+  const visImages = foundImages.filter(imgIncluded).length;
+  $("grpImages").hidden = noneReady || (visImages === 0 && minEdgeMax <= 0);
   $("grpDocs").hidden = noneReady || pageDocLinks.length === 0;
   $("sendPanel").hidden = noneReady;
   if (noneReady) $("statusBox").hidden = true;

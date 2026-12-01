@@ -61,9 +61,7 @@
         blocks.body.push({ kind: 'doc', text: label, item: it, status: status });
       } else if (it.type === 'image') {
         const meta = project.images[it.ref] || {};
-        if (meta.data) blocks.body.push({ kind: 'image', data: meta.data, item: it });
-        if (meta.title) blocks.body.push({ kind: 'p', text: meta.title, item: it });
-        if (meta.caption) blocks.body.push({ kind: 'ref', text: meta.caption, item: it });
+        if (meta.data) blocks.body.push({ kind: 'image', data: meta.data, item: it, caption: meta.caption || '', source: meta.source || '' });
       } else if (it.type === 'citation') {
         const source = sourcesById[it.source_id];
         if (!source) {
@@ -143,7 +141,10 @@
         out.push(blk.cite);
         out.push('');
       } else if (blk.kind === 'image') {
-        if (blk.item && blk.item.width_pct) out.push('<!-- Bild: ' + ((project.images[blk.item.ref] || {}).title || '') + ' -->');
+        out.push('![Bild](img_' + (blk.item ? blk.item.ref : '') + ')');   /* Data-URL zu gross fuer Markdown */
+        if (blk.caption) out.push('_' + blk.caption + '_');
+        if (blk.source) out.push('Quelle: ' + blk.source);
+        out.push('');
       } else if (blk.kind === 'doc') {
         const statusNote = blk.status === 'moved' ? ' (verschoben)' :
           blk.status === 'missing' ? ' (fehlt auf dem reMarkable)' : '';
@@ -229,6 +230,10 @@
     const pn = project.page_numbering || {};
     let frontStart = -1, bodyStart = -1;
     let page = null, y = 0;
+    /* Fix (runde 30): MUSS vor dem ersten newPage()-Aufruf deklariert sein
+       (Titelseite) - sonst ReferenceError "pageHasContent before
+       initialization" beim PDF-Export. */
+    let pageHasContent = false;
 
     function newPage() {
       page = doc.addPage([PAGE_W, PAGE_H]);
@@ -263,7 +268,6 @@
        Seitenzahl fuer die automatische Gliederung (15). */
     const titlePages = 1; // Titelseite
     const chapterPages = {};
-    let pageHasContent = false;
     bodyStart = doc.getPageCount();
     newPage();
     for (let i = 0; i < b.body.length; i++) {
@@ -300,7 +304,27 @@
           const sc = Math.min(maxW / emb.width, maxH / emb.height, 1);
           const w = emb.width * sc, h = emb.height * sc;
           page.drawImage(emb, { x: MARGIN + ((PAGE_W - MARGIN * 2) - w) / 2, y: y - h, width: w, height: h });
-          y -= h + 14;
+          y -= h + 6;
+          /* Bildunterschrift + Quellenangabe (runde 30): saubere Angaben
+             auch fuer externe Bilder (Screenshot, Archivfoto ...). */
+          if (blk.caption) {
+            const capLines = wrap(blk.caption, serif, 9, PAGE_W - MARGIN * 2);
+            capLines.forEach(function (l) {
+              ensure(12);
+              page.drawText(l, { x: MARGIN, y: y - 9, size: 9, font: serif, color: PDFLib.rgb(0.35, 0.35, 0.35) });
+              y -= 12;
+            });
+          }
+          if (blk.source) {
+            const srcText = 'Quelle: ' + blk.source;
+            const srcLines = wrap(srcText, serif, 8.5, PAGE_W - MARGIN * 2);
+            srcLines.forEach(function (l) {
+              ensure(11);
+              page.drawText(l, { x: MARGIN, y: y - 8.5, size: 8.5, font: serif, color: PDFLib.rgb(0.45, 0.45, 0.45) });
+              y -= 11;
+            });
+          }
+          y -= 8;
           pageHasContent = true;
         } catch (e2) {
           drawLines(wrap('[Bild konnte nicht eingebettet werden]', serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);

@@ -500,12 +500,17 @@
   }
   function docRow(it, showPath) {
     const st = docStat(it.ID);
-    /* Vorschau-Button (runde 29): unter dem Dateityp-Icon; bei aktiven
-       Vorschaubildern liegt er unten rechts IM Vorschaubild (wie beim
-       Upload/Import). */
-    const pv = app.previewDocument ? '<span class="c-pv">' + ibBtn('data-pv', 'pv', 'eye', t('preview'), 'rmx-iconbtn--pv', it) + '</span>' : '';
+    /* Vorschau-Button (runde 29/30): bei aktiven Vorschaubildern liegt er
+       unten rechts IM Vorschaubild (eigenes Element ueber dem Bild, wie
+       beim Upload/Import); ohne Vorschaubilder sitzt er buendig unter dem
+       Dateityp-Icon. */
+    const pvBtn = app.previewDocument ? ibBtn('data-pv', 'pv', 'eye', t('preview'), 'rmx-iconbtn--pv', it) : '';
+    const thumb = state.thumbs && app.thumbHtml ? app.thumbHtml(it) : '';
+    const pv = state.thumbs
+      ? '<span class="c-type"><span class="c-thumbbox">' + thumb + '<span class="c-pv">' + pvBtn + '</span></span></span>'
+      : '<span class="c-pv c-pv--plain">' + pvBtn + '</span><span class="c-type">' + thumb + '</span>';
     return '<tr data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
-      '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '<span class="c-type">' + (state.thumbs && app.thumbHtml ? app.thumbHtml(it) : '') + '</span></td>' +
+      '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '</td>' +
       '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>';
   }
   function favoritesHtml(favs) {

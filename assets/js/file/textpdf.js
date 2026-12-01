@@ -444,6 +444,11 @@
     const m = /\.([a-z0-9]+)$/i.exec(p), ext = m ? m[1].toLowerCase() : '';
     if (/^(md|markdown|mdown)$/.test(ext)) return 'md';
     if (ext === 'epub') return 'epub';
+    /* html/htm/xhtml (runde 30): eine .html-URL ist im Browser eine ganz
+       normale Webseite (z. B. tagesschau.de/artikel.html) - die soll als
+       lesbarer Artikel gerendert werden, NICHT als Quellcode. Nur fuer
+       hochgeladene Dateien (kindOf) gilt HTML als Code. */
+    if (/^(html?|xhtml)$/.test(ext)) return null;
     if (CODE_EXTS[ext]) return 'code';
     return null;
   }
