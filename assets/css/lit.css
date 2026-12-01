@@ -69,14 +69,14 @@
 .lit-outline { margin: 16px 0; }
 .lit-node { margin: 6px 0; }
 .lit-node--level-1 { margin-left: 0; }
-.lit-node--level-2 { margin-left: 24px; }
-.lit-node--level-3 { margin-left: 48px; }
-.lit-node--level-4 { margin-left: 72px; }
+.lit-node--level-2 { margin-left: 12px; }
+.lit-node--level-3 { margin-left: 24px; }
+.lit-node--level-4 { margin-left: 36px; }
 .lit-node-head { display: flex; gap: 8px; align-items: center; margin: 8px 0 4px; }
 .lit-node-num { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 48px; }
 .lit-items { display: flex; flex-direction: column; }
 .lit-item {
-  display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; margin: 2px 0 2px 56px;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; margin: 2px 0 2px 4px;
   border: 1px solid rgba(0, 0, 0, .1); border-radius: 8px; cursor: grab;
 }
 .lit-item--subchapter { border-style: dashed; cursor: default; }
@@ -88,7 +88,7 @@
 
 /* ---------- Dropfelder (Einfuegepunkte, Abschnitt 5) ---------- */
 .lit-dropzone {
-  height: 10px; margin: 0 0 0 56px; border-radius: 6px;
+  height: 10px; margin: 0 0 0 4px; border-radius: 6px;
   display: flex; align-items: center; justify-content: center;
   font-size: 11px; color: transparent; transition: height .1s ease, background .1s ease;
 }
@@ -211,3 +211,32 @@
 /* ---------- Uebernahmen aus dem Dateimanager ---------- */
 .lit-import { border: 1px dashed rgba(0, 0, 0, .25); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
 .lit-import .lit-row { flex-wrap: wrap; }
+
+/* ---------- Icons in Buttons (runde 22) ---------- */
+.lit-ico { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.lit-ico svg { display: block; }
+.lit-btn--ico { display: inline-flex; align-items: center; gap: 6px; }
+.lit-btn--ico .lit-ico { opacity: .8; }
+
+/* ---------- Geraete-Gegenpruefung Quellen <-> reMarkable ---------- */
+.lit-dev { color: rgba(0, 0, 0, .6); }
+.lit-dev--ok { border-color: rgba(46, 158, 79, .45); color: #2e9e4f; }
+.lit-devlist { display: flex; flex-direction: column; gap: 4px; }
+.lit-devlist .lit-btn { justify-content: flex-start; text-align: left; }
+.lit-row--tight { gap: 4px; padding: 4px 0; font-size: 13px; }
+
+/* ---------- Kompakt + mobil (runde 22) ---------- */
+@media (max-width: 640px) {
+  .lit-shell { padding-left: 12px; padding-right: 12px; }
+  .lit-hero--view { padding: 18px 10px; }
+  .lit-item { padding: 5px 8px; }
+  .lit-btn { padding: 4px 9px; }
+  .lit-btn--sm { padding: 3px 7px; font-size: 11.5px; }
+  .lit-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .lit-node--level-2 { margin-left: 6px; }
+  .lit-node--level-3 { margin-left: 12px; }
+  .lit-node--level-4 { margin-left: 18px; }
+  .lit-settings { padding: 8px 10px; }
+  .lit-checks { padding: 6px 10px; }
+  .lit-import { padding: 8px 10px; }
+}

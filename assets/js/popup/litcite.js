@@ -26,7 +26,7 @@
   function setStatus(key, vars, fall) {
     lastStatus = [key, vars, fall];
     const el = $('litCiteStatus');
-    if (el) el.textContent = t(key, vars, fall);
+    if (el) el.textContent = key ? t(key, vars, fall) : '';
   }
 
   /* Laeuft im Kontext des aktiven Tabs (muss in sich abgeschlossen sein):
@@ -67,6 +67,27 @@
     try { pdfUrl = pdfMeta ? new URL(pdfMeta, location.href).href : null; } catch (e) { pdfUrl = null; }
     const isPdf = /application\/pdf/i.test(document.contentType || '') || /\.pdf(\?|#|$)/i.test(location.href);
     if (!pdfUrl && isPdf) pdfUrl = location.href;
+    /* Alle direkten PDF/EPUB-Links der Seite (fuer Auswahl bei mehreren
+       Angebot oder Volltext-Links hinter Paywalls). */
+    const docLinks = [];
+    const seen = {};
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      let href = a.getAttribute('href') || '';
+      if (!href || href.charAt(0) === '#') return;
+      try { href = new URL(href, location.href).href; } catch (e) { return; }
+      const kind = /\.epub(\?|#|$)/i.test(href) || /epub/i.test(a.getAttribute('type') || '') ? 'epub'
+        : (/\.pdf(\?|#|$)/i.test(href) || /pdf/i.test(a.getAttribute('type') || '') ? 'pdf' : null);
+      if (!kind || seen[href]) return;
+      seen[href] = true;
+      docLinks.push({ href: href, kind: kind, label: ((a.textContent || '').trim().slice(0, 80) || decodeURIComponent(href.split('/').pop() || href)) });
+    });
+    if (pdfUrl && !seen[pdfUrl]) {
+      docLinks.unshift({ href: pdfUrl, kind: 'pdf', label: decodeURIComponent(pdfUrl.split('/').pop() || pdfUrl) });
+      seen[pdfUrl] = true;
+    }
+    /* Paywall-Indiz: typische Volltext-Kauf-Hinweise im Seitentext. */
+    const bodyText2 = bodyText || '';
+    const paywall = /(add to cart|add to basket|buy this article|purchase|purchase pdf|buy pdf|subscribe|log in to|sign in to|rent this|access options|in den warenkorb|kaufen|volltext|zugang erhalten|einloggen|acheter|acheter l'article|comprar|acquistare)/i.test(bodyText2.slice(0, 20000));
     return {
       doi: dois[0] || null,
       title: meta(['citation_title', 'DC.title', 'dc.title']),
@@ -75,6 +96,8 @@
       year: yearRaw ? (parseInt(String(yearRaw).slice(0, 4), 10) || null) : null,
       authors: authors,
       pdfUrl: pdfUrl,
+      docLinks: docLinks,
+      paywall: paywall,
       docTitle: document.title || ''
     };
   }
@@ -115,6 +138,40 @@
       doi.textContent = 'DOI: ' + pub.doi;
       card.appendChild(doi);
     }
+    const links = pub.docLinks || [];
+    if (links.length > 1) {
+      const wrap = document.createElement('label');
+      wrap.className = 'rmx-litcite-pick';
+      const span = document.createElement('span');
+      span.textContent = t('litCitePickDoc', null, 'PDF/EPUB wählen');
+      const sel = document.createElement('select');
+      sel.className = 'ark-select';
+      links.forEach(function (l, i) {
+        const op = document.createElement('option');
+        op.value = String(i);
+        op.textContent = (l.kind === 'epub' ? '[EPUB] ' : '[PDF] ') + l.label;
+        sel.appendChild(op);
+      });
+      const cur = links.findIndex(function (l) { return l.href === pub.pdfUrl; });
+      sel.value = String(cur >= 0 ? cur : 0);
+      pub.pdfUrl = links[sel.value ? Number(sel.value) : 0].href;
+      pub.pdfKind = links[Number(sel.value || 0)].kind;
+      sel.addEventListener('change', function () {
+        const pick = links[Number(sel.value) || 0];
+        pub.pdfUrl = pick.href;
+        pub.pdfKind = pick.kind;
+      });
+      wrap.append(span, sel);
+      card.appendChild(wrap);
+    } else if (links.length === 1) {
+      pub.pdfUrl = links[0].href;
+      pub.pdfKind = links[0].kind;
+    } else if (!pub.pdfUrl && pub.paywall) {
+      const pw = document.createElement('div');
+      pw.className = 'rmx-litcite-sub rmx-litcite-paywall';
+      pw.textContent = t('litCitePaywall', null, 'Kein frei zugängliches PDF/EPUB gefunden.');
+      card.appendChild(pw);
+    }
     const actions = document.createElement('div');
     actions.className = 'rmx-litcite-actions';
     const sendBtn = document.createElement('button');
@@ -145,7 +202,8 @@
       const res = await fetch(pub.pdfUrl, { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const blob = await res.blob();
-      const name = sanitizeFilename(pub.title || pub.docTitle || (currentTabInfo ? currentTabInfo.title : '') || 'Publikation') + '.pdf';
+      const ext = pub.pdfKind === 'epub' ? '.epub' : '.pdf';
+      const name = sanitizeFilename(pub.title || pub.docTitle || (currentTabInfo ? currentTabInfo.title : '') || 'Publikation') + ext;
       const r = await uploadToAllServers(blob, name, targets);
       if (r.ok > 0) { setStatus('litCiteSentOk'); return true; }
       setStatus('litCiteSentFail');
@@ -176,6 +234,7 @@
   /* Automatische Uebertragung, sobald ein Server bereit ist (max. ~12 s). */
   function maybeAutoTransfer() {
     if (autoTried || !pub || !pub.pdfUrl) return;
+    if ((pub.docLinks || []).length > 1) return;  // Auswahl dem Nutzer ueberlassen
     autoTried = true;
     let tries = 0;
     const tick = function () {
@@ -187,108 +246,20 @@
     tick();
   }
 
-  function notDetected(raw) {
-    setStatus('litCiteNotDetected');
-    const body = $('litCiteBody');
-    if (!body) return;
-    body.innerHTML = '';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'ark-button ark-button--secondary ark-button-small';
-    btn.textContent = t('litSend');
-    btn.addEventListener('click', function () { openManualDialog(raw || {}); });
-    body.appendChild(btn);
+  /* Keine wissenschaftliche Quelle: der ganze Expander bleibt weg
+     (manuelle Erfassung gibt es im Quellen-Tab der Literatur-Ansicht). */
+  function hideGroup() {
+    const g = document.getElementById('grpLiterature');
+    if (g) { g.hidden = true; g.open = false; }
+    setStatus(null, null, '');
   }
-
-  /* Manueller Dialog, wenn keine wissenschaftliche Publikation erkannt wurde:
-     Literaturangaben erfassen, per DOI aufloesen oder an die Literatur geben. */
-  function openManualDialog(raw) {
-    const old = document.getElementById('litCiteDlg');
-    if (old) old.remove();
-    const dlg = document.createElement('dialog');
-    dlg.id = 'litCiteDlg';
-    dlg.className = 'rmx-dialog rmx-litcite-dlg';
-    const head = document.createElement('p');
-    head.className = 'responsive-body-md';
-    head.style.margin = '0';
-    head.textContent = t('litMetaLegend');
-    dlg.appendChild(head);
-    const hint = document.createElement('p');
-    hint.className = 'responsive-body-sm rmx-muted';
-    hint.textContent = t('litCiteManualHint');
-    dlg.appendChild(hint);
-    const m = {
-      doi: raw.doi || '',
-      title: raw.title || raw.docTitle || (currentTabInfo ? currentTabInfo.title : '') || '',
-      authors: (raw.authors || []).join(', '),
-      year: raw.year ? String(raw.year) : '',
-      container_title: raw.container_title || '',
-      publisher: raw.publisher || ''
-    };
-    const inputs = {};
-    const grid = document.createElement('div');
-    grid.className = 'rmx-litcite-grid';
-    [['doi', 'litMetaDoi'], ['title', 'litMetaTitle'], ['authors', 'litMetaAuthors'],
-     ['year', 'litMetaYear'], ['container_title', 'litMetaContainer'], ['publisher', 'litMetaPublisher']].forEach(function (pair) {
-      const label = document.createElement('label');
-      const span = document.createElement('span');
-      span.textContent = t(pair[1]);
-      const input = document.createElement('input');
-      input.type = 'text';
-      input.value = m[pair[0]] || '';
-      input.addEventListener('input', function () { m[pair[0]] = input.value; });
-      label.append(span, input);
-      inputs[pair[0]] = input;
-      grid.appendChild(label);
-    });
-    dlg.appendChild(grid);
-    function fill(k, v) { m[k] = v == null ? '' : String(v); if (inputs[k]) inputs[k].value = m[k]; }
-    const actions = document.createElement('div');
-    actions.className = 'rmx-litcite-actions';
-    const resolveBtn = document.createElement('button');
-    resolveBtn.type = 'button';
-    resolveBtn.className = 'ark-button ark-button--secondary ark-button-small';
-    resolveBtn.textContent = t('litCiteResolve');
-    resolveBtn.addEventListener('click', async function () {
-      if (!DT || !String(m.doi || '').trim()) return;
-      try {
-        const src = await DT.resolveDoi(String(m.doi).trim());
-        if (!src) return;
-        fill('title', src.title);
-        fill('authors', (src.authors || []).map(function (a) { return [a.given, a.family].filter(Boolean).join(' '); }).join(', '));
-        fill('year', src.year);
-        fill('container_title', src.container_title);
-        fill('publisher', src.publisher);
-      } catch (e) { /* Felder bleiben; Nutzer kann von Hand ergaenzen */ }
-    });
-    actions.appendChild(resolveBtn);
-    const saveBtn = document.createElement('button');
-    saveBtn.type = 'button';
-    saveBtn.className = 'ark-button ark-button--primary ark-button-small';
-    saveBtn.textContent = t('litSend');
-    saveBtn.addEventListener('click', async function () {
-      if (!BR) return;
-      const id = String(m.doi || '').trim() || (currentTabInfo ? currentTabInfo.url : '') || m.title;
-      await BR.setMeta(id, m);
-      await BR.enqueue({ id: id, label: m.title || (currentTabInfo ? currentTabInfo.title : '') || id, folder: currentTabInfo ? currentTabInfo.hostname : '' });
-      setStatus('litSent');
-      dlg.close();
-    });
-    actions.appendChild(saveBtn);
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'ark-button ark-button--tertiary-neutral ark-button-small';
-    closeBtn.textContent = t('close');
-    closeBtn.addEventListener('click', function () { dlg.close(); });
-    actions.appendChild(closeBtn);
-    dlg.appendChild(actions);
-    document.body.appendChild(dlg);
-    dlg.showModal();
+  function notDetected(raw) {
+    hideGroup();
   }
 
   async function detectPublication() {
     if (!currentTabInfo || !currentTabInfo.url || !/^https?:\/\//.test(currentTabInfo.url)) {
-      setStatus('stNotWebpage', null, 'Aktueller Tab ist keine Webseite.');
+      hideGroup();
       return;
     }
     setStatus('litCiteChecking');
@@ -299,6 +270,8 @@
     } catch (e) { raw = null; }
     if (!raw) { notDetected({}); return; }
     pub = raw;
+    const grp = document.getElementById('grpLiterature');
+    if (grp) grp.hidden = false;
     if (raw.doi && DT) {
       try {
         const src = await DT.resolveDoi(raw.doi);
@@ -330,6 +303,8 @@
   const langSel = $('lang-select');
   if (langSel) {
     langSel.addEventListener('change', function () {
+      const g = document.getElementById('grpLiterature');
+      if (g && g.hidden) return;
       if (lastStatus) setStatus(lastStatus[0], lastStatus[1], lastStatus[2]);
       if (pub && pub.detected) renderCard();
     });

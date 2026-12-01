@@ -20,7 +20,14 @@ in der Optik von reMarkables eigenem Ark-Design.
   „Ein Bild pro PDF", als Einzeldateien. Bildnamen aus dem Alt-Text, sonst
   „Bilder von {Titel} – n". Minimalbreiten-Slider filtert Icons und Zierbilder.
 - **Kombinierbar**: Webseite und Bilder gehen mit einem Klick gemeinsam an alle
-  erreichbaren Server; der Status-Expander zeigt je Datei ✓/✗ je Server.
+  erreichbaren Server; der Status-Expander zeigt je Datei ✓/✗ je Server. Die
+  Expander erscheinen nur, wenn es etwas zu tun gibt: „Literature & Citation“
+  nur bei wissenschaftlichen Quellen, „Bilder“ nur bei gefundenen Bildern.
+- **PDF/EPUB-Auswahl bei Literatur**: Bietet die Seite mehrere Dokumente an,
+  erscheint eine Auswahl (Standard: `citation_pdf_url`); ein einzelnes
+  Dokument wird direkt übernommen. Sieht die Seite nach Paywall/Vollversion
+  aus (Kaufen/Abonnieren/Einloggen-Hinweise), gibt es einen dezenten Hinweis
+  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung.
 - **Schriftgröße pro Website und Dokumenttyp** (Artikel, PDF, Code, Markdown)
   gespeichert; der letzte Wert gilt als Default. 5 Sprachen (de, en, it, es, fr)
   direkt im Popup umschaltbar.
@@ -73,7 +80,17 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   (`history.jsonl` + Snapshots nach 200 Ops).
 - **Export**: Markdown vollständig; PDF mit pdf-lib inkl. Titelseite,
   römisch/arabischer Seitennummerierung, eingebetteten Handschrift-PDFs (live
-  vom Gerät geladen) und Literaturliste am Ende.
+  vom Gerät geladen) und Literaturliste am Ende. Neben den Export-Buttons
+  überträgt **„Übertragen“** das Projekt-PDF direkt auf das reMarkable
+  (fehlt kein Server, erscheint ein Hinweis statt eines Fehlers).
+- **Gegenprüfung mit dem Gerät**: Jede Quelle zeigt einen Status-Badge, ob ein
+  passendes Dokument auf dem reMarkable liegt (Titel-, DOI- und ISBN-Abgleich,
+  Umlaute/Diakritika werden normalisiert). Nicht zugeordnet? Der Badge öffnet
+  einen Zuweisungs-Dialog mit allen Treffern; im Quellen-Editor lässt sich
+  jedem Eintrag gezielt ein Geräte-PDF zuweisen oder die Zuweisung lösen.
+- **Kompakte, mobilefreundliche Oberfläche**: engere Gliederungs-Einzüge,
+  bekannte Editor-Icons (Bearbeiten, Löschen, Hoch-/Runterladen, Undo/Redo),
+  scrollbare Tabs und kompaktere Abstände auf kleinen Bildschirmen.
 - **Stile**: APA 7, Harvard (Cite Them Right) 13, Chicago 18 (Author-Date),
   MLA 9 und ISO 690 als editierbare Profile (Autor-Jahr-Stile mit
   `et_al`-Schwelle, Seitenpräfix „S."/"p.", Jahr im Text ja/nein und

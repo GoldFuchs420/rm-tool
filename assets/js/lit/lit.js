@@ -82,6 +82,29 @@
 
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 
+  /* Bekannte Texteditor-Icons (Feather-Stil, 24er-Raster, stroke) fuer
+     kompakte Schaltflaechen. ico(name) liefert das SVG-Markup. */
+  const ICO_PATHS = {
+    edit: 'M12 20h9|M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z',
+    trash: 'M3 6h18|M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6|m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2|M10 11v6|M14 11v6',
+    download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4|M7 10l5 5 5-5|M12 15V3',
+    upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4|M17 8l-5-5-5 5|M12 3v12',
+    undo: 'M9 14L4 9l5-5|M20 20v-7a4 4 0 0 0-4-4H4',
+    redo: 'M15 14l5-5-5-5|M4 20v-7a4 4 0 0 1 4-4h12',
+    plus: 'M12 5v14|M5 12h14',
+    search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M21 21l-4.35-4.35',
+    check: 'M20 6L9 17l-5-5',
+    x: 'M18 6L6 18|M6 6l12 12',
+    file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z|M14 2v6h6'
+  };
+  function ico(name, size) {
+    const paths = (ICO_PATHS[name] || '').split('|').map(function (d) {
+      return '<path d="' + d + '"/>';
+    }).join('');
+    return '<svg class="lit-ico" width="' + (size || 14) + '" height="' + (size || 14) + '" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+  }
+
   function toast(msg) {
     const box = document.getElementById('lit-toast');
     if (!box) return;
@@ -344,6 +367,85 @@
     host.appendChild(el('p', { class: 'lit-count', text: t('src_count', { n: filtered.length }) }));
   }
 
+  /** Device-Beleg fuer eine Quelle: zugewiesenes Dokument noch vorhanden? */
+  async function sourceDeviceState(s) {
+    const idx = await deviceIndex();
+    if (s.pdf_doc_id) {
+      const p = idx[s.pdf_doc_id];
+      return { onDevice: !!p, path: p || null, matches: [] };
+    }
+    const matches = deviceMatches(s, idx);
+    return { onDevice: matches.length > 0, path: matches.length ? matches[0].path : null, matches: matches };
+  }
+  function normTitle(x) {
+    return String(x || '').toLowerCase().normalize('NFD').replace(new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']', 'g'), '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function deviceMatches(s, idx) {
+    const nt = normTitle(s.title);
+    if (!nt) return [];
+    const ndoi = String(s.doi || '').toLowerCase();
+    const ndoiN = ndoi.replace(/[^a-z0-9]+/g, '');
+    const nisbn = String(s.isbn || '').toLowerCase().replace(/[-\s]/g, '');
+    const out = [];
+    Object.keys(idx).forEach(function (uuid) {
+      const path = idx[uuid];
+      const name = path.split('/').pop() || '';
+      const nn = normTitle(name.replace(/\.(pdf|epub)$/i, ''));
+      const nd = String(name).toLowerCase();
+      const hit = (nt.length > 8 && (nn.indexOf(nt) >= 0 || nt.indexOf(nn) >= 0 && nn.length > 8)) ||
+        ((ndoiN.length > 7) && nd.replace(/[^a-z0-9]+/g, '').indexOf(ndoiN) >= 0) ||
+        (nisbn && nd.replace(/[-\s]/g, '').indexOf(nisbn) >= 0);
+      if (hit) out.push({ id: uuid, path: path, name: name });
+    });
+    return out;
+  }
+  /** Zuweisungs-Dialog: gefundene Geraet-Dokumente zuweisen / Zuweisung loesen. */
+  async function openAssignDialog(s) {
+    const dlg = document.getElementById('lit-dialog');
+    clear(dlg);
+    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('src_assign') }));
+    dlg.appendChild(el('p', { class: 'lit-hint', text: s.title || '' }));
+    const box = el('div', { class: 'lit-list' });
+    dlg.appendChild(box);
+    box.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
+    let matches = [];
+    try { matches = deviceMatches(s, await deviceIndex()); } catch (e) { matches = []; }
+    clear(box);
+    if (s.pdf_doc_id) {
+      const idx = await deviceIndex();
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: (idx[s.pdf_doc_id] || s.pdf_doc_name || s.pdf_doc_id) + (idx[s.pdf_doc_id] ? '' : ' (' + t('status_missing') + ')') }));
+      row.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x') + '<span>' + t('src_unassign') + '</span>',
+        onclick: async function () {
+          s.pdf_doc_id = null; s.pdf_doc_name = null;
+          await S.writeFile(S.sourcePath(s.id), s);
+          await loadAll(); runChecks(); dlg.close(); render();
+        }
+      }));
+      box.appendChild(row);
+    }
+    if (!matches.length && !s.pdf_doc_id) {
+      box.appendChild(el('p', { class: 'lit-empty', text: t('src_dev_none') }));
+    }
+    matches.forEach(function (m) {
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: m.path }));
+      row.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', html: ico('check') + '<span>' + t('src_assign') + '</span>',
+        onclick: async function () {
+          s.pdf_doc_id = m.id; s.pdf_doc_name = m.name;
+          await S.writeFile(S.sourcePath(s.id), s);
+          await loadAll(); runChecks(); dlg.close(); render();
+        }
+      }));
+      box.appendChild(row);
+    });
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    dlg.appendChild(bar);
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+  }
   function renderSourceRow(s) {
     const label = s.authors && s.authors.length
       ? F.namesBibliography(s.authors, state.profiles[0] || ST.getBuiltin('apa-7'), 'apa')
@@ -351,10 +453,25 @@
     const row = el('div', { class: 'lit-row' });
     row.appendChild(el('span', { class: 'lit-row-main', text: (label ? label + ' ' : '') + (s.year ? '(' + s.year + ')' : '') }));
     row.appendChild(el('span', { class: 'lit-row-sub', text: (s.doi ? 'DOI ' + s.doi : s.isbn ? 'ISBN ' + s.isbn : s.url || '') }));
+    /* Gegenpruefung auf dem Geraet: Badge + Klick oeffnet Zuweisung. */
+    const dev = el('button', {
+      type: 'button', class: 'lit-btn lit-btn--sm lit-dev', title: t('src_assign'),
+      onclick: function () { openAssignDialog(s); }
+    });
+    dev.innerHTML = ico('search') + '<span>' + t('dev_checking') + '</span>';
+    sourceDeviceState(s).then(function (st) {
+      if (st.onDevice) {
+        dev.innerHTML = ico('check') + '<span>' + (s.pdf_doc_id ? (st.path ? String(st.path).split('/').pop() : (s.pdf_doc_name || t('src_dev_ok'))) : t('src_dev_found', { n: st.matches.length }));
+        dev.classList.add('lit-dev--ok');
+      } else {
+        dev.innerHTML = ico('x') + '<span>' + t('src_dev_missing') + '</span>';
+      }
+    }).catch(function () { dev.innerHTML = ico('x') + '<span>' + t('src_dev_missing') + '</span>'; });
+    row.appendChild(dev);
     const actions = el('span', { class: 'lit-row-actions' });
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('src_edit'), onclick: function () { state.editorSource = JSON.parse(JSON.stringify(s)); render(); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', html: ico('edit'), title: t('src_edit'), 'aria-label': t('src_edit'), onclick: function () { state.editorSource = JSON.parse(JSON.stringify(s)); render(); } }));
     actions.appendChild(el('button', {
-      class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('src_delete'),
+      class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('trash'), title: t('src_delete'), 'aria-label': t('src_delete'),
       onclick: async function () {
         if (!window.confirm(t('confirm_delete'))) return;
         await S.deleteFile(S.sourcePath(s.id));
@@ -366,6 +483,8 @@
     row.appendChild(actions);
     return row;
   }
+  R.normTitle = normTitle;
+  R.deviceMatches = deviceMatches;
 
   /** DOI/ISBN/URL erkennen und die Metadaten in den Editor uebernehmen. */
   /* Live-Vorschläge: freie Titelsuche über die Crossref-API (DOI/ISBN/URL
@@ -621,6 +740,42 @@
     grid.appendChild(field('src_url', 'url'));
     box.appendChild(grid);
 
+    /* PDF auf dem Geraet zuweisen: Treffer nach aktuellem Titel/DOI/ISBN. */
+    const devBox = el('div', { class: 'lit-field' });
+    devBox.appendChild(el('span', { class: 'lit-field-label', text: t('src_assign') }));
+    const devList = el('div', { class: 'lit-list lit-devlist' });
+    devList.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
+    devBox.appendChild(devList);
+    box.appendChild(devBox);
+    (async function () {
+      let matches = [];
+      try { matches = deviceMatches(s, await deviceIndex()); } catch (e) { matches = []; }
+      clear(devList);
+      if (s.pdf_doc_id) {
+        const row = el('div', { class: 'lit-row lit-row--tight' });
+        row.appendChild(el('span', { class: 'lit-row-main', text: s.pdf_doc_name || s.pdf_doc_id }));
+        row.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x'),
+          title: t('src_unassign'), 'aria-label': t('src_unassign'),
+          onclick: function () { s.pdf_doc_id = null; s.pdf_doc_name = null; render(); }
+        }));
+        devList.appendChild(row);
+      }
+      matches.forEach(function (m) {
+        const row = el('div', { class: 'lit-row lit-row--tight' });
+        row.appendChild(el('span', { class: 'lit-row-main', text: m.path }));
+        row.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm', html: ico('check'),
+          title: t('src_assign'), 'aria-label': t('src_assign'),
+          onclick: function () { s.pdf_doc_id = m.id; s.pdf_doc_name = m.name; render(); }
+        }));
+        devList.appendChild(row);
+      });
+      if (!matches.length && !s.pdf_doc_id) {
+        devList.appendChild(el('p', { class: 'lit-empty', text: t('src_dev_none') }));
+      }
+    })();
+
     const actions = el('div', { class: 'lit-bar' });
     actions.appendChild(el('button', {
       class: 'lit-btn', text: t('src_save'),
@@ -747,8 +902,8 @@
     const head = el('div', { class: 'lit-bar' });
     head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: '\u2190 ' + t('tab_projects'), onclick: function () { state.project = null; render(); } }));
     head.appendChild(el('span', { class: 'lit-flex' }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('undo') + '<span>' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('redo') + '<span>' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
     body.appendChild(head);
 
     body.appendChild(renderConsistency());
@@ -939,7 +1094,7 @@
       pbLab.appendChild(el('span', { class: 'lit-field-label', text: t('chap_page_break') }));
       head.appendChild(pbLab);
       head.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('chap_delete'),
+        class: 'lit-btn lit-btn--sm lit-btn--danger lit-btn--ico', html: ico('trash'), title: t('chap_delete'), 'aria-label': t('chap_delete'),
         onclick: function () {
           if (!window.confirm(t('confirm_delete'))) return;
           recordAndRender('delete_node', {
@@ -1235,7 +1390,7 @@
     const p = state.project;
     const box = el('div', { class: 'lit-bar' });
     box.appendChild(el('button', {
-      class: 'lit-btn', text: t('export_md'),
+      class: 'lit-btn', html: ico('file') + '<span>' + t('export_md') + '</span>',
       onclick: function () {
         if (blockOnError()) return;
         const md = EX.toMarkdown(p, state.sources, state.profile);
@@ -1244,7 +1399,7 @@
       }
     }));
     box.appendChild(el('button', {
-      class: 'lit-btn', text: t('export_pdf'),
+      class: 'lit-btn', html: ico('download') + '<span>' + t('export_pdf') + '</span>',
       onclick: async function () {
         if (blockOnError()) return;
         toast(t('export_started'));
@@ -1255,6 +1410,27 @@
           });
           downloadBlob(res.blob, safeName(p.title) + '.pdf');
           toast(t('export_done'));
+        } catch (e) {
+          toast(t('det_no_match'));
+        }
+      }
+    }));
+    /* PDF direkt auf das reMarkable uebertragen (dieselbe Erzeugung wie
+       export_pdf, nur Upload statt Download). */
+    box.appendChild(el('button', {
+      class: 'lit-btn', html: ico('upload') + '<span>' + t('export_rm') + '</span>',
+      onclick: async function () {
+        if (blockOnError()) return;
+        if (document.body.classList.contains('rmx-nosrv')) { toast(t('lit_no_server')); return; }
+        toast(t('export_started'));
+        try {
+          const res = await EX.toPdf(p, state.sources, state.profile, {
+            consistency: state.consistency,
+            loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+          });
+          const file = new File([res.blob], safeName(p.title) + '.pdf', { type: 'application/pdf' });
+          await window.RMX.api.upload(file, 'root', null);
+          toast(t('export_rm_ok'));
         } catch (e) {
           toast(t('det_no_match'));
         }
