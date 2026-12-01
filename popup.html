@@ -46,8 +46,21 @@
     </summary>
     <div class="rmx-xbody">
       <p id="litCiteStatus" class="responsive-body-sm rmx-muted">—</p>
-      <p class="rmx-handbook" data-i18n="hintPopupLit">Erkennt das Popup eine wissenschaftliche Quelle (DOI, Meta-Tags), erscheinen Titel, Autoren und ein passendes Dokument. Ohne Volltext können Sie eine PDF-/EPUB-Datei von diesem Gerät hochladen oder ein verlinktes Dokument wählen; „An Literatur“ legt den Eintrag in der Literatur-Ansicht an.</p>
+      <p class="rmx-handbook" data-i18n="hintPopupLit">Erkennt das Popup eine wissenschaftliche Quelle (DOI, Meta-Tags), erscheinen Titel und Autoren. „An Literatur“ übermittelt die Informationen an die Literatur-Ansicht und öffnet sie in einem neuen Tab — die Dateizuordnung passiert dort im Quellen-Editor.</p>
       <div id="litCiteBody" class="rmx-litcite"></div>
+    </div>
+  </details>
+
+  <details class="rmx-popup-section rmx-popup-group rmx-xpander" id="grpDocs" hidden>
+    <summary class="rmx-xhead">
+      <span class="rmx-badgeslot"><span class="rmx-count rmx-headbadge" id="docsBadge"></span></span>
+      <span class="responsive-body-md rmx-xtitle" data-i18n="docsHead">Dokumente</span>
+      <span class="rmx-xswitch" aria-hidden="true"><span class="rmx-xswitch-thumb"></span></span>
+    </summary>
+    <div class="rmx-xbody">
+      <p id="docsStatus" class="responsive-body-sm rmx-muted">—</p>
+      <p class="rmx-handbook" data-i18n="hintPopupDocs">Neben der Webseite als PDF können Sie hier verlinkte PDF-/EPUB-Dokumente der Seite auswählen und zusammen mit dem Senden-Button übertragen. Die Zuordnung zu Literatur passiert ausschließlich in der Literatur-Ansicht.</p>
+      <div id="docStrip" class="rmx-doclist"></div>
     </div>
   </details>
 
