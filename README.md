@@ -47,7 +47,9 @@ passt alles ohne Abschneiden ins Popup-Fenster.
 ### Dateimanager — das reMarkable im Browser
 - Ordner-Navigation, Favoriten, Suche und Filter (Zeitraum 30/14/7 Tage mit
   Kalender-Icon, Dateitypen PDF/EPUB/Notebook je Checkbox).
-- **Literatur-Buch-Button** (runde 28, je Dokumentzeile zwischen Download- und Vorschau-/Details-Knöpfen): braun umrandet, wenn ein Literatureintrag existiert, grau, wenn er fehlt — in beiden Fällen öffnet ein Klick die Literatur-Ansicht mit dem Eintrag zur Datei in einem neuen Tab (`literature.html#doc=<uuid>`). Die Details-Ansicht zeigt die Literaturangaben rein informativ an.
+- **Header mit 5px Rand** (runde 29): Sprache und Hinweis-Schalter liegen in Dateimanager und Literatur ganz rechts am Rand — kein Überhang mehr, der Rand ist auf 5px begrenzt.
+- **Info- und Vorschau-Button neu sortiert** (runde 29): Das Info-Icon sitzt oben rechts neben dem Dateititel (5px Abstand, der Titeltext umfließt es), der Vorschau-Button wandert unter das Dateityp-Icon — bei aktiven Vorschaubildern liegt er unten rechts im Vorschaubild, wie beim Upload/Import.
+- **Literatur-Buch-Button** (runde 28/29, je Dokumentzeile): Eintrag vorhanden = weißes Icon mit weißer Umrandung auf brauner Fläche, fehlt = graues Icon mit grauer Umrandung auf weißem Grund — ein Klick öffnet die Literatur-Ansicht mit dem Eintrag zur Datei in einem neuen Tab (`literature.html#doc=<uuid>`); fehlt noch kein Eintrag, wird der Datensatz sofort angelegt und automatisch in den Bearbeiten-Modus geschaltet. Die Details-Ansicht zeigt die Literaturangaben rein informativ an.
 - **Import** von PDF, EPUB, RMDoc, JPG/PNG/SVG, Markdown, Text, Code-Dateien
   (JS/TS/PY/SH ... werden als formatiertes PDF mit Zeilennummern umgewandelt,
   HTML ebenfalls als Code) sowie ZIP/TAR-Archiven: Vorschau entsteht
@@ -91,6 +93,9 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
 - **Literaturverzeichnis ohne Dubletten**: Im Projekt werden Quellen, die bereits im Verzeichnis stehen, in der Auswahl nicht erneut angeboten — jede Quelle erscheint genau einmal.
 - **Löschen mit Schutz**: Quellen und Bildquellen lassen sich nur löschen, wenn sie in keinem Projekt verwendet werden (Hinweis nennt die Zahl; Verweise werden nie automatisch mitgelöscht).
 - **Datei-Details sind read-only**: Die Literaturangaben im Detail-Dialog des Dateimanagers zeigen nur noch Informationen (Runde 28) — Bearbeiten und Anlegen passieren in der Literatur-Ansicht, erreichbar über den Buch-Button in der Dateiliste (`literature.html#doc=<uuid>`).
+- **Fortschrittsanzeige** (runde 29): Ladebalken mit Klartext, was gerade passiert — Geräte-Dateiliste laden, Quelle anlegen, Export bauen — auch bei Vorgängen, die nicht direkt sichtbar sind.
+- **Projekt: Bearbeiten- und Vorschaumodus** (runde 29): Umschaltbar in der Gliederung. Die Vorschau blendet unnötige Elemente aus (Eingaben, Plus-Buttons, Drag-Bereiche, Seitenumbruch-Checkbox) und gibt Texte und Dokumente strukturiert untereinander aus. Kapitel sind in beiden Modi über ihre Überschrift ein-/ausklappbar; Dokumente werden inline gerendert — erste Seite als Vorschaubild, wie die PDF-Vorschau des Dateimanagers.
+- **Offene Punkte vor dem Export** (runde 29): Der Abschnitt „Offene Punkte“ nennt je zitierter Quelle, WELCHE Metadaten fehlen (Titel, Autor:innen, Jahr) und welche Geräte-Dokumente fehlen oder verschoben wurden — mit dem Hinweis, dass der Export trotzdem möglich ist (Platzhalter). Fehlgeschlagene Exporte zeigen die echte Fehlermeldung statt eines generischen Hinweises.
 - **Gegenprüfung mit dem Gerät**: Jede Quelle zeigt einen Status-Badge, ob ein
   passendes Dokument auf dem reMarkable liegt (Titel-, DOI- und ISBN-Abgleich,
   Umlaute/Diakritika werden normalisiert). Nicht zugeordnet? Der Badge öffnet

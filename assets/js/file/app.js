@@ -450,10 +450,18 @@
     const title = doc ? stripExt(it.VissibleName) : it.VissibleName;
     const pg = doc && it.CurrentPage > 0 ? '<span class="rmx-pg rmx-muted">' + esc(t('pageShort', { n: it.CurrentPage + 1 })) + '</span>' : '';
     const date = doc ? '<span class="rmx-date rmx-muted">' + esc(ago(it.ModifiedClient)) + '</span>' : '';
-    return '<div class="nm"><p class="responsive-body-sm">' + esc(title) + '</p>' + star + '</div>' +
+    /* Info-Button (runde 29) oben rechts neben dem Titel, der Titeltext
+       umfliesst ihn (5px Abstand); Vorschau sitzt unter dem Dateityp-Icon. */
+    return '<div class="nm"><p class="responsive-body-sm">' + esc(title) + '</p>' + star + (doc ? ibBtn('data-info', 'info', 'infoIcon', t('info'), 'rmx-iconbtn--nmfloat', it) : '') + '</div>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +
       (doc ? '<div class="rmx-acts far">' + actBtns(it) + '</div>' : '');
+  }
+  /** Icon-Button mit Geraete-ID (runde 29 aus actBtns herausgezogen, damit
+   *  auch die umstrukturierten Zellen ihn bauen koennen). */
+  function ibBtn(attr, key, ico, title, cls, it) {
+    const id = esc(it.ID), nm = esc(stripExt(it.VissibleName));
+    return '<button type="button" class="rmx-iconbtn' + (cls ? ' ' + cls : '') + '" ' + attr + '="' + id + '" data-key="' + key + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon(ico, 22) + '</button>';
   }
   function actBtns(it) {
     const doc = !isFolder(it);
@@ -462,15 +470,15 @@
       return '<button type="button" class="rmx-pill rmx-pill--' + fmt + '" data-dl="' + id + '" data-fmt="' + fmt + '" data-key="dl' + fmt + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon('importIcon', 16) + '<span>' + label + '</span></button>';
     };
     const ib = function (attr, key, ico, title, cls) {
-      return '<button type="button" class="rmx-iconbtn' + (cls ? ' ' + cls : '') + '" ' + attr + '="' + id + '" data-key="' + key + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon(ico, 22) + '</button>';
+      return ibBtn(attr, key, ico, title, cls, it);
     };
-    /* Buch-Button (runde 28): braun umrandet, wenn ein Literatureintrag
-       existiert (gesetzt in decorateLitButtons), sonst grau - in beiden
-       Faellen oeffnet er die Literaturansicht zum Dokument (neuer Tab). */
+    /* Buch-Button (runde 28): braun gefuellt/weisses Icon, wenn ein
+       Literatureintrag existiert (gesetzt in decorateLitButtons), sonst
+       grau auf weiss - in beiden Faellen oeffnet er die Literaturansicht
+       zum Dokument (neuer Tab). Info und Vorschau sind umgezogen (runde 29). */
     const litBtn = ib('data-lit', 'lit', 'litIcon', t('litEditInLiterature'), 'rmx-iconbtn--lit');
     return (doc ? pill('pdf', 'PDF', t('downloadPdf')) + pill('rmdoc', 'RMDoc', t('downloadRmdoc')) : '') +
-      (doc ? litBtn + '<span class="iconpair">' + ib('data-pv', 'pv', 'eye', t('preview')) + ib('data-info', 'info', 'infoIcon', t('info')) + '</span>'
-           : ib('data-info', 'info', 'infoIcon', t('info')));
+      (doc ? litBtn : '');
   }
 
   /* Literatureintrags-Farbe der Buch-Buttons: braun = Eintrag vorhanden,
@@ -492,8 +500,12 @@
   }
   function docRow(it, showPath) {
     const st = docStat(it.ID);
+    /* Vorschau-Button (runde 29): unter dem Dateityp-Icon; bei aktiven
+       Vorschaubildern liegt er unten rechts IM Vorschaubild (wie beim
+       Upload/Import). */
+    const pv = app.previewDocument ? '<span class="c-pv">' + ibBtn('data-pv', 'pv', 'eye', t('preview'), 'rmx-iconbtn--pv', it) + '</span>' : '';
     return '<tr data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
-      '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span><span class="c-type">' + (state.thumbs && app.thumbHtml ? app.thumbHtml(it) : '') + '</span></td>' +
+      '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '<span class="c-type">' + (state.thumbs && app.thumbHtml ? app.thumbHtml(it) : '') + '</span></td>' +
       '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>';
   }
   function favoritesHtml(favs) {

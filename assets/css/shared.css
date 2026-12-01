@@ -59,7 +59,9 @@ body { margin: 0; background: var(--rmx-page); color: var(--ark-text-default); f
 
 
 /* ---------- frame ---------- */
-.rmx-header { position: fixed; z-index: 50; top: 0; left: 0; right: 0; height: 64px; padding: 0 40px 0 5px; display: flex; align-items: center; justify-content: space-between; background: var(--rmx-surface); }
+/* Runde 29: rechts aussen - Sprachwahl und Hinweis-Schalter sitzen mit
+   5px Abstand am Fensterrand (wie der Burger links). */
+.rmx-header { position: fixed; z-index: 50; top: 0; left: 0; right: 0; height: 64px; padding: 0 5px; display: flex; align-items: center; justify-content: space-between; background: var(--rmx-surface); }
 
 /* Burger-Menue links vom Logo: oeffnet die View-Liste (Icon + Bezeichnung
    untereinander, wie auf dem reMarkable selbst). */
@@ -193,7 +195,7 @@ body { margin: 0; background: var(--rmx-page); color: var(--ark-text-default); f
 
 @media (max-width: 640px)
 
-  .rmx-header { height: 56px; padding: 0 16px; }
+  .rmx-header { height: 56px; padding: 0 5px; }
 
   .rmx-logo img { width: 96px; height: auto; }
 
@@ -423,7 +425,7 @@ body.hints-on .rmx-handbook { display: block; }
 
 /* ---------- Burger-/Navmenu-Ausrichtung (runde 23) ---------- */
 /* Das Menue oeffnet genau unter dem links oben sitzenden Burger
-   (Header-Padding 40px); mobil entsprechend 16px / 56px. */
+   (Header-Padding 5px); mobil entsprechend 56px Hoehe. */
 .rmx-navmenu { left: 5px; }
 @media (max-width: 640px) {
   .rmx-navmenu { left: 5px; top: 64px; }
