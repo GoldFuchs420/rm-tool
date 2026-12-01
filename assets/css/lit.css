@@ -489,3 +489,17 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
   .lit-paper--title { padding: 30px 14px; }
   .lit-docprev { max-height: 55vh; }
 }
+
+/* ---------- Seitenbereiche fuer Dokumente (runde 32) ---------- */
+/* von/bis am Dokument-Item: kompakt, inline neben dem Label. */
+.lit-pagefields { display: inline-flex; gap: 6px; align-items: center; margin-top: 4px; }
+.lit-pageinp { width: 84px; }
+.lit-pagefields-dash { opacity: .5; }
+
+/* Zweiter Schritt im Dokument-Dialog: Seitenbereich vor dem Einfuegen. */
+.lit-pages {
+  border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px;
+  padding: 10px 12px; margin: 4px 0; display: flex; flex-direction: column; gap: 8px;
+  background: #fff;
+}
+.lit-pages .lit-row-main { font-weight: 600; overflow-wrap: anywhere; }
