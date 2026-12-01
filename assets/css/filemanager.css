@@ -210,17 +210,26 @@
 /* labelled download buttons: PDF red, RMDoc black (the format is always spelled out) */
 .rmx-acts { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; }
 
-/* preview + details sit close together (recognisable as a pair) */
-.rmx-acts .iconpair { display: inline-flex; }
+/* Info-Button (runde 29): oben rechts neben dem Titel, der Titeltext
+   umfliesst ihn - 5px Abstand in alle Richtungen. */
+.rmx-table .nm > .rmx-iconbtn--nmfloat { flex: none; margin-left: auto; padding: 5px; width: 32px; height: 32px; }
 
-.rmx-acts .iconpair .rmx-iconbtn + .rmx-iconbtn { margin-left: -6px; }
+/* Vorschau-Button (runde 29): unter dem Dateityp-Icon in der linken
+   Spalte; bei aktiven Vorschaubildern liegt er unten rechts IM Bild. */
+.rmx-iconbtn--pv { padding: 5px; width: 30px; height: 30px; }
+.rmx-table td.c-side { position: relative; }
+.rmx-table td.c-side .c-pv { display: inline-flex; margin-top: 2px; }
+@media (min-width: 641px) {
+  html.rmx-thumbs-on .rmx-table td.c-side .c-pv { position: absolute; right: 12px; bottom: 6px; margin: 0; }
+}
 
-/* Literature-Status am Buch-Button (runde 28): braun umrandet = Eintrag
-   vorhanden, grau umrandet = fehlt. Der Zustand wird nach dem Rendern
-   aus den Literatur-Metadaten gesetzt (decorateLitButtons). */
-.rmx-iconbtn--lit { border: 1px solid var(--ark-divider-muted); }
-.rmx-iconbtn--lit-on { border-color: var(--rmx-brown, #6b4f3a); color: var(--rmx-brown, #6b4f3a); }
-.rmx-iconbtn--lit-off { border-color: var(--ark-divider-muted); color: var(--ark-text-muted, inherit); }
+/* Literature-Status am Buch-Button (runde 29): Eintrag vorhanden = braune
+   Flaeche mit weissem Icon und weisser Umrandung; fehlt = graues Icon auf
+   weissem Grund mit grauer Umrandung. */
+.rmx-iconbtn--lit { border: 1px solid var(--ark-divider-muted); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
+.rmx-iconbtn--lit-on { border-color: var(--rmx-brown, #6b4f3a); background: var(--rmx-brown, #6b4f3a); color: #fff; }
+.rmx-iconbtn--lit-off { border-color: var(--ark-divider-muted); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
+
 
 /* Own row within the file list row */
 .rmx-table .rmx-acts.far { justify-content: flex-end; margin-top: 20px; flex-wrap: wrap; row-gap: 2px; }

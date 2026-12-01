@@ -39,7 +39,11 @@
     refStatus: {},          // uuid -> ok | moved | missing
     editorSource: null,     // Quelle im Editor
     editorProfile: null,    // Profil im Editor (Stile-Tab)
-    expanded: {}            // node_id -> bool (Gliederung auf/zu)
+    expanded: {},           // node_id -> bool (Gliederung auf/zu, runde 29)
+    view: (function () {    // 'edit' | 'preview' (Projektansicht, runde 29)
+      try { return window.localStorage.getItem('rmx.lit.pview') === 'preview' ? 'preview' : 'edit'; }
+      catch (e) { return 'edit'; }
+    })()
   };
 
   /* ------------------- Oberflaechensprache ------------------- */
@@ -113,6 +117,31 @@
     const item = el('div', { class: 'lit-toast-item', text: msg });
     box.appendChild(item);
     setTimeout(function () { item.remove(); }, 4000);
+  }
+
+  /* ------------------- Fortschrittsanzeige (runde 29) ------------------- */
+  /* Ladebalken mit Klartext, WAS gerade gemacht wird - auch fuer Vorgaenge,
+     die nicht direkt sichtbar sind (Geraete-Liste laden, Quelle anlegen,
+     Export bauen). Mehrere gleichzeitige Vorgaenge zaehlen hoch. */
+  let progressDepth = 0;
+  function progressShow(key, vars, fallback) {
+    const box = document.getElementById('lit-progress');
+    if (!box) return;
+    progressDepth += 1;
+    const lbl = box.querySelector('.lit-progress-label');
+    if (lbl) lbl.textContent = t(key, vars, fallback);
+    box.hidden = false;
+  }
+  function progressHide() {
+    progressDepth = Math.max(0, progressDepth - 1);
+    if (progressDepth === 0) {
+      const box = document.getElementById('lit-progress');
+      if (box) box.hidden = true;
+    }
+  }
+  async function withProgress(key, vars, fallback, fn) {
+    progressShow(key, vars, fallback);
+    try { return await fn(); } finally { progressHide(); }
   }
 
   function sourcesById() {
@@ -216,7 +245,11 @@
             }
           }
         }
-        await walk('', '');
+        /* Ladebalken mit Beschreibung (runde 29): der Baum-Lauf ist der
+           langsamste Vorgang in der Literatur - sichtbar machen. */
+        progressShow('progress_device');
+        try { await walk('', ''); }
+        finally { progressHide(); }
         deviceIndex._items = items;
         deviceIndex._c = idx;
         return idx;
@@ -481,16 +514,46 @@
   }
 
   /** Dokument vom Geraet als neue Quelle anlegen: Editor mit Geraete-Bezug. */
+  /** Quelle speichern inkl. Meta-Bruecke (runde 29 aus dem Editor-Button
+   *  herausgezogen): schreibt die Datei atomar und spiegelt die Literatur-
+   *  daten (inkl. lit_id) in die Geraete-Metadaten. */
+  async function persistSource(s) {
+    if (!s.id) s.id = s.doi || s.isbn || PR.uuid();
+    s.updated_at = new Date().toISOString().slice(0, 10);
+    await S.writeFile(S.sourcePath(s.id), s);
+    const BR = window.RMXLitBridge;
+    if (BR && BR.setMeta && (s.pdf_doc_id || s.abstract_doc_id)) {
+      const meta = {
+        lit_id: s.id,
+        title: s.title || null,
+        doi: s.doi || null,
+        authors: (s.authors || []).map(function (a) { return [a.family, a.given].filter(Boolean).join(' '); }).filter(Boolean).join(', '),
+        year: s.year ? String(s.year) : null,
+        container_title: s.container_title || null,
+        publisher: s.publisher || null
+      };
+      if (s.pdf_doc_id) await BR.setMeta(s.pdf_doc_id, meta);
+      if (s.abstract_doc_id) await BR.setMeta(s.abstract_doc_id, meta);
+    }
+    return s;
+  }
+
   async function addDeviceSource(uuid) {
-    let name = null;
-    try { const idx = await deviceIndex(); name = (idx[uuid] || '').split('/').pop() || null; } catch (e) { name = null; }
-    const src = DT.blankSource();
-    src.type = 'article';
-    src.title = name ? String(name).replace(/\.(pdf|epub)$/i, '') : null;
-    src.pdf_doc_id = uuid;
-    src.pdf_doc_name = name || uuid;
-    state.editorSource = src;
-    render();
+    /* Der Datensatz wird SOFORT angelegt (runde 29) und der Editor geöffnet:
+       mit Ladebalken und Beschreibung, was gerade passiert. */
+    await withProgress('progress_create', null, null, async function () {
+      let name = null;
+      try { const idx = await deviceIndex(); name = (idx[uuid] || '').split('/').pop() || null; } catch (e) { name = null; }
+      const src = DT.blankSource();
+      src.type = 'article';
+      src.title = name ? String(name).replace(/\.(pdf|epub)$/i, '') : null;
+      src.pdf_doc_id = uuid;
+      src.pdf_doc_name = name || uuid;
+      await persistSource(src);
+      await loadAll();
+      state.editorSource = JSON.parse(JSON.stringify(src));
+      render();
+    });
   }
 
   function renderSourceRow(s) {
@@ -767,26 +830,7 @@
     actions.appendChild(el('button', {
       class: 'lit-btn', text: t('src_save'),
       onclick: async function () {
-        if (!s.id) s.id = s.doi || s.isbn || PR.uuid();
-        s.updated_at = new Date().toISOString().slice(0, 10);
-        await S.writeFile(S.sourcePath(s.id), s);
-        /* Meta-Bruecke (runde 27): zugewiesene Geraete-Dokumente zeigen die
-           Literaturdaten (inkl. lit_id) - der Dateimanager oeffnet darueber
-           direkt den zugehoerigen Eintrag (literature.html#src=<id>). */
-        const BR = window.RMXLitBridge;
-        if (BR && BR.setMeta && (s.pdf_doc_id || s.abstract_doc_id)) {
-          const meta = {
-            lit_id: s.id,
-            title: s.title || null,
-            doi: s.doi || null,
-            authors: (s.authors || []).map(function (a) { return [a.family, a.given].filter(Boolean).join(' '); }).filter(Boolean).join(', '),
-            year: s.year ? String(s.year) : null,
-            container_title: s.container_title || null,
-            publisher: s.publisher || null
-          };
-          if (s.pdf_doc_id) await BR.setMeta(s.pdf_doc_id, meta);
-          if (s.abstract_doc_id) await BR.setMeta(s.abstract_doc_id, meta);
-        }
+        await persistSource(s);
         state.editorSource = null;
         await loadAll();
         runChecks();
@@ -912,6 +956,7 @@
     body.appendChild(head);
 
     body.appendChild(renderConsistency());
+    body.appendChild(renderIssues());
     body.appendChild(renderSettings());
     body.appendChild(renderOutline());
     body.appendChild(renderPool());
@@ -935,6 +980,47 @@
     if (!c.errors.length && !c.warnings.length) {
       box.appendChild(el('p', { class: 'lit-check lit-check--ok', text: t('ck_ok') }));
     }
+    return box;
+  }
+
+  /* Offene Punkte (runde 29): WELCHE Daten fehlen WO - fehlende Meta-
+     felder je zitaus Quelle und fehlende Geraete-Dokumente beim Namen
+     genannt. Der Export ist trotzdem moeglich (Platzhalter + Hinweis). */
+  function renderIssues() {
+    const p = state.project;
+    const items = [];
+    /* Zitaus Quellen einsammeln (Zitat-Items + Literaturliste). */
+    const cited = {};
+    PR.walkItems(p, function (it) { if (it.type === 'citation' && it.source_id) cited[it.source_id] = true; });
+    ((p.literature_list && p.literature_list.included_sources) || []).forEach(function (e2) {
+      if (e2.source && e2.source.id) cited[e2.source.id] = true;
+    });
+    state.sources.forEach(function (s) {
+      if (!cited[s.id]) return;
+      const missing = [];
+      if (!s.title) missing.push(t('src_title'));
+      if (!s.authors || !s.authors.length) missing.push(t('src_authors'));
+      if (!s.year) missing.push(t('src_year'));
+      if (missing.length) items.push({ cls: 'warn', text: t('issue_src_meta', { src: F.shortTitle(s) || s.id, fields: missing.join(', ') }) });
+    });
+    /* Handschrift-Dokumente, die auf dem Geraet fehlen oder verschoben sind. */
+    PR.walkItems(p, function (it) {
+      if (it.type !== 'document' || !it.ref) return;
+      const st = it.status || state.refStatus[it.ref] || 'ok';
+      if (st !== 'ok') {
+        const meta = p.documents[it.ref] || {};
+        items.push({ cls: 'warn', text: t(st === 'moved' ? 'issue_doc_moved' : 'issue_doc_missing', { doc: meta.label || it.ref }) });
+      }
+    });
+    const box = el('details', { class: 'lit-issues' + (items.length ? ' lit-issues--open' : '') });
+    box.appendChild(el('summary', { text: t('issues_title') + ' (' + items.length + ')' }));
+    if (!items.length) {
+      box.appendChild(el('p', { class: 'lit-check lit-check--ok', text: t('issues_none') }));
+    } else {
+      items.forEach(function (i2) { box.appendChild(el('p', { class: 'lit-check lit-check--' + i2.cls, text: i2.text })); });
+      box.appendChild(el('p', { class: 'lit-hint', text: t('issues_export_hint') }));
+    }
+    if (items.length) box.setAttribute('open', 'open');
     return box;
   }
 
@@ -1053,27 +1139,46 @@
 
   function renderOutline() {
     const p = state.project;
+    const preview = state.view === 'preview';
     const box = el('div', { class: 'lit-outline' });
     const hint = ht('hint_outline');
-    if (hint) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
+    if (hint && !preview) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
     const bar = el('div', { class: 'lit-bar' });
-    /* Add chapter nutzt die ganze Zeile (runde 26): Eingabe wächst mit. */
-    const chapInput = el('input', { class: 'lit-input lit-input--grow', placeholder: t('chap_title_ph') });
-    bar.appendChild(chapInput);
-    bar.appendChild(el('button', {
-      class: 'lit-btn lit-btn--primary', text: t('chap_add'),
-      onclick: function () {
-        if (!chapInput.value.trim()) return;
-        const root = PR.findNode(p, PR.ROOT_ID);
-        recordAndRender('add_node', {
-          node_id: 'node_' + PR.uuid().slice(0, 8),
-          title: chapInput.value.trim(),
-          level: 1,
-          parent_id: PR.ROOT_ID,
-          order: root.items.length
-        });
-      }
-    }));
+    /* Modus-Schalter (runde 29): Bearbeiten zeigt alle Werkzeuge, Vorschau
+       blendet ueberfluessige Elemente aus und strukturiert den Inhalt. */
+    const modeBtn = function (mode, labelKey) {
+      return el('button', {
+        class: 'lit-btn lit-btn--sm' + (state.view === mode ? ' lit-btn--primary' : ''), text: t(labelKey),
+        onclick: function () {
+          if (state.view === mode) return;
+          state.view = mode;
+          try { window.localStorage.setItem('rmx.lit.pview', mode); } catch (e) { /* private mode */ }
+          render();
+        }
+      });
+    };
+    bar.appendChild(modeBtn('edit', 'view_edit'));
+    bar.appendChild(modeBtn('preview', 'view_preview'));
+    bar.appendChild(el('span', { class: 'lit-flex' }));
+    if (!preview) {
+      /* Add chapter nutzt die ganze Zeile (runde 26): Eingabe wächst mit. */
+      const chapInput = el('input', { class: 'lit-input lit-input--grow', placeholder: t('chap_title_ph') });
+      bar.appendChild(chapInput);
+      bar.appendChild(el('button', {
+        class: 'lit-btn lit-btn--primary', text: t('chap_add'),
+        onclick: function () {
+          if (!chapInput.value.trim()) return;
+          const root = PR.findNode(p, PR.ROOT_ID);
+          recordAndRender('add_node', {
+            node_id: 'node_' + PR.uuid().slice(0, 8),
+            title: chapInput.value.trim(),
+            level: 1,
+            parent_id: PR.ROOT_ID,
+            order: root.items.length
+          });
+        }
+      }));
+    }
     box.appendChild(bar);
     box.appendChild(renderNode(p, PR.ROOT_ID, []));
     return box;
@@ -1082,46 +1187,60 @@
   function renderNode(project, nodeId, indexPath) {
     const node = PR.findNode(project, nodeId);
     if (!node) return el('div', {});
-    const box = el('div', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) });
+    const preview = state.view === 'preview';
+    /* Kapitel sind aus-/einklappbar (runde 29): <details> mit Summary-Kopf,
+       der Zustand lebt in state.expanded und uebersteht Re-Renders. */
+    const collapsed = state.expanded[nodeId] === false;
+    const box = el('details', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) });
+    if (!collapsed) box.setAttribute('open', 'open');
+    box.addEventListener('toggle', function () { state.expanded[nodeId] = box.open; });
 
     if (nodeId !== PR.ROOT_ID) {
-      const head = el('div', { class: 'lit-node-head' });
-      head.appendChild(el('span', { class: 'lit-node-num', text: PR.decimalNumber(indexPath) }));
-      const titleInp = el('input', { class: 'lit-input lit-input--inline', value: node.title, 'aria-label': t('chap_rename') });
-      titleInp.addEventListener('change', function () {
-        recordAndRender('rename_chapter', { node_id: node.id, old_title: node.title, new_title: titleInp.value });
+      const head = el('summary', { class: 'lit-node-head' });
+      /* Klicks auf Eingaben/Buttons im Kopf sollen das Kapitel nicht klappen. */
+      head.addEventListener('click', function (e) {
+        if (e.target.closest('input, button, label, textarea, select, a')) e.preventDefault();
       });
-      head.appendChild(titleInp);
-      const pbLab = el('label', { class: 'lit-node-pb' });
-      const pcb = el('input', { type: 'checkbox' });
-      pcb.checked = !!node.page_break;
-      pcb.addEventListener('change', function () { node.page_break = pcb.checked; saveProject(); });
-      pbLab.appendChild(pcb);
-      pbLab.appendChild(el('span', { class: 'lit-field-label', text: t('chap_page_break') }));
-      head.appendChild(pbLab);
-      head.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm lit-btn--danger lit-btn--ico', html: ico('trash'), title: t('chap_delete'), 'aria-label': t('chap_delete'),
-        onclick: function () {
-          if (!window.confirm(t('confirm_delete'))) return;
-          recordAndRender('delete_node', {
-            node_id: node.id,
-            parent_id: (PR.findParentNode(project, node.id) || {}).id || PR.ROOT_ID,
-            order: (PR.findParentNode(project, node.id) || { items: [] }).items.findIndex(function (it) { return it.type === 'subchapter' && it.ref === node.id; }),
-            node: JSON.parse(JSON.stringify(node))     // Snapshot fuer Undo (13)
-          });
-        }
-      }));
+      head.appendChild(el('span', { class: 'lit-node-num', text: PR.decimalNumber(indexPath) }));
+      if (preview) {
+        head.appendChild(el('span', { class: 'lit-node-title', text: node.title }));
+      } else {
+        const titleInp = el('input', { class: 'lit-input lit-input--inline', value: node.title, 'aria-label': t('chap_rename') });
+        titleInp.addEventListener('change', function () {
+          recordAndRender('rename_chapter', { node_id: node.id, old_title: node.title, new_title: titleInp.value });
+        });
+        head.appendChild(titleInp);
+        const pbLab = el('label', { class: 'lit-node-pb' });
+        const pcb = el('input', { type: 'checkbox' });
+        pcb.checked = !!node.page_break;
+        pcb.addEventListener('change', function () { node.page_break = pcb.checked; saveProject(); });
+        pbLab.appendChild(pcb);
+        pbLab.appendChild(el('span', { class: 'lit-field-label', text: t('chap_page_break') }));
+        head.appendChild(pbLab);
+        head.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm lit-btn--danger lit-btn--ico', html: ico('trash'), title: t('chap_delete'), 'aria-label': t('chap_delete'),
+          onclick: function () {
+            if (!window.confirm(t('confirm_delete'))) return;
+            recordAndRender('delete_node', {
+              node_id: node.id,
+              parent_id: (PR.findParentNode(project, node.id) || {}).id || PR.ROOT_ID,
+              order: (PR.findParentNode(project, node.id) || { items: [] }).items.findIndex(function (it) { return it.type === 'subchapter' && it.ref === node.id; }),
+              node: JSON.parse(JSON.stringify(node))     // Snapshot fuer Undo (13)
+            });
+          }
+        }));
+      }
       box.appendChild(head);
     }
 
     const list = el('div', { class: 'lit-items' });
-    list.appendChild(dropZone(node, 0));
+    if (!preview) list.appendChild(dropZone(node, 0));
     node.items.forEach(function (it, i) {
       list.appendChild(renderItem(project, node, it, i));
-      list.appendChild(dropZone(node, i + 1));
+      if (!preview) list.appendChild(dropZone(node, i + 1));
     });
     box.appendChild(list);
-    if (nodeId !== PR.ROOT_ID && !node.items.length) {
+    if (!preview && nodeId !== PR.ROOT_ID && !node.items.length) {
       const addbar = el('div', { class: 'lit-bar lit-addbar' });
       const add = function (type, ref) {
         const item = PR.newItem(type, ref);
@@ -1139,7 +1258,8 @@
   }
 
   function renderItem(project, node, it, index) {
-    const wrap = el('div', { class: 'lit-item lit-item--' + it.type, draggable: 'true' });
+    const preview = state.view === 'preview';
+    const wrap = el('div', Object.assign({ class: 'lit-item lit-item--' + it.type }, preview ? {} : { draggable: 'true' }));
     wrap.addEventListener('dragstart', function (e) {
       e.dataTransfer.setData('text/lit-item', it.id);
       e.dataTransfer.effectAllowed = 'move';
@@ -1151,6 +1271,12 @@
       const st = it.status || 'ok';
       label = (meta.label || it.ref || '') + ' [' + t('status_' + st) + ']';
       wrap.classList.add(st === 'missing' ? 'lit-item--missing' : st === 'moved' ? 'lit-item--moved' : 'lit-item--ok');
+      /* Inline-Vorschau (runde 29): erste Seite des Dokuments, wie die
+         PDF-Vorschau im Dateimanager. */
+      const prev = el('div', { class: 'lit-docprev' });
+      prev.appendChild(el('span', { class: 'rmx-spinner' }));
+      wrap.appendChild(prev);
+      renderDocPreview(prev, it.ref);
     } else if (it.type === 'image') {
       const meta = project.images[it.ref] || {};
       if (meta.data) {
@@ -1169,6 +1295,13 @@
       label = src ? F.inText(src, prof, it.page_ref) : '?';
       if (it.quote_text) label += ' \u201E' + it.quote_text.slice(0, 60) + (it.quote_text.length > 60 ? '\u2026' : '') + '\u201C';
     } else if (it.type === 'text') {
+      if (preview) {
+        /* Vorschau (runde 29): Text als Absaetze, keine Eingabeelemente. */
+        String(it.text || '').split(/\n+/).forEach(function (para) {
+          if (para.trim()) wrap.appendChild(el('p', { class: 'lit-textblock-view', text: para }));
+        });
+        return wrap;
+      }
       const ta = el('textarea', { class: 'lit-input lit-input--area lit-textblock', placeholder: t('text_ph'), rows: '3' });
       ta.value = it.text || '';
       ta.addEventListener('change', function () { it.text = ta.value; saveProject(); });
@@ -1183,7 +1316,7 @@
     }
 
     wrap.appendChild(el('span', { class: 'lit-item-main', text: label }));
-    if (it.type === 'citation') {
+    if (it.type === 'citation' && !preview) {
       const citeBox = el('div', { class: 'lit-cite' });
       const q = el('textarea', { class: 'lit-input lit-input--area', placeholder: t('quote_ph'), rows: '2' });
       q.value = it.quote_text || '';
@@ -1206,8 +1339,40 @@
     return path || [];
   }
 
+  /** Inline-Dokumentvorschau (runde 29): erste Seite des Geraete-Dokuments
+   *  als Canvas - derselbe pdfview-Wrapper, den der Dateimanager fuer die
+   *  PDF-Vorschau nutzt. Das PDF wird pro UUID nur einmal geladen. */
+  const docPreviewBlobs = {};
+  function loadPdfview() {
+    if (window.RMX.pdfview) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      const s = document.createElement('script');
+      s.src = '/assets/js/file/pdfview.js';
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('pdfview not loaded'));
+      };
+      document.head.appendChild(s);
+    });
+  }
+  function renderDocPreview(host, uuid) {
+    if (!uuid || !window.RMX || !window.RMX.api) { host.innerHTML = ''; return; }
+    loadPdfview().then(function () {
+      if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
+      return docPreviewBlobs[uuid];
+    }).then(function (blob) {
+      return window.RMX.pdfview.firstPageCanvas(blob, 180);
+    }).then(function (canvas) {
+      if (!host.isConnected) return;
+      canvas.className = 'lit-docprev-img';
+      host.innerHTML = '';
+      host.appendChild(canvas);
+    }).catch(function () {
+      if (host.isConnected) host.innerHTML = '';   /* offline/fehlt: still */
+    });
+  }
+
   function appendItemButtons(wrap, node, it, index) {
-    if (it.type === 'subchapter') return;
+    if (it.type === 'subchapter' || state.view === 'preview') return;
     const actions = el('span', { class: 'lit-row-actions' });
     const addAfter = function (type, ref) {
       const item = PR.newItem(type, ref);
@@ -1694,16 +1859,17 @@
       class: 'lit-btn', html: ico('download') + '<span>' + t('export_pdf') + '</span>',
       onclick: async function () {
         if (blockOnError()) return;
-        toast(t('export_started'));
         try {
-          const res = await EX.toPdf(p, state.sources, state.profile, {
-            consistency: state.consistency,
-            loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+          const res = await withProgress('export_started', null, null, function () {
+            return EX.toPdf(p, state.sources, state.profile, {
+              consistency: state.consistency,
+              loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+            });
           });
           downloadBlob(res.blob, safeName(p.title) + '.pdf');
           toast(t('export_done'));
         } catch (e) {
-          toast(t('det_no_match'));
+          toast(t('export_failed', { msg: (e && e.message) ? e.message : String(e) }));
         }
       }
     }));
@@ -1714,17 +1880,18 @@
       onclick: async function () {
         if (blockOnError()) return;
         if (document.body.classList.contains('rmx-nosrv')) { toast(t('lit_no_server')); return; }
-        toast(t('export_started'));
         try {
-          const res = await EX.toPdf(p, state.sources, state.profile, {
-            consistency: state.consistency,
-            loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+          const res = await withProgress('export_started', null, null, function () {
+            return EX.toPdf(p, state.sources, state.profile, {
+              consistency: state.consistency,
+              loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+            });
           });
           const file = new File([res.blob], safeName(p.title) + '.pdf', { type: 'application/pdf' });
           await window.RMX.api.upload(file, 'root', null);
           toast(t('export_rm_ok'));
         } catch (e) {
-          toast(t('det_no_match'));
+          toast(t('export_failed', { msg: (e && e.message) ? e.message : String(e) }));
         }
       }
     }));
