@@ -100,14 +100,6 @@
       const a = b.getAttribute('data-dt');
       if (a === 'close') dlgD.close();
       else if (a === 'prev') app.previewDocument(dlgD.getAttribute('data-id'));
-      else if (a === 'tolit') {
-        /* Datei an die Literatur-Ansicht uebergeben (Warteschlange). */
-        const id = dlgD.getAttribute('data-id');
-        const it = state.items.get(id);
-        if (!it || !window.RMXLitBridge) return;
-        await window.RMXLitBridge.enqueue({ id: id, label: it.VissibleName, folder: app.pathLabel(app.pk(it)) });
-        app.toast(t('litSent'));
-      }
       else if (a === 'lit-edit') {
         /* Bearbeiten/Anlegen von Literatureintraegen passiert in der
            Literatur-Ansicht - die Details zeigen nur noch Informationen. */
@@ -155,8 +147,7 @@
             }).join('') + '</dl>'
           : '<p class="responsive-body-sm rmx-muted">' + esc(t('litNoMeta')) + '</p>') +
         '<div class="rmx-litmeta__send">' +
-        app.btn(litRows.length ? t('litEditInLiterature') : t('litEditInLiteratureAdd'), 'data-dt="lit-edit" type="button"') +
-        app.btn(t('litSend'), 'data-dt="tolit" type="button"') + '</div></fieldset>' : '';
+        app.btn(litRows.length ? t('litEditInLiterature') : t('litEditInLiteratureAdd'), 'data-dt="lit-edit" type="button"') + '</div></fieldset>' : '';
       dlgD.innerHTML = app.dlgHead('dlg-detail-title', t('detailTitle'), 'data-dt="close"') +
         '<div class="rmx-dialog__body">' +
         (doc ? '<div class="rmx-dpv" id="dt-prev" data-dt="prev" role="button" tabindex="0" aria-label="' + esc(t('preview')) + '"><span class="rmx-spinner"></span></div>' : '') +

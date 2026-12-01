@@ -392,22 +392,18 @@
     $('#actions').innerHTML = html;
   }
 
-  /** Ausgewaehlte Dokumente an die Literatur uebergeben (runde 23): landen
-   *  in der Uebernahme-Warteschlange (litbridge) und werden in der
-   *  Literatur-Ansicht zu Quellen mit Geraete-Bezug (pdf_doc_id). */
+  /** Ausgewaehltes Dokument direkt in der Literatur bearbeiten/anlegen
+   *  (runde 26, kein Uebernahme-Pool mehr): Genau ein Dokument oeffnet
+   *  literature.html#doc=<uuid> in einem neuen Tab - existiert schon eine
+   *  Quelle dazu, wird sie inline geladen, sonst mit hinterlegter UUID
+   *  neu angelegt. */
   async function sendSelectedToLiterature() {
-    const BR = window.RMXLitBridge;
-    if (!BR || !BR.enqueue) return;
     const docs = Array.from(state.selected)
       .map(function (id) { return state.items.get(id); })
       .filter(function (it) { return it && !isFolder(it); });
     if (!docs.length) { toast(t('litToSources') + ': ' + t('clearSelection'), true); return; }
-    for (let i = 0; i < docs.length; i++) {
-      const it = docs[i];
-      if (BR.setMeta) await BR.setMeta(it.ID, { pdf_doc_id: it.ID, pdf_doc_name: it.VissibleName });
-      await BR.enqueue({ id: it.ID, label: it.VissibleName, folder: '' });
-    }
-    toast(t('litAdded', { n: docs.length }));
+    if (docs.length !== 1) { toast(t('litOneOnly'), true); return; }
+    window.open(chrome.runtime.getURL('literature.html') + '#doc=' + encodeURIComponent(docs[0].ID), '_blank');
     refreshSelectionUI();
   }
 

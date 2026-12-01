@@ -225,6 +225,16 @@
 .lit-devlist .lit-btn { justify-content: flex-start; text-align: left; }
 .lit-row--tight { gap: 4px; padding: 4px 0; font-size: 13px; }
 
+/* Sektionen im Quellen-Editor (runde 26): Vollversion, Abstract und
+   weitere Dokumente sind getrennt gepflegt, darunter die letzten
+   Uploads als Quick-Zuweisung. */
+.lit-sec {
+  border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px;
+  padding: 10px 12px; margin: 4px 0; display: flex; flex-direction: column; gap: 6px;
+}
+.lit-sec-title { font-size: 13px; font-weight: 600; opacity: .85; }
+.lit-sec .lit-bar { margin: 0; }
+
 /* ---------- Kompakt + mobil (runde 22) ---------- */
 @media (max-width: 640px) {
   .lit-shell { padding-left: 12px; padding-right: 12px; }
