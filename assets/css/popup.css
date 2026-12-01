@@ -150,3 +150,10 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 .rmx-litcite-pick select { flex: 1 1 auto; min-width: 0; }
 .rmx-litcite-pick .ark-select { width: 100%; }
 .rmx-litcite-paywall { color: rgba(154, 106, 0, 1); }
+
+/* Kopf umbricht statt zu ueberlaufen: mit Hinweis-Schalter + Icons +
+   Sprachwahl passt sonst das Sprachfeld nicht mehr ins Popup-Fenster. */
+.rmx-popup-header { flex-wrap: wrap; row-gap: 6px; }
+.rmx-popup-tools { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; min-width: 0; }
+.rmx-popup-lang.rmx-lang { width: 3.5rem; min-width: 0; }
+.rmx-popup-lang > select { width: 100%; text-overflow: ellipsis; }

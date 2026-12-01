@@ -669,6 +669,10 @@
        zeigt sofort "Auf dem Tablet". */
     src.pdf_doc_id = String(m.pdf_doc_id || entry.uuid || '').trim() || null;
     src.pdf_doc_name = String(m.pdf_doc_name || '').trim() || entry.label || null;
+    /* Abstract (runde 24): zweites, separat uebergebenes Dokument vermerken
+       (z. B. die Abstract-Seite neben der Vollversion). */
+    src.abstract_doc_id = String(m.abstract_doc_id || '').trim() || null;
+    src.abstract_doc_name = String(m.abstract_doc_name || '').trim() || null;
     if (m.raw_json) src.raw_json = m.raw_json;
     src.id = src.doi || PR.uuid();
     src.updated_at = new Date().toISOString().slice(0, 10);
@@ -767,6 +771,17 @@
           onclick: function () { s.pdf_doc_id = null; s.pdf_doc_name = null; render(); }
         }));
         devList.appendChild(row);
+      }
+      /* Abstract-Dokument (runde 24): nur vermerkt, als eigene Zeile. */
+      if (s.abstract_doc_id || s.abstract_doc_name) {
+        const arow = el('div', { class: 'lit-row lit-row--tight' });
+        arow.appendChild(el('span', { class: 'lit-row-main', text: t('abstract_doc') + ': ' + (s.abstract_doc_name || s.abstract_doc_id) }));
+        arow.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x'),
+          title: t('src_unassign'), 'aria-label': t('src_unassign'),
+          onclick: function () { s.abstract_doc_id = null; s.abstract_doc_name = null; render(); }
+        }));
+        devList.appendChild(arow);
       }
       matches.forEach(function (m) {
         const row = el('div', { class: 'lit-row lit-row--tight' });
