@@ -85,10 +85,22 @@
     document.body.classList.toggle('hints-on', on());
   }
 
+  /** Beschriftung nach einem Sprachwechsel aktualisieren (runde 33):
+     der Switch wird nur einmal gebaut, der Text muss mitziehen. */
+  function relabel() {
+    const input = document.getElementById('lit-hints-toggle');
+    if (!input) return;
+    const lab = input.closest('label');
+    const text = lab && lab.querySelector('.lit-switch-label');
+    if (text) text.textContent = label();
+    input.setAttribute('aria-label', label());
+  }
+
   const RMXLitHints = (window.RMXLitHints = window.RMXLitHints || {});
   RMXLitHints.on = on;
   RMXLitHints.set = set;
   RMXLitHints.wire = wire;
+  RMXLitHints.relabel = relabel;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);

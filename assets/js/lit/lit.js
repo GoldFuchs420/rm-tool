@@ -64,6 +64,11 @@
     host.querySelector('#lang-select').addEventListener('change', function (e) {
       if (window.RMX && window.RMX.setLang) window.RMX.setLang(e.target.value);
       LT.setLang(e.target.value);
+      /* Statische Kopfzeilen-Texte (Modul-Buttons, Handbuch-Ueberschriften)
+         und die Beschriftung des Hinweis-Schalters mitziehen (runde 33) -
+         wie im Dateimanager, der applyI18n nach dem Wechsel aufruft. */
+      if (window.RMX && window.RMX.applyI18n) window.RMX.applyI18n();
+      if (window.RMXLitHints && window.RMXLitHints.relabel) window.RMXLitHints.relabel();
       render();
     });
   }
@@ -557,15 +562,15 @@
    *  klickbare DOI/Link. */
   function renderSourceRow(s) {
     const prof = defaultProfile();
-    const label = s.authors && s.authors.length
-      ? F.namesBibliography(s.authors, prof, 'apa')
-      : F.shortTitle(s);
+    /* Titel zuerst (runde 33): die Zeile zeigt den Dokumenttitel, nicht
+       die Autoren - die stehen im Zitat darunter. */
+    const title = s.title || F.shortTitle(s);
     const row = el('div', { class: 'lit-row lit-row--src' });
     const main = el('div', { class: 'lit-row-main' });
 
     /* Kopf: Titel + Aktionen (Bearbeiten/Loeschen) in einer Zeile. */
     const top = el('div', { class: 'lit-row-top' });
-    top.appendChild(el('span', { class: 'lit-row-title', text: (label ? label + ' ' : '') + (s.year ? '(' + s.year + ')' : '') }));
+    top.appendChild(el('span', { class: 'lit-row-title', text: title }));
     const actions = el('span', { class: 'lit-row-actions' });
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', html: ico('edit'), title: t('src_edit'), 'aria-label': t('src_edit'), onclick: function () { state.editorSource = JSON.parse(JSON.stringify(s)); render(); } }));
     actions.appendChild(el('button', {
@@ -592,30 +597,36 @@
     cite.appendChild(el('span', { class: 'lit-cite-part', text: F.bibliography(s, prof) }));
     main.appendChild(cite);
 
-    /* Gegenpruefung auf dem Geraet: Box mit Titel am oberen Rand, volle
-       Breite, Klick oeffnet die Zuweisung. Gruen = zugewiesen gefunden,
-       grau = nichts gefunden, gestrichelt = Tablet nicht erreichbar. */
+    /* Gegenpruefung auf dem Geraet (runde 33): Oben in der Box steht IMMER
+       der Titel des Eintrags, darunter die Dokumenttitel auf dem Tablet.
+       Vorhanden = braune Outline, blassbrauner Hintergrund; fehlt = rot.
+       Zuweisen (Klick) ist nur bei roten Boxen moeglich. */
     const dev = el('button', {
-      type: 'button', class: 'lit-devbox', title: t('src_assign'), 'aria-label': t('src_assign'),
-      onclick: function () { openAssignDialog(s); }
+      type: 'button', class: 'lit-devbox',
+      onclick: function () { if (dev._missing) openAssignDialog(s); }
     });
-    const devTitle = el('span', { class: 'lit-devbox-title', text: t('dev_checking') });
-    const devBody = el('span', { class: 'lit-devbox-body' });
+    const devTitle = el('span', { class: 'lit-devbox-title', text: title });
+    const devBody = el('span', { class: 'lit-devbox-body', text: t('dev_checking') });
     dev.appendChild(devTitle);
     dev.appendChild(devBody);
     sourceDeviceState(s).then(function (st) {
       if (!dev.isConnected) return;
       if (st.onDevice) {
-        devTitle.textContent = s.pdf_doc_id ? (st.path ? String(st.path).split('/').pop() : (s.pdf_doc_name || t('src_dev_ok'))) : t('src_dev_found', { n: st.matches.length });
-        devBody.textContent = t('src_dev_ok');
+        const names = [];
+        if (s.pdf_doc_id) names.push(st.path ? String(st.path).split('/').pop() : (s.pdf_doc_name || s.pdf_doc_id));
+        else (st.matches || []).forEach(function (m) { names.push(m.path); });
+        devBody.textContent = names.join(', ') || t('src_dev_ok');
         dev.classList.add('lit-devbox--ok');
+        dev.title = title; dev.setAttribute('aria-label', title);
       } else {
-        devTitle.textContent = t('src_dev_missing');
-        devBody.textContent = st.matches && st.matches.length ? st.matches.map(function (m) { return m.path; }).join(', ') : '';
+        devBody.textContent = t('src_dev_missing');
+        dev._missing = true;
+        dev.classList.add('lit-devbox--miss');
+        dev.title = t('src_assign'); dev.setAttribute('aria-label', t('src_assign'));
       }
     }).catch(function () {
       if (!dev.isConnected) return;
-      devTitle.textContent = t('dev_offline');
+      devBody.textContent = t('dev_offline');
       dev.classList.add('lit-devbox--off');
     });
     main.appendChild(dev);
@@ -797,32 +808,27 @@
     grid.appendChild(field('src_url', 'url'));
     box.appendChild(fold('sec_details', false, anyOf(['volume', 'issue', 'pages', 'doi', 'isbn', 'url']))).appendChild(grid);
 
-    /* Geraete-Dokumente, getrennt nach Rolle (runde 26): Vollversion und
-       Abstract je eigene Sektion, weitere zugehoerige Dokumente (Kapitel-
-       PDFs, Bild-PDFs) in einer dritten. Fehlende Dateien sind direkt
-       ersichtlich (Hinweis "fehlt" hinter dem Namen). */
+    /* Geraete-Dokumente (runde 33): nur noch zwei Sektionen - Vollversion
+       und Abstract, je genau ein Dokument. "Weitere Dokumente" gibt es
+       nicht mehr; ein Zuweisungsplatz pro Rolle reicht aus. Fehlende
+       Dateien sind direkt ersichtlich (Hinweis "fehlt" hinter dem Namen). */
     const applyDoc = function (kind, id) {
       deviceIndex().then(function (idx) {
         const name = idx[id] ? String(idx[id]).split('/').pop() : id;
         if (kind === 'abstract') { s.abstract_doc_id = id; s.abstract_doc_name = name; }
-        else if (kind === 'related') {
-          if (!s.related) s.related = [];
-          if (!s.related.some(function (r) { return r.id === id; })) s.related.push({ id: id, name: name });
-        } else { s.pdf_doc_id = id; s.pdf_doc_name = name; }
+        else { s.pdf_doc_id = id; s.pdf_doc_name = name; }
         render();
       });
     };
-    const unassignDoc = function (kind, id) {
+    const unassignDoc = function (kind) {
       if (kind === 'full') { s.pdf_doc_id = null; s.pdf_doc_name = null; }
-      else if (kind === 'abstract') { s.abstract_doc_id = null; s.abstract_doc_name = null; }
-      else s.related = (s.related || []).filter(function (x) { return x.id !== id; });
+      else { s.abstract_doc_id = null; s.abstract_doc_name = null; }
       render();
     };
     const docSection = function (titleKey, kind) {
       /* Jede Dokument-Rolle ist ein eigener Abschnitt, der nur bei
          vorhandener Zuweisung aufgeklappt startet. */
-      const assigned = kind === 'related' ? (s.related || []).length > 0
-        : !!(kind === 'full' ? s.pdf_doc_id : s.abstract_doc_id);
+      const assigned = !!(kind === 'full' ? s.pdf_doc_id : s.abstract_doc_id);
       /* Outline zeigt den Zustand (runde 28): braun = Dokument zugewiesen,
          grau = leer (CSS-Klassen .lit-sec--filled / default). */
       const sec = el('details', { class: 'lit-sec' + (assigned ? ' lit-sec--filled' : '') });
@@ -848,11 +854,11 @@
         const cur = kind === 'full' ? s.pdf_doc_id : kind === 'abstract' ? s.abstract_doc_id : null;
         const curName = kind === 'full' ? s.pdf_doc_name : kind === 'abstract' ? s.abstract_doc_name : null;
         clear(list);
-        if (offline && !cur && kind !== 'related') {
+        if (offline && !cur) {
           list.appendChild(el('p', { class: 'lit-hint', text: t('dev_offline') }));
           return;
         }
-        const rows = kind === 'related' ? (s.related || []).slice() : (cur ? [{ id: cur, name: curName }] : []);
+        const rows = cur ? [{ id: cur, name: curName }] : [];
         rows.forEach(function (r) {
           const missing = !idx[r.id];
           const row = el('div', { class: 'lit-row lit-row--tight' });
@@ -860,14 +866,13 @@
           row.appendChild(el('button', {
             class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x'),
             title: t('src_unassign'), 'aria-label': t('src_unassign'),
-            onclick: function () { unassignDoc(kind, r.id); }
+            onclick: function () { unassignDoc(kind); }
           }));
           list.appendChild(row);
         });
         if (!rows.length) list.appendChild(el('p', { class: 'lit-empty', text: t('src_dev_none') }));
-        /* Vorschlaege passend zu Titel/DOI/ISBN - nur in den Rollen-Sektionen. */
-        if (kind !== 'related') {
-          let matches = [];
+        /* Vorschlaege passend zu Titel/DOI/ISBN. */
+        let matches = [];
           try { matches = deviceMatches(s, idx); } catch (e2) { matches = []; }
           matches.filter(function (m) { return m.id !== cur; }).forEach(function (m) {
             const row = el('div', { class: 'lit-row lit-row--tight' });
@@ -879,13 +884,11 @@
             }));
             list.appendChild(row);
           });
-        }
       })();
       return sec;
     };
     box.appendChild(docSection('sec_full', 'full'));
     box.appendChild(docSection('sec_abstract', 'abstract'));
-    box.appendChild(docSection('sec_related', 'related'));
 
     const actions = el('div', { class: 'lit-bar' });
     actions.appendChild(el('button', {
@@ -1381,7 +1384,7 @@
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file') + '<span class="lit-btn-lbl">' + t('item_add_doc') + '</span>', onclick: function () { pickDocument(function (doc) { add('document', doc.id, pageExtra(doc)); }); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), 'aria-label': t('item_add_image'), html: ico('image') + '<span class="lit-btn-lbl">' + t('item_add_image') + '</span>', onclick: function () { pickImage(function (ref) { add('image', ref); }); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload') + '<span class="lit-btn-lbl">' + t('item_upload_image') + '</span>', onclick: function () { addUploadedImage(node, 0); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes') + '<span class="lit-btn-lbl">' + t('item_add_citation') + '</span>', onclick: function () { if (state.sources.length) add('citation', state.sources[0].id); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes') + '<span class="lit-btn-lbl">' + t('item_add_citation') + '</span>', onclick: function () { pickCitation(function (src) { add('citation', src.id); }); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('item_add_sub') + '</span>', onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
       box.appendChild(addbar);
     }
@@ -1593,11 +1596,7 @@
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload'), onclick: function () { addUploadedImage(node, index + 1); } }));
     actions.appendChild(el('button', {
       class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes'),
-      onclick: function () {
-        if (!state.sources.length) return;
-        const src = state.sources[0];
-        addAfterCitation(node, index, src);
-      }
+      onclick: function () { pickCitation(function (src) { addAfterCitation(node, index, src); }); }
     }));
     actions.appendChild(el('button', {
       class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus'),
@@ -1835,6 +1834,62 @@
     buildEntries(); drawRows();
     dlg.showModal();
     q.focus();
+  }
+
+  /** Zitat auswaehlen (runde 33): NUR aus der Literaturliste des Projekts
+   *  (hinzugefuegte Quellen) - Suche statt Dropdown, max. 3 Treffer, je
+   *  angezeigt wie im Quellenverzeichnis (Nummer + formatierter Eintrag). */
+  function pickCitation(onPick) {
+    const dlg = document.getElementById('lit-dialog');
+    clear(dlg);
+    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('cite_pick') }));
+    dlg.appendChild(el('p', { class: 'lit-hint', text: t('cite_pick_hint') }));
+    const bar = el('div', { class: 'lit-bar' });
+    const q = el('input', { class: 'lit-input lit-input--grow', type: 'search', placeholder: t('search_ph'), 'aria-label': t('search') });
+    bar.appendChild(q);
+    dlg.appendChild(bar);
+    const list = el('div', { class: 'lit-list lit-list--pick' });
+    dlg.appendChild(list);
+    /* Genau die Darstellung des Quellenverzeichnisses: dieselbe Liste,
+       dieselbe Reihenfolge (alpha/manuell), dieselben Nummern. */
+    const p = state.project;
+    const included = ((p.literature_list && p.literature_list.included_sources) || [])
+      .map(function (id) { return sourcesById()[id]; }).filter(Boolean);
+    const entries = F.bibliographyList(included, state.profile || defaultProfile(), {
+      sort: p.literature_list && p.literature_list.manual_order ? 'manual' : 'alpha',
+      manual_order: p.literature_list && p.literature_list.manual_order,
+      enumeration_style: p.enumeration_style
+    });
+    const draw = function () {
+      clear(list);
+      if (!entries.length) { list.appendChild(el('p', { class: 'lit-empty', text: t('cite_none') })); return; }
+      const needle = q.value.trim().toLowerCase();
+      let shown = entries;
+      if (needle) {
+        shown = entries.filter(function (e) {
+          const s = e.source;
+          const hay = [s.title, s.year, s.doi, s.isbn, s.container_title, s.publisher, e.text,
+            (s.authors || []).map(function (a) { return a.family + ' ' + a.given; }).join(' ')
+          ].filter(Boolean).join(' ').toLowerCase();
+          return hay.indexOf(needle) >= 0;
+        });
+      }
+      if (!shown.length) { list.appendChild(el('p', { class: 'lit-empty', text: t('no_results') })); return; }
+      shown.slice(0, 3).forEach(function (e) {
+        const row = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
+        row.appendChild(el('span', { class: 'lit-row-main', text: e.label + ' ' + e.text }));
+        row.addEventListener('click', function () { dlg.close(); onPick(e.source); });
+        list.appendChild(row);
+      });
+    };
+    q.addEventListener('input', draw);
+    if (!dlg._litBackdrop) {
+      dlg._litBackdrop = true;
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    }
+    dlg.showModal();
+    q.focus();
+    draw();
   }
 
   /* ------------------------ Unzugewiesene Elemente ------------------------ */
