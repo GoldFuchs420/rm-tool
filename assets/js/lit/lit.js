@@ -198,6 +198,25 @@
     return hit || state.profiles[0] || ST.getBuiltin('apa-7');
   }
 
+  /** Standard-Zitierstil (runde 31): im Stile-Tab aktivierbar, gilt fuer die
+   *  Zitat-Anzeige in den Quellenzeilen. Ohne Wahl gilt der erste gefundene
+   *  Profil bzw. APA 7. */
+  function defaultProfileName() {
+    try { return window.localStorage.getItem('rmx.lit.defaultStyle') || ''; }
+    catch (e) { return ''; }
+  }
+  function setDefaultProfileName(name) {
+    try {
+      if (name) window.localStorage.setItem('rmx.lit.defaultStyle', name);
+      else window.localStorage.removeItem('rmx.lit.defaultStyle');
+    } catch (e) { /* private mode */ }
+  }
+  function defaultProfile() {
+    const name = defaultProfileName();
+    const hit = name && state.profiles.filter(function (p) { return p.name === name; })[0];
+    return hit || state.profiles[0] || ST.getBuiltin('apa-7');
+  }
+
   /** Statuspruefung der Dokument-Referenzen live am Geraet (4.1). */
   async function refreshStatus() {
     const project = state.project;
@@ -256,6 +275,18 @@
   }
 
   async function deviceHas(uuid) { return !!(await deviceIndex())[uuid]; }
+
+  /** Servererreichbarkeit (runde 31): kurze Cache-Phase, damit nicht jede
+   *  Zeile einen eigenen Fehlversuch startet. Fehlgeschlagene Baum-Laeufe
+   *  setzen den Cache nicht - ein spaeterer Versuch bleibt moeglich. */
+  const _srvOnline = { at: 0, ok: false };
+  async function serverOnline() {
+    if (Date.now() - _srvOnline.at < 60000) return _srvOnline.ok;
+    try { await deviceIndex(); _srvOnline.ok = true; }
+    catch (e) { _srvOnline.ok = false; }
+    _srvOnline.at = Date.now();
+    return _srvOnline.ok;
+  }
   async function folderOf(uuid) {
     const idx = await deviceIndex();
     const p = idx[uuid];
@@ -328,9 +359,6 @@
   /* ============================= Quellen ============================= */
 
   function renderSources(body) {
-    if (!state.srcType) state.srcType = 'all';
-    if (!state.srcSort) state.srcSort = 'added';
-
     /* Editor-Modus (runde 27): beim Bearbeiten/Anlegen nur den aktuellen
        Eintrag zeigen - Suche, Filter und Liste bleiben ausgeblendet.
        Schliessen (Speichern/Abbrechen) kehrt zur Liste zurueck. */
@@ -353,45 +381,14 @@
     searchWrap.appendChild(search);
     body.appendChild(searchWrap);
 
-    /* Filter wie im Dateimanager, zugeschnitten: Typ + Sortierung (ark-Design). */
-    const filters = el('div', { class: 'lit-filters' });
-    const mkSel = function (options, value, onSet, aria) {
-      const wrap = el('div', { class: 'ark-select' });
-      const sel = el('select', { 'aria-label': aria });
-      options.forEach(function (o) {
-        const op = document.createElement('option');
-        op.value = o.value; op.textContent = o.label;
-        if (o.value === value) op.selected = true;
-        sel.appendChild(op);
-      });
-      sel.addEventListener('change', function () { onSet(sel.value); renderSourceList(); });
-      wrap.appendChild(sel);
-      return wrap;
-    };
-    filters.appendChild(mkSel([
-      { value: 'all', label: t('src_type_all') },
-      { value: 'article', label: t('src_type_article') },
-      { value: 'book', label: t('src_type_book') }
-    ], state.srcType, function (v) { state.srcType = v; }, t('src_filter_type')));
-    filters.appendChild(mkSel([
-      { value: 'added', label: t('src_sort_added') },
-      { value: 'year_desc', label: t('src_sort_year_desc') },
-      { value: 'year_asc', label: t('src_sort_year_asc') },
-      { value: 'title', label: t('src_sort_title') }
-    ], state.srcSort, function (v) { state.srcSort = v; }, t('src_filter_sort')));
-    body.appendChild(filters);
-
+    /* Neue Eintraege (runde 31): Die DOI/ISBN/URL-Suche ist in den Editor
+       gewandert (ganz oben) - hier bleiben nur die zwei Einstiege, die
+       wirklich einen neuen Datensatz erzeugen. */
     const bar = el('div', { class: 'lit-bar' });
-    const input = el('input', { class: 'lit-input lit-input--grow', placeholder: t('src_search_ph') });
-    const fetchBtn = el('button', { class: 'lit-btn', text: t('src_fetch'), onclick: function () { fetchMetadata(input.value); } });
     const manualBtn = el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_manual'), onclick: function () { state.editorSource = DT.blankSource(); render(); } });
     const devBtn = el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_from_device'), title: t('src_from_device'), onclick: function () { pickDocument(function (doc) { addDeviceSource(doc.id); }); } });
-    bar.appendChild(input); bar.appendChild(fetchBtn); bar.appendChild(manualBtn); bar.appendChild(devBtn);
+    bar.appendChild(manualBtn); bar.appendChild(devBtn);
     body.appendChild(bar);
-    const suggestBox = el('div', { class: 'lit-suggest' });
-    suggestBox.setAttribute('style', 'display:none');
-    body.appendChild(suggestBox);
-    wireSuggestions(input, suggestBox);
 
     body.appendChild(el('div', { id: 'lit-source-list' }));
     renderSourceList();
@@ -410,10 +407,6 @@
       ].filter(Boolean).join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
     });
-    if (state.srcType && state.srcType !== 'all') filtered = filtered.filter(function (s) { return s.type === state.srcType; });
-    if (state.srcSort === 'year_desc') filtered.sort(function (a, b) { return (b.year || 0) - (a.year || 0); });
-    else if (state.srcSort === 'year_asc') filtered.sort(function (a, b) { return (a.year || 0) - (b.year || 0); });
-    else if (state.srcSort === 'title') filtered.sort(function (a, b) { return String(a.title || '').localeCompare(String(b.title || '')); });
     if (!state.sources.length) {
       host.appendChild(el('p', { class: 'lit-empty', text: t('src_empty') }));
     } else if (!filtered.length) {
@@ -475,7 +468,7 @@
       const row = el('div', { class: 'lit-row' });
       row.appendChild(el('span', { class: 'lit-row-main', text: (idx[s.pdf_doc_id] || s.pdf_doc_name || s.pdf_doc_id) + (idx[s.pdf_doc_id] ? '' : ' (' + t('status_missing') + ')') }));
       row.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x') + '<span>' + t('src_unassign') + '</span>',
+        class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x') + '<span class="lit-btn-lbl">' + t('src_unassign') + '</span>',
         onclick: async function () {
           s.pdf_doc_id = null; s.pdf_doc_name = null;
           await S.writeFile(S.sourcePath(s.id), s);
@@ -491,7 +484,7 @@
       const row = el('div', { class: 'lit-row' });
       row.appendChild(el('span', { class: 'lit-row-main', text: m.path }));
       row.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm', html: ico('check') + '<span>' + t('src_assign') + '</span>',
+        class: 'lit-btn lit-btn--sm', html: ico('check') + '<span class="lit-btn-lbl">' + t('src_assign') + '</span>',
         onclick: async function () {
           s.pdf_doc_id = m.id; s.pdf_doc_name = m.name;
           await S.writeFile(S.sourcePath(s.id), s);
@@ -557,28 +550,22 @@
     });
   }
 
+  /** Eine Quellenzeile (runde 31): alles liegt im Container der Zeile,
+   *  ohne Ueberlappungen - oben Titel + Aktionen, darunter die Zitate im
+   *  Standard-Stil (In-Text | Literaturverzeichnis), darunter die
+   *  Geraete-Box (Titel am oberen Rand, volle Breite) und ganz unten der
+   *  klickbare DOI/Link. */
   function renderSourceRow(s) {
+    const prof = defaultProfile();
     const label = s.authors && s.authors.length
-      ? F.namesBibliography(s.authors, state.profiles[0] || ST.getBuiltin('apa-7'), 'apa')
+      ? F.namesBibliography(s.authors, prof, 'apa')
       : F.shortTitle(s);
-    const row = el('div', { class: 'lit-row' });
-    row.appendChild(el('span', { class: 'lit-row-main', text: (label ? label + ' ' : '') + (s.year ? '(' + s.year + ')' : '') }));
-    row.appendChild(el('span', { class: 'lit-row-sub', text: (s.doi ? 'DOI ' + s.doi : s.isbn ? 'ISBN ' + s.isbn : s.url || '') }));
-    /* Gegenpruefung auf dem Geraet: Badge + Klick oeffnet Zuweisung. */
-    const dev = el('button', {
-      type: 'button', class: 'lit-btn lit-btn--sm lit-dev', title: t('src_assign'),
-      onclick: function () { openAssignDialog(s); }
-    });
-    dev.innerHTML = ico('search') + '<span>' + t('dev_checking') + '</span>';
-    sourceDeviceState(s).then(function (st) {
-      if (st.onDevice) {
-        dev.innerHTML = ico('check') + '<span>' + (s.pdf_doc_id ? (st.path ? String(st.path).split('/').pop() : (s.pdf_doc_name || t('src_dev_ok'))) : t('src_dev_found', { n: st.matches.length }));
-        dev.classList.add('lit-dev--ok');
-      } else {
-        dev.innerHTML = ico('x') + '<span>' + t('src_dev_missing') + '</span>';
-      }
-    }).catch(function () { dev.innerHTML = ico('x') + '<span>' + t('src_dev_missing') + '</span>'; });
-    row.appendChild(dev);
+    const row = el('div', { class: 'lit-row lit-row--src' });
+    const main = el('div', { class: 'lit-row-main' });
+
+    /* Kopf: Titel + Aktionen (Bearbeiten/Loeschen) in einer Zeile. */
+    const top = el('div', { class: 'lit-row-top' });
+    top.appendChild(el('span', { class: 'lit-row-title', text: (label ? label + ' ' : '') + (s.year ? '(' + s.year + ')' : '') }));
     const actions = el('span', { class: 'lit-row-actions' });
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', html: ico('edit'), title: t('src_edit'), 'aria-label': t('src_edit'), onclick: function () { state.editorSource = JSON.parse(JSON.stringify(s)); render(); } }));
     actions.appendChild(el('button', {
@@ -595,7 +582,55 @@
         render();
       }
     }));
-    row.appendChild(actions);
+    top.appendChild(actions);
+    main.appendChild(top);
+
+    /* Zitate im Standard-Stil: In-Text | Literaturverzeichnis. */
+    const cite = el('div', { class: 'lit-row-cite' });
+    cite.appendChild(el('span', { class: 'lit-cite-part', text: F.inText(s, prof) }));
+    cite.appendChild(el('span', { class: 'lit-cite-sep', text: '|' }));
+    cite.appendChild(el('span', { class: 'lit-cite-part', text: F.bibliography(s, prof) }));
+    main.appendChild(cite);
+
+    /* Gegenpruefung auf dem Geraet: Box mit Titel am oberen Rand, volle
+       Breite, Klick oeffnet die Zuweisung. Gruen = zugewiesen gefunden,
+       grau = nichts gefunden, gestrichelt = Tablet nicht erreichbar. */
+    const dev = el('button', {
+      type: 'button', class: 'lit-devbox', title: t('src_assign'), 'aria-label': t('src_assign'),
+      onclick: function () { openAssignDialog(s); }
+    });
+    const devTitle = el('span', { class: 'lit-devbox-title', text: t('dev_checking') });
+    const devBody = el('span', { class: 'lit-devbox-body' });
+    dev.appendChild(devTitle);
+    dev.appendChild(devBody);
+    sourceDeviceState(s).then(function (st) {
+      if (!dev.isConnected) return;
+      if (st.onDevice) {
+        devTitle.textContent = s.pdf_doc_id ? (st.path ? String(st.path).split('/').pop() : (s.pdf_doc_name || t('src_dev_ok'))) : t('src_dev_found', { n: st.matches.length });
+        devBody.textContent = t('src_dev_ok');
+        dev.classList.add('lit-devbox--ok');
+      } else {
+        devTitle.textContent = t('src_dev_missing');
+        devBody.textContent = st.matches && st.matches.length ? st.matches.map(function (m) { return m.path; }).join(', ') : '';
+      }
+    }).catch(function () {
+      if (!dev.isConnected) return;
+      devTitle.textContent = t('dev_offline');
+      dev.classList.add('lit-devbox--off');
+    });
+    main.appendChild(dev);
+
+    /* DOI/Link klickbar, ganz unten (runde 31): braun, fett, unterstrichen,
+       Pfeil wie in der Serverliste - kein Kopieren. */
+    const href = s.doi ? 'https://doi.org/' + s.doi : (s.url || null);
+    if (href) {
+      const link = el('a', { class: 'lit-srclink', href: href, target: '_blank', rel: 'noopener', title: href });
+      link.appendChild(el('span', { class: 'lit-srclink-text', text: s.doi ? 'DOI: ' + s.doi : s.url }));
+      link.appendChild(el('span', { class: 'lit-linkarrow', text: '\u2197', 'aria-hidden': 'true' }));
+      main.appendChild(link);
+    }
+
+    row.appendChild(main);
     return row;
   }
   R.normTitle = normTitle;
@@ -700,6 +735,23 @@
   function renderSourceEditor() {
     const s = state.editorSource;
     const box = el('div', { class: 'lit-editor' });
+
+    /* DOI/ISBN/URL-Suche ganz oben (runde 31): Metadaten werden hier
+       geladen und direkt in die Felder uebernommen - die Liste selbst
+       bleibt frei von Such-Eingaben. */
+    const metaBox = el('div', { class: 'lit-metafetch' });
+    metaBox.appendChild(el('span', { class: 'lit-field-label', text: t('src_search_ph') }));
+    const metaRow = el('div', { class: 'lit-bar' });
+    const metaInput = el('input', { class: 'lit-input lit-input--grow', placeholder: t('src_search_ph'), 'aria-label': t('src_search_ph') });
+    metaRow.appendChild(metaInput);
+    metaRow.appendChild(el('button', { class: 'lit-btn', text: t('src_fetch'), onclick: function () { fetchMetadata(metaInput.value); } }));
+    metaBox.appendChild(metaRow);
+    const suggestBox = el('div', { class: 'lit-suggest' });
+    suggestBox.setAttribute('style', 'display:none');
+    metaBox.appendChild(suggestBox);
+    wireSuggestions(metaInput, suggestBox);
+    box.appendChild(metaBox);
+
     const field = function (labelKey, key, ph) {
       const wrap = el('label', { class: 'lit-field' });
       wrap.appendChild(el('span', { class: 'lit-field-label', text: t(labelKey) }));
@@ -780,18 +832,26 @@
       list.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
       const bar = el('div', { class: 'lit-bar' });
       bar.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm', html: ico('search') + '<span>' + t('src_pick_doc') + '</span>',
+        class: 'lit-btn lit-btn--sm', html: ico('search') + '<span class="lit-btn-lbl">' + t('src_pick_doc') + '</span>',
         title: t('pick_doc'), 'aria-label': t('pick_doc'),
         onclick: function () { pickDocument(function (doc) { applyDoc(kind, doc.id); }); }
       }));
       sec.appendChild(list);
       sec.appendChild(bar);
       (async function () {
+        /* Ohne Serververbindung (runde 31): klar sagen, dass Zuweisung und
+           Gegenpruefung gerade nicht moeglich sind - Bearbeiten bleibt
+           trotzdem voll nutzbar. */
         let idx = {};
-        try { idx = await deviceIndex(); } catch (e) { idx = {}; }
+        let offline = !(await serverOnline());
+        if (!offline) { try { idx = await deviceIndex(); } catch (e) { offline = true; } }
         const cur = kind === 'full' ? s.pdf_doc_id : kind === 'abstract' ? s.abstract_doc_id : null;
         const curName = kind === 'full' ? s.pdf_doc_name : kind === 'abstract' ? s.abstract_doc_name : null;
         clear(list);
+        if (offline && !cur && kind !== 'related') {
+          list.appendChild(el('p', { class: 'lit-hint', text: t('dev_offline') }));
+          return;
+        }
         const rows = kind === 'related' ? (s.related || []).slice() : (cur ? [{ id: cur, name: curName }] : []);
         rows.forEach(function (r) {
           const missing = !idx[r.id];
@@ -952,17 +1012,87 @@
     const head = el('div', { class: 'lit-bar' });
     head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: '\u2190 ' + t('tab_projects'), onclick: function () { state.project = null; render(); } }));
     head.appendChild(el('span', { class: 'lit-flex' }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('undo') + '<span>' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('redo') + '<span>' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('undo') + '<span class="lit-btn-lbl">' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('redo') + '<span class="lit-btn-lbl">' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
     body.appendChild(head);
 
     body.appendChild(renderConsistency());
     body.appendChild(renderIssues());
     body.appendChild(renderSettings());
+    /* Vorschau (runde 31): Titelblatt und Gliederung stehen vor dem Text,
+       das fertige Quellenverzeichnis hinter der Literaturliste - wie im
+       spaeteren Export. */
+    if (state.view === 'preview') {
+      body.appendChild(renderTitlePagePreview(p));
+      body.appendChild(renderTocPreview(p));
+    }
     body.appendChild(renderOutline());
     body.appendChild(renderPool());
     body.appendChild(renderLitList());
+    if (state.view === 'preview') body.appendChild(renderBibliographyPreview(p));
     body.appendChild(renderExportBar());
+  }
+
+  /* Papier-Ansichten der Vorschau (runde 31): weisser Grund als Kontrast,
+     nur fuer das Dokument - Titelseite, Gliederung und Quellenverzeichnis
+     zeigen, was der Export spaeter erzeugt. */
+  function renderTitlePagePreview(p) {
+    const tp = p.titlepage && p.titlepage.fields ? p.titlepage.fields : {};
+    const page = el('div', { class: 'lit-paper lit-paper--title' });
+    if (tp.title) page.appendChild(el('div', { class: 'lit-paper-title', text: tp.title }));
+    else page.appendChild(el('div', { class: 'lit-paper-title', text: p.title }));
+    if (tp.author) page.appendChild(el('p', { class: 'lit-paper-line', text: tp.author }));
+    if (tp.course) page.appendChild(el('p', { class: 'lit-paper-line', text: tp.course }));
+    if (tp.advisor) page.appendChild(el('p', { class: 'lit-paper-line', text: tp.advisor }));
+    if (tp.date) page.appendChild(el('p', { class: 'lit-paper-line', text: tp.date }));
+    return page;
+  }
+  /** Kapitel in Baum-Reihenfolge (ueber die subchapter-Verweise). */
+  function tocEntries(p) {
+    const out = [];
+    const visit = function (nodeId, depth) {
+      const node = PR.findNode(p, nodeId);
+      if (!node) return;
+      (node.items || []).forEach(function (it) {
+        if (it.type !== 'subchapter' || !it.ref) return;
+        const child = PR.findNode(p, it.ref);
+        if (!child) return;
+        out.push({ title: child.title || '', level: depth });
+        visit(it.ref, depth + 1);
+      });
+    };
+    visit(PR.ROOT_ID, 1);
+    return out;
+  }
+  function renderTocPreview(p) {
+    const page = el('div', { class: 'lit-paper' });
+    page.appendChild(el('h3', { class: 'lit-h3', text: t('toc_title') }));
+    const entries = tocEntries(p);
+    if (!entries.length) {
+      page.appendChild(el('p', { class: 'lit-empty', text: t('no_results') }));
+      return page;
+    }
+    entries.forEach(function (e) {
+      page.appendChild(el('p', { class: 'lit-toc-row', style: 'padding-left:' + ((e.level - 1) * 16) + 'px', text: e.title }));
+    });
+    return page;
+  }
+  function renderBibliographyPreview(p) {
+    const byId = sourcesById();
+    const included = ((p.literature_list && p.literature_list.included_sources) || [])
+      .map(function (id) { return byId[id]; }).filter(Boolean);
+    if (!included.length) return el('div', {});
+    const page = el('div', { class: 'lit-paper' });
+    page.appendChild(el('h3', { class: 'lit-h3', text: t('bib_title') }));
+    const entries = F.bibliographyList(included, state.profile || defaultProfile(), {
+      sort: p.literature_list.manual_order ? 'manual' : 'alpha',
+      manual_order: p.literature_list.manual_order,
+      enumeration_style: p.enumeration_style
+    });
+    entries.forEach(function (e) {
+      page.appendChild(el('p', { class: 'lit-bib-row', text: e.label + ' ' + e.text }));
+    });
+    return page;
   }
 
   function renderConsistency() {
@@ -1243,16 +1373,16 @@
     box.appendChild(list);
     if (!preview && nodeId !== PR.ROOT_ID && !node.items.length) {
       const addbar = el('div', { class: 'lit-bar lit-addbar' });
-      const add = function (type, ref) {
-        const item = PR.newItem(type, ref);
+      const add = function (type, ref, extra) {
+        const item = PR.newItem(type, ref, extra);
         recordAndRender('add_item', { node_id: node.id, item: item, order: 0 });
       };
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text') + '<span>' + t('item_add_text') + '</span>', onclick: function () { add('text'); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file') + '<span>' + t('item_add_doc') + '</span>', onclick: function () { pickDocument(function (doc) { add('document', doc.id); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), 'aria-label': t('item_add_image'), html: ico('image') + '<span>' + t('item_add_image') + '</span>', onclick: function () { pickImage(function (ref) { add('image', ref); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload') + '<span>' + t('item_upload_image') + '</span>', onclick: function () { addUploadedImage(node, 0); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes') + '<span>' + t('item_add_citation') + '</span>', onclick: function () { if (state.sources.length) add('citation', state.sources[0].id); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus') + '<span>' + t('item_add_sub') + '</span>', onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text') + '<span class="lit-btn-lbl">' + t('item_add_text') + '</span>', onclick: function () { add('text'); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file') + '<span class="lit-btn-lbl">' + t('item_add_doc') + '</span>', onclick: function () { pickDocument(function (doc) { add('document', doc.id, pageExtra(doc)); }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), 'aria-label': t('item_add_image'), html: ico('image') + '<span class="lit-btn-lbl">' + t('item_add_image') + '</span>', onclick: function () { pickImage(function (ref) { add('image', ref); }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload') + '<span class="lit-btn-lbl">' + t('item_upload_image') + '</span>', onclick: function () { addUploadedImage(node, 0); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes') + '<span class="lit-btn-lbl">' + t('item_add_citation') + '</span>', onclick: function () { if (state.sources.length) add('citation', state.sources[0].id); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('item_add_sub') + '</span>', onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
       box.appendChild(addbar);
     }
     return box;
@@ -1270,14 +1400,18 @@
     if (it.type === 'document') {
       const meta = project.documents[it.ref] || {};
       const st = it.status || 'ok';
-      label = (meta.label || it.ref || '') + ' [' + t('status_' + st) + ']';
+      label = (meta.label || it.ref || '') + ' [' + t('status_' + st) + ']' + docRangeLabel(it);
       wrap.classList.add(st === 'missing' ? 'lit-item--missing' : st === 'moved' ? 'lit-item--moved' : 'lit-item--ok');
-      /* Inline-Vorschau (runde 29): erste Seite des Dokuments, wie die
-         PDF-Vorschau im Dateimanager. */
+      /* Inline-Vorschau (runde 29/32): nur die gewaehlten Seiten des
+         Dokuments, wie die PDF-Vorschau im Dateimanager. */
       const prev = el('div', { class: 'lit-docprev' });
       prev.appendChild(el('span', { class: 'rmx-spinner' }));
       wrap.appendChild(prev);
-      renderDocPreview(prev, it.ref);
+      renderDocPreview(prev, it);
+      /* Seitenbereich direkt am Item pflegen (runde 32): leer = ganzes
+         Dokument; dieselbe Datei kann mehrfach mit anderen Bereichen
+         referenziert werden. */
+      if (!preview) wrap.appendChild(pageRangeFields(it));
     } else if (it.type === 'image') {
       const meta = project.images[it.ref] || {};
       if (meta.data) {
@@ -1359,9 +1493,11 @@
     return path || [];
   }
 
-  /** Inline-Dokumentvorschau (runde 29): erste Seite des Geraete-Dokuments
-   *  als Canvas - derselbe pdfview-Wrapper, den der Dateimanager fuer die
-   *  PDF-Vorschau nutzt. Das PDF wird pro UUID nur einmal geladen. */
+  /** Inline-Dokumentvorschau (runde 29, erweitert in runde 31): ALLE Seiten
+   *  des Geraete-Dokuments, gerendert wie im Dateimanager (pdfview-Wrapper,
+   *  lazy ueber IntersectionObserver). Papier-Stil: weisser Grund als
+   *  Kontrast, nur fuer das Dokument. Das PDF wird pro UUID nur einmal
+   *  geladen. */
   const docPreviewBlobs = {};
   function loadPdfview() {
     if (window.RMX.pdfview) return Promise.resolve();
@@ -1374,18 +1510,71 @@
       document.head.appendChild(s);
     });
   }
-  function renderDocPreview(host, uuid) {
+  const docPreviewViews = {};
+
+  /** Extra-Objekt aus der Dokumentauswahl: Seitenbereich nur, wenn der
+   *  Nutzer einen angegeben hat (runde 32). */
+  function pageExtra(doc) {
+    if (!doc || !doc.page_from && !doc.page_to) return null;
+    return { page_from: doc.page_from || 1, page_to: doc.page_to || doc.page_from };
+  }
+
+  /** Lesbarer Seitenzusatz, z. B. " [S. 3–5]" - nur wenn ein Bereich
+   *  gesetzt ist (runde 32). */
+  function docRangeLabel(it) {
+    if (!it || !it.page_from && !it.page_to) return '';
+    const from = it.page_from || 1;
+    const to = it.page_to || from;
+    return ' [' + t('page_range_short', { from: from, to: to }) + ']';
+  }
+  /** von/bis-Felder fuer den Seitenbereich eines Dokument-Items. */
+  function pageRangeFields(it) {
+    const box = el('div', { class: 'lit-pagefields' });
+    const mk = function (labelKey, val) {
+      const inp = el('input', {
+        class: 'lit-input lit-input--sm lit-pageinp', type: 'number', min: '1',
+        value: val == null ? '' : String(val),
+        placeholder: t(labelKey), 'aria-label': t(labelKey)
+      });
+      return inp;
+    };
+    const fromInp = mk('page_from', it.page_from);
+    const toInp = mk('page_to', it.page_to);
+    const apply = function () {
+      const rawFrom = fromInp.value.trim();
+      const rawTo = toInp.value.trim();
+      if (!rawFrom && !rawTo) {
+        it.page_from = null; it.page_to = null;
+        saveProject(); render();
+        return;
+      }
+      const from = parseInt(rawFrom || '1', 10);
+      const to = parseInt(rawTo || rawFrom, 10);
+      if (!from || !to || from < 1 || to < from) { toast(t('page_bad')); return; }
+      it.page_from = from; it.page_to = to;
+      saveProject(); render();
+    };
+    fromInp.addEventListener('change', apply);
+    toInp.addEventListener('change', apply);
+    box.appendChild(fromInp);
+    box.appendChild(el('span', { class: 'lit-pagefields-dash', text: '\u2013', 'aria-hidden': 'true' }));
+    box.appendChild(toInp);
+    return box;
+  }
+
+  function renderDocPreview(host, it) {
+    const uuid = it && it.ref;
     if (!uuid || !window.RMX || !window.RMX.api) { host.innerHTML = ''; return; }
     loadPdfview().then(function () {
       if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
       return docPreviewBlobs[uuid];
     }).then(function (blob) {
-      return window.RMX.pdfview.firstPageCanvas(blob, 180);
-    }).then(function (canvas) {
-      if (!host.isConnected) return;
-      canvas.className = 'lit-docprev-img';
+      if (!host.isConnected) return null;
       host.innerHTML = '';
-      host.appendChild(canvas);
+      /* Seitenbereich (runde 32): nur die gewaehlten Seiten rendern. */
+      return window.RMX.pdfview.show(host, blob, { from: it.page_from, to: it.page_to });
+    }).then(function (view) {
+      if (view) docPreviewViews[uuid] = view;
     }).catch(function () {
       if (host.isConnected) host.innerHTML = '';   /* offline/fehlt: still */
     });
@@ -1394,12 +1583,12 @@
   function appendItemButtons(wrap, node, it, index) {
     if (it.type === 'subchapter' || state.view === 'preview') return;
     const actions = el('span', { class: 'lit-row-actions' });
-    const addAfter = function (type, ref) {
-      const item = PR.newItem(type, ref);
+    const addAfter = function (type, ref, extra) {
+      const item = PR.newItem(type, ref, extra);
       recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
     };
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text'), onclick: function () { addAfter('text'); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id); }); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id, pageExtra(doc)); }); } }));
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), 'aria-label': t('item_add_image'), html: ico('image'), onclick: function () { pickImage(function (ref) { addAfter('image', ref); }); } }));
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload'), onclick: function () { addUploadedImage(node, index + 1); } }));
     actions.appendChild(el('button', {
@@ -1444,25 +1633,52 @@
     });
     inp.click();
   }
+  /* Verlustfreie Uebernahme (runde 31): kleine PNG/JPEG-Dateien wandern
+     byte-genau als Data-URL ins Projekt (FileReader, ohne Neukodierung).
+     Nur uebergrosse Bilder werden verkleinert - PNG bleibt PNG (mit
+     Transparenz, PDF-Export kann beides einbetten), Fotos bleiben JPEG in
+     hoher Qualitaet. Fremdformate (WebP/GIF/SVG) werden fuer den PDF-Export
+     nach JPEG (weisser Grund) bzw. PNG konvertiert. */
+  const IMG_MAX_DIM = 2000;      // laengste Kante fuer den Durchlauf
+  const IMG_MAX_BYTES = 500000;  // und max. Dateigroesse (Speicher-Schutz)
   function shrinkImage(file, cb) {
+    const type = String(file.type || '').toLowerCase();
+    const direct = (type === 'image/png' || type === 'image/jpeg') && file.size <= IMG_MAX_BYTES;
     const url = URL.createObjectURL(file);
     const img = new Image();
+    const readDirect = function () {
+      const fr = new FileReader();
+      fr.onload = function () { cb(String(fr.result)); };
+      fr.onerror = function () { cb(null); };
+      fr.readAsDataURL(file);
+    };
     img.onload = function () {
       try {
-        const MAX = 1200;
-        const scale = Math.min(1, MAX / Math.max(img.width || 1, img.height || 1));
+        const w = img.width || 1, h = img.height || 1;
+        /* Verlustfrei: im Rahmen von Groesse und Kantenlaenge wird die
+           Originaldatei 1:1 uebernommen. */
+        if (direct && Math.max(w, h) <= IMG_MAX_DIM) {
+          URL.revokeObjectURL(url);
+          readDirect();
+          return;
+        }
+        const MAX = IMG_MAX_DIM;
+        const scale = Math.min(1, MAX / Math.max(w, h));
         const cv = document.createElement('canvas');
-        cv.width = Math.max(1, Math.round((img.width || 1) * scale));
-        cv.height = Math.max(1, Math.round((img.height || 1) * scale));
+        cv.width = Math.max(1, Math.round(w * scale));
+        cv.height = Math.max(1, Math.round(h * scale));
         const ctx = cv.getContext('2d');
-        /* Weisser Grund (runde 30): transparente PNG-Flaechen wuerden im
-           JPEG schwarz; JPEG spart ausserdem einen Grossteil der Groesse
-           (Data-URLs leben im Projekt-Speicher). */
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(0, 0, cv.width, cv.height);
+        const keepAlpha = type === 'image/png' || type === 'image/gif';
+        /* Weisser Grund fuer alles, was JPEG wird: transparente Flaechen
+           wuerden sonst schwarz. PNG-Behandlung behaelt Transparenz. */
+        if (!keepAlpha) {
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+        }
         ctx.drawImage(img, 0, 0, cv.width, cv.height);
         URL.revokeObjectURL(url);
-        cb(cv.toDataURL('image/jpeg', 0.82));
+        if (keepAlpha) cb(cv.toDataURL('image/png'));
+        else cb(cv.toDataURL('image/jpeg', 0.92));
       } catch (e) { URL.revokeObjectURL(url); cb(null); }
     };
     img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
@@ -1523,7 +1739,7 @@
     bar.appendChild(q);
     const list = el('div', { class: 'lit-list lit-list--pick' });
     const refresh = el('button', {
-      class: 'lit-btn lit-btn--sm', html: ico('undo') + '<span>' + t('pick_refresh') + '</span>',
+      class: 'lit-btn lit-btn--sm', html: ico('undo') + '<span class="lit-btn-lbl">' + t('pick_refresh') + '</span>',
       title: t('pick_refresh'), 'aria-label': t('pick_refresh'),
       onclick: async function () {
         clear(list);
@@ -1560,12 +1776,48 @@
       row.appendChild(el('span', { class: 'lit-row-sub', text: en.folder }));
       row.title = en.folder && en.folder !== '/' ? en.folder + '/' + en.name : en.name;
       row.addEventListener('click', function () {
-        dlg.close();
-        // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
-        // dann die UUID setzen — so wird der Status-Check nicht umgangen.
-        onCollect({ id: en.id });
+        /* Zweiter Schritt (runde 32): Seitenbereich waehlen - leer bedeutet
+           das ganze Dokument. Dieselbe Datei kann mehrfach mit unter-
+           schiedlichen Bereichen referenziert werden. */
+        showPageStep(en);
       });
       return row;
+    };
+    const showPageStep = function (en) {
+      clear(list);
+      const box = el('div', { class: 'lit-pages' });
+      box.appendChild(el('span', { class: 'lit-row-main', text: en.name }));
+      box.appendChild(el('p', { class: 'lit-hint', text: t('page_hint') }));
+      const row = el('div', { class: 'lit-bar' });
+      const fromInp = el('input', { class: 'lit-input lit-pageinp', type: 'number', min: '1', placeholder: t('page_from'), 'aria-label': t('page_from') });
+      const toInp = el('input', { class: 'lit-input lit-pageinp', type: 'number', min: '1', placeholder: t('page_to'), 'aria-label': t('page_to') });
+      row.appendChild(fromInp);
+      row.appendChild(el('span', { class: 'lit-pagefields-dash', text: '\u2013', 'aria-hidden': 'true' }));
+      row.appendChild(toInp);
+      row.appendChild(el('button', {
+        class: 'lit-btn lit-btn--primary', text: t('lit_add'),
+        onclick: function () {
+          const rawFrom = fromInp.value.trim();
+          const rawTo = toInp.value.trim();
+          let pageFrom = null, pageTo = null;
+          if (rawFrom || rawTo) {
+            pageFrom = parseInt(rawFrom || '1', 10);
+            pageTo = parseInt(rawTo || rawFrom, 10);
+            if (!pageFrom || !pageTo || pageFrom < 1 || pageTo < pageFrom) {
+              toast(t('page_bad'));
+              return;
+            }
+          }
+          dlg.close();
+          // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
+          // dann die UUID setzen — so wird der Status-Check nicht umgangen.
+          onCollect({ id: en.id, page_from: pageFrom, page_to: pageTo });
+        }
+      }));
+      box.appendChild(row);
+      box.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { drawRows(); } }));
+      list.appendChild(box);
+      fromInp.focus();
     };
     const drawRows = function () {
       clear(list);
@@ -1720,7 +1972,7 @@
     const box = el('div', { class: 'lit-bar' });
     box.appendChild(el('p', { class: 'lit-hint lit-hint--bar', text: ht('hint_export') }));
     box.appendChild(el('button', {
-      class: 'lit-btn', html: ico('file') + '<span>' + t('export_md') + '</span>',
+      class: 'lit-btn', html: ico('file') + '<span class="lit-btn-lbl">' + t('export_md') + '</span>',
       onclick: function () {
         if (blockOnError()) return;
         const md = EX.toMarkdown(p, state.sources, state.profile);
@@ -1729,7 +1981,7 @@
       }
     }));
     box.appendChild(el('button', {
-      class: 'lit-btn', html: ico('download') + '<span>' + t('export_pdf') + '</span>',
+      class: 'lit-btn', html: ico('download') + '<span class="lit-btn-lbl">' + t('export_pdf') + '</span>',
       onclick: async function () {
         if (blockOnError()) return;
         try {
@@ -1749,7 +2001,7 @@
     /* PDF direkt auf das reMarkable uebertragen (dieselbe Erzeugung wie
        export_pdf, nur Upload statt Download). */
     box.appendChild(el('button', {
-      class: 'lit-btn', html: ico('upload') + '<span>' + t('export_rm') + '</span>',
+      class: 'lit-btn', html: ico('upload') + '<span class="lit-btn-lbl">' + t('export_rm') + '</span>',
       onclick: async function () {
         if (blockOnError()) return;
         if (document.body.classList.contains('rmx-nosrv')) { toast(t('lit_no_server')); return; }
@@ -1810,9 +2062,21 @@
 
     state.profiles.forEach(function (p) {
       const row = el('div', { class: 'lit-row' });
-      row.appendChild(el('span', { class: 'lit-row-main', text: p.name + (p.version ? ' \u00B7 ' + p.version : '') }));
+      const main = el('span', { class: 'lit-row-main', text: p.name + (p.version ? ' \u00B7 ' + p.version : '') });
+      /* Standard-Stil (runde 31): ist ein Profil aktiviert, traegt es die
+         Kennzeichnung und die Aktion entfaellt. */
+      if (defaultProfileName() && defaultProfileName() === p.name) {
+        main.appendChild(el('span', { class: 'lit-chip lit-chip--def', text: t('style_is_default') }));
+      }
+      row.appendChild(main);
       row.appendChild(el('span', { class: 'lit-row-sub', text: p.built_in ? t('style_builtin') : t('style_custom') }));
       const actions = el('span', { class: 'lit-row-actions' });
+      if (defaultProfileName() !== p.name) {
+        actions.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm', text: t('style_default'),
+          onclick: function () { setDefaultProfileName(p.name); render(); }
+        }));
+      }
       actions.appendChild(el('button', {
         class: 'lit-btn lit-btn--sm', text: t('src_edit'),
         onclick: function () { state.editorProfile = JSON.parse(JSON.stringify(p)); render(); }

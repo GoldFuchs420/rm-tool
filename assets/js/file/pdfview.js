@@ -1,6 +1,8 @@
 /*
  * Thin wrapper around PDF.js (Apache-2.0, loaded on demand):
- *   - show(container, blob)   minimal viewer: pages only, no browser toolbar
+ *   - show(container, blob, opts)   minimal viewer: pages only, no browser
+ *     toolbar; opts { from, to } limits the rendered page range (1-based,
+ *     inclusive) — used by the literature project for document excerpts
  *   - firstPageCanvas(blob, height) canvas with page 1
  */
 (function () {
@@ -23,20 +25,26 @@
     return lib.getDocument({ data: data, isEvalSupported: false, useSystemFonts: true, verbosity: 0 }).promise;
   }
 
-  /** Renders all pages lazily into `container`. Returns {destroy()}. */
-  async function show(container, blob) {
+  /** Renders pages lazily into `container`. opts { from, to } limits the
+   *  range (1-based, inclusive; empty = all pages). Returns {destroy()}. */
+  async function show(container, blob, opts) {
+    const o = opts || {};
     const doc = await open(blob);
     const first = await doc.getPage(1);
     const v1 = first.getViewport({ scale: 1 });
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const width = function () { return Math.max(200, container.clientWidth - 2); };
+    /* Seitenbereich (runde 31/32): von/bis inklusive, gegen die echte
+       Seitenzahl geklemmt - leere Werte bedeuten das ganze Dokument. */
+    const from = Math.max(1, Math.floor(Number(o.from)) || 1);
+    const to = Math.min(doc.numPages, Math.max(from, Math.floor(Number(o.to)) || doc.numPages));
     const pages = [];
     const frag = document.createDocumentFragment();
-    for (let i = 1; i <= doc.numPages; i++) {
+    for (let i = from; i <= to; i++) {
       const box = document.createElement('div');
       box.className = 'rmx-pv-page';
       box.style.aspectRatio = v1.width + ' / ' + v1.height;
-      box.dataset.n = String(i);
+      box.dataset.i = String(i - from);
       frag.appendChild(box);
       pages.push({ box: box, canvas: null, task: null, n: i });
     }
@@ -71,7 +79,8 @@
     }
     const io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {
-        const p = pages[parseInt(en.target.dataset.n, 10) - 1];
+        const p = pages[parseInt(en.target.dataset.i, 10)];
+        if (!p) return;
         p.visible = en.isIntersecting;
         if (en.isIntersecting) renderPage(p); else release(p);
       });

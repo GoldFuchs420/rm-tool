@@ -148,8 +148,10 @@
       } else if (blk.kind === 'doc') {
         const statusNote = blk.status === 'moved' ? ' (verschoben)' :
           blk.status === 'missing' ? ' (fehlt auf dem reMarkable)' : '';
+        const range = blk.item && (blk.item.page_from || blk.item.page_to)
+          ? ' (S. ' + (blk.item.page_from || 1) + '\u2013' + (blk.item.page_to || blk.item.page_from || 1) + ')' : '';
         out.push('');
-        out.push('*[Handschrift: ' + blk.text + statusNote + ']*');
+        out.push('*[Handschrift: ' + blk.text + range + statusNote + ']*');
         out.push('');
       } else if (blk.kind === 'ref') {
         out.push('*' + blk.text + '*');
@@ -339,7 +341,11 @@
             const bytes = new Uint8Array(await blob.arrayBuffer());
             const inner = await PDFLib.PDFDocument.load(bytes);
             const pages = await doc.embedPdf(inner);
-            for (let pi = 0; pi < pages.length; pi++) {
+            /* Seitenbereich (runde 32): von/bis inklusive - leer bedeutet
+               das ganze Dokument. */
+            const from = Math.max(1, Math.floor(Number(blk.item.page_from)) || 1);
+            const to = Math.min(pages.length, Math.floor(Number(blk.item.page_to)) || pages.length);
+            for (let pi = from - 1; pi <= to - 1; pi++) {
               newPage();
               const pw = pages[pi].width(), ph = pages[pi].height();
               const scale = Math.min((PAGE_W - MARGIN * 2) / pw, (PAGE_H - MARGIN * 2 - 20) / ph);
