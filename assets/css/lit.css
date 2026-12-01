@@ -414,13 +414,16 @@
 .lit-cite-part { overflow-wrap: anywhere; }
 .lit-cite-sep { font-weight: 700; color: rgba(0, 0, 0, .9); }
 
-/* Geraete-Box (ehem. gruener Badge, runde 31): volle Breite, das Label
-   sitzt als Titel am oberen Rand der Box, sauber umbruchgesichert. */
+/* Geraete-Box (ehem. gruener Badge, runde 31; Zustandsfarben runde 33):
+   volle Breite, das Label sitzt als Titel am oberen Rand der Box, sauber
+   umbruchgesichert.Braune Outline + blassbrauner Hintergrund, wenn das
+   Dokument auf dem Tablet liegt; ROT, wenn es fehlt (nur dann klickbar
+   fuer "PDF zuweisen"); gestrichelt ohne Tablet-Verbindung. */
 .lit-devbox {
   width: 100%; display: flex; flex-direction: column; gap: 4px;
   border: 1px solid rgba(0, 0, 0, .18); border-radius: 8px;
   background: #fff; padding: 6px 10px; margin: 0;
-  font: inherit; color: rgba(0, 0, 0, .6); text-align: left; cursor: pointer;
+  font: inherit; color: rgba(0, 0, 0, .6); text-align: left; cursor: default;
 }
 .lit-devbox-title {
   font-size: 12px; font-weight: 600; padding-bottom: 3px;
@@ -429,12 +432,17 @@
 }
 .lit-devbox-body { font-size: 12.5px; overflow-wrap: anywhere; }
 .lit-devbox--ok {
-  border-color: rgba(46, 158, 79, .45); color: #2e9e4f;
-  background: rgba(46, 158, 79, .06);
+  border-color: rgba(154, 106, 0, .55); color: #6e4a00;
+  background: rgba(154, 106, 0, .08);
 }
-.lit-devbox--ok .lit-devbox-title { border-bottom-color: rgba(46, 158, 79, .25); }
+.lit-devbox--ok .lit-devbox-title { border-bottom-color: rgba(154, 106, 0, .25); }
+.lit-devbox--miss {
+  border-color: rgba(218, 8, 16, .55); color: #b00610;
+  background: rgba(218, 8, 16, .05); cursor: pointer;
+}
+.lit-devbox--miss .lit-devbox-title { border-bottom-color: rgba(218, 8, 16, .25); }
+.lit-devbox--miss:hover { border-color: rgba(218, 8, 16, .85); }
 .lit-devbox--off { border-style: dashed; color: rgba(0, 0, 0, .45); }
-.lit-devbox:hover { border-color: rgba(0, 0, 0, .3); }
 
 /* DOI/Link ganz unten in der Zeile: braun, fett, unterstrichen, Pfeil wie
    in der Serverliste (kein Kopieren). */

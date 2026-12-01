@@ -71,9 +71,16 @@
     return hits;
   }
 
-  /** Metadaten aus dem HTML einer Website ziehen. */
+  /** Metadaten aus dem HTML einer Website ziehen.
+   *  CSP (runde 33): Inline-Event-Handler und Script-Elemente werden schon
+   *  im Rohtext entfernt, BEVOR das HTML geparst wird - so kann beim
+   *  Parsen (und bei jedem spaeteren Umgang mit den Knoten) nie ein
+   *  on*-Handler der fremden Seite ausgefuehrt werden. */
   function detectFromHtml(html, baseUrl) {
-    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const clean = String(html || '')
+      .replace(/<script\b[\s\S]*?<\/script\s*>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    const doc = new DOMParser().parseFromString(clean, 'text/html');
     const meta = function (names) {
       for (let i = 0; i < names.length; i++) {
         const el = doc.querySelector('meta[name="' + names[i] + '" i], meta[property="' + names[i] + '" i]');
