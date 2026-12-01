@@ -28,7 +28,7 @@ in der Optik von reMarkables eigenem Ark-Design.
   erscheint eine Auswahl (Standard: `citation_pdf_url`); ein einzelnes
   Dokument wird direkt übernommen. Sieht die Seite nach Paywall/Vollversion
   aus (Kaufen/Abonnieren/Einloggen-Hinweise), gibt es einen dezenten Hinweis
-  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung. Runde 25: **Vollversion** und **Abstract** sind zwei Dropdown-Slots — eindeutig erkennbare Downloads (z. B. `citation_pdf_url`, Abstract-Link) werden automatisch vorgeschlagen, bei Unsicherheit wählt der Nutzer (oder lädt über „Datei von diesem Gerät …“ eine PDF/EPUB hoch). Gesendet wird alles gemeinsam über den Senden-Button; danach ermittelt die Erweiterung die UUID jedes Dokuments auf dem Tablet und übergibt sie mit den Literaturangaben, sodass die Quelle in der Literatur-Ansicht sofort als auf dem Tablet liegend markiert ist.
+  statt eines unsichtbaren Fehlschlags; EPUBs behalten ihre Endung. Runde 25: **Vollversion** und **Abstract** sind zwei Dropdown-Slots — eindeutig erkennbare Downloads (z. B. `citation_pdf_url`, Abstract-Link) werden automatisch vorgeschlagen, bei Unsicherheit wählt der Nutzer (oder lädt über „Datei von diesem Gerät …“ eine PDF/EPUB hoch). Gesendet wird alles gemeinsam über den Senden-Button; danach ermittelt die Erweiterung die UUID jedes Dokuments auf dem Tablet und speichert die Quelle **direkt in der Literatur-Ansicht** (kein Zwischen-Pool). Existiert bereits ähnliche Literatur (gleicher DOI oder ähnlicher Titel), meldet das Popup das und ergänzt nur fehlende Angaben in der bestehenden Quelle — oder legt auf Wunsch trotzdem neu an. Die beiden Geräte-Dokumente bleiben so lange bestehen, bis die Zuordnung im Quellen-Editor gelöst wird.
 - **Schriftgröße pro Website und Dokumenttyp** (Artikel, PDF, Code, Markdown)
   gespeichert; der letzte Wert gilt als Default. 5 Sprachen (de, en, it, es, fr)
   direkt im Popup umschaltbar.
@@ -47,7 +47,7 @@ in der Optik von reMarkables eigenem Ark-Design.
 ### Dateimanager — das reMarkable im Browser
 - Ordner-Navigation, Favoriten, Suche und Filter (Zeitraum 30/14/7 Tage mit
   Kalender-Icon, Dateitypen PDF/EPUB/Notebook je Checkbox).
-- **Zu Quellen** (Literatur-Button in der Auswahlleiste): markierte PDFs werden an die Literatur-Ansicht übergeben und dort unter „Übernahmen“ als Quellen angelegt — inklusive automatischer Geräte-Zuweisung (Titel + UUID des Dokuments auf dem Tablet).
+- **Zu Quellen** (Literatur-Button in der Auswahlleiste): bei genau einem markierten Dokument öffnet die Literatur-Ansicht in einem neuen Tab (`literature.html#doc=<uuid>`) — bestehende Quelle wird inline geladen, sonst neu mit hinterlegter Geräte-UUID („Insert“).
 - **Import** von PDF, EPUB, RMDoc, JPG/PNG/SVG, Markdown, Text, Code-Dateien
   (JS/TS/PY/SH ... werden als formatiertes PDF mit Zeilennummern umgewandelt,
   HTML ebenfalls als Code) sowie ZIP/TAR-Archiven: Vorschau entsteht
@@ -82,12 +82,13 @@ Eigene Ansicht `literature.html` (Link im Dateimanager-Header) mit drei Tabs:
   (`history.jsonl` + Snapshots nach 200 Ops).
 - **Export**: Markdown vollständig; PDF mit pdf-lib inkl. Titelseite,
   römisch/arabischer Seitennummerierung, eingebetteten Handschrift-PDFs (live
-  vom Gerät geladen) , hochgeladene Bilder und Literaturliste am Ende. Neben den Export-Buttons
+  vom Gerät geladen) , hochgeladene Bilder und Literaturliste am Ende. „Kapitel hinzufügen“ nutzt die volle Zeilenbreite; alle Einfügen-Buttons (Text, Dokument, Bild, Zitat, Unterkapitel) tragen Texteditor-Icons. Neben den Export-Buttons
   überträgt **„Übertragen“** das Projekt-PDF direkt auf das reMarkable
   (fehlt kein Server, erscheint ein Hinweis statt eines Fehlers).
 - **Bilder hochladen**: „Bild einfügen“ akzeptiert auch lokale Dateien (PNG/JPG, automatisch auf 1400px verkleinert); sie erscheinen direkt in der Projektansicht, zählen nicht als fehlende Geräte-Dateien und werden beim PDF-Export mittig eingebettet.
-- **Bildquellen-Tab**: Bilder gibt es auf dem reMarkable technisch nicht — sie leben in einer eigenen Bibliothek (Titel + Beschreibung, Thumbnail-Kacheln) und werden in Projekten verlinkt statt kopiert; „Bild einfügen“ wählt aus der Bibliothek oder lädt neu hoch (Uploads landen automatisch in der Bibliothek).
-- **Vom Gerät …**: neuer Button im Quellen-Tab — ein Dokument vom Tablet auswählen und direkt als Quelle anlegen (Geräte-Bezug vorbefüllt). Übernahmen (Dateimanager/Popup) bieten drei Wege: passenden bestehenden Eintrag zuordnen, per DOI befüllen oder manuell befüllen.
+- **Bildquellen-Tab**: Bilder gibt es auf dem reMarkable technisch nicht — sie leben in einer eigenen Bibliothek (Titel + Beschreibung, Thumbnail-Kacheln) und werden in Projekten verlinkt statt kopiert; „Bild einfügen“ wählt aus der Bibliothek oder lädt neu hoch (Uploads landen automatisch in der Bibliothek). Die `unlimitedStorage`-Berechtigung behebt den `kQuotaBytes`-Fehler beim Bild-Hochladen (Data-URLs konnten das 10-MB-Limit von `chrome.storage.local` füllen).
+- **Quellen-Editor in Sektionen** (Runde 26): Vollversion, Abstract und weitere zugehörige Dokumente (`src.related`) werden getrennt gepflegt; fehlende Dateien sind in jeder Sektion direkt ersichtlich („fehlt“ hinter dem Namen). **Letzte Uploads**: die 10 zuletzt geänderten Tablet-Dokumente als Quick-Zuweisung (Vollversion / Abstract / weiteres Dokument) — und der Dokument-Wahldialog hat ein kompaktes Suchfeld. Der frühere Übernahme-Pool („Imports“-Warteschlange) ist entfallen; Dateimanager und Popup schreiben die Quelle direkt.
+- **Literaturverzeichnis ohne Dubletten**: Im Projekt werden Quellen, die bereits im Verzeichnis stehen, in der Auswahl nicht erneut angeboten — jede Quelle erscheint genau einmal.
 - **Löschen mit Schutz**: Quellen und Bildquellen lassen sich nur löschen, wenn sie in keinem Projekt verwendet werden (Hinweis nennt die Zahl; Verweise werden nie automatisch mitgelöscht).
 - **Datei-Details sind read-only**: Die Literaturangaben im Detail-Dialog des Dateimanagers zeigen nur noch Informationen; „In Literatur bearbeiten“ bzw. „Als wissenschaftliche Quelle hinzufügen“ öffnet die Literatur-Ansicht mit dem Dokument (`literature.html#doc=<uuid>`).
 - **Gegenprüfung mit dem Gerät**: Jede Quelle zeigt einen Status-Badge, ob ein

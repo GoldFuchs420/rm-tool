@@ -17,7 +17,6 @@
   const S = R.store, F = R.format, DT = R.detect, ST = R.styles,
     PR = R.project, HI = R.history, CK = R.check, EX = R.export;
   const LT = window.RMXLitT;
-  const BR = window.RMXLitBridge || {};
   const t = function (key, vars, langOverride) { return LT.t(key, vars, langOverride); };
   /** Hinweis: erscheint nur, wenn der Hinweis-Schalter aktiv ist (Abschnitt 16). */
   const ht = function (key, vars) {
@@ -95,7 +94,10 @@
     search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z|M21 21l-4.35-4.35',
     check: 'M20 6L9 17l-5-5',
     x: 'M18 6L6 18|M6 6l12 12',
-    file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z|M14 2v6h6'
+    file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z|M14 2v6h6',
+    image: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z|M8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z|M21 15l-5-5L5 21',
+    quotes: 'M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v7a3 3 0 0 1-3 3|M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v7a3 3 0 0 1-3 3',
+    text: 'M17 6.1H3|M21 12.1H3|M15.9 18.1H3'
   };
   function ico(name, size) {
     const paths = (ICO_PATHS[name] || '').split('|').map(function (d) {
@@ -151,7 +153,6 @@
       state.projects.push(projDirs[i].data);
     }
     state.projects.sort(function (a, b) { return String(b.updated_at || '').localeCompare(String(a.updated_at || '')); });
-    state.litInbox = (BR && BR.listInbox) ? await BR.listInbox() : [];
   }
 
   async function openProject(id) {
@@ -194,6 +195,7 @@
     const cache = deviceIndex._c;
     if (cache) return cache;
     const idx = {};
+    deviceIndex._items = [];
     async function walk(folderId, path) {
       const entries = await window.RMX.api.listFolder(folderId || '');
       for (let i = 0; i < entries.length; i++) {
@@ -206,12 +208,22 @@
           await walk(e.ID, p);
         } else if (e.ID) {
           idx[e.ID] = p;
+          /* ModifiedClient merken: fuer "Letzte Uploads" im Quellen-Editor. */
+          deviceIndex._items.push({ id: e.ID, path: p, name: nm, modified: e.ModifiedClient || '' });
         }
       }
     }
     await walk('', '');
     deviceIndex._c = idx;
     return idx;
+  }
+
+  /** Die zuletzt veraenderten Geraete-Dokumente (Quick-Zuweisung im Editor). */
+  async function recentUploads(n) {
+    await deviceIndex();
+    return (deviceIndex._items || []).slice().sort(function (a, b) {
+      return String(b.modified || '').localeCompare(String(a.modified || ''));
+    }).slice(0, n || 10);
   }
   async function deviceHas(uuid) { return !!(await deviceIndex())[uuid]; }
   async function folderOf(uuid) {
@@ -279,24 +291,6 @@
     body.appendChild(el('p', { class: 'lit-hint', text: ht('src_raw_saved') }));
     if (!state.srcType) state.srcType = 'all';
     if (!state.srcSort) state.srcSort = 'added';
-
-    /* Uebernahmen aus dem Dateimanager: nach und nach zu Quellen machen. */
-    if (state.litInbox && state.litInbox.length) {
-      const imp = el('div', { class: 'lit-import' });
-      imp.appendChild(el('h3', { class: 'lit-h3', text: t('imp_title') + ' (' + state.litInbox.length + ')' }));
-      imp.appendChild(el('p', { class: 'lit-hint', text: ht('hint_imports') }));
-      state.litInbox.forEach(function (entry) {
-        const row = el('div', { class: 'lit-row' });
-        row.appendChild(el('span', { class: 'lit-row-main', text: entry.label || entry.id }));
-        row.appendChild(el('span', { class: 'lit-row-sub', text: entry.folder || '' }));
-        const actions = el('span', { class: 'lit-row-actions' });
-        actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('imp_add'), onclick: function () { openMetaDialog(entry); } }));
-        actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm lit-btn--danger', text: '\u00D7', onclick: async function () { await BR.removeFromInbox(entry.id); state.litInbox = await BR.listInbox(); render(); } }));
-        row.appendChild(actions);
-        imp.appendChild(row);
-      });
-      body.appendChild(imp);
-    }
 
     /* Suche: filtert Titel, Autor:innen, DOI/ISBN/URL, Jahr. */
     const searchWrap = el('div', { class: 'lit-bar lit-searchbar' });
@@ -475,17 +469,6 @@
     return n;
   }
 
-  /** Bestehende Quellen, deren Titel zum uebergebenen Dokument passt (Modus A). */
-  function matchingSources(entry) {
-    const nt = normTitle(entry.label || '');
-    if (!nt || nt.length < 8) return [];
-    return state.sources.filter(function (s) {
-      const st = normTitle(s.title);
-      if (!st) return false;
-      return (st.indexOf(nt) >= 0 || nt.indexOf(st) >= 0) && Math.min(st.length, nt.length) >= 8;
-    });
-  }
-
   /** Dokument vom Geraet als neue Quelle anlegen: Editor mit Geraete-Bezug. */
   async function addDeviceSource(uuid) {
     let name = null;
@@ -615,178 +598,6 @@
     }).filter(Boolean);
   }
 
-  /* Metadaten-Dialog fuer Uebernahmen aus dem Dateimanager: fehlende
-     Literaturangaben beim Hinzufuegen zu den Quellen abfragen — per DOI
-     oder per Treffer aus einer wissenschaftlichen Datenbank (Crossref). */
-  async function openMetaDialog(entry) {
-    const dlg = document.getElementById('lit-dialog');
-    clear(dlg);
-    const stored = (BR && BR.getMeta) ? ((await BR.getMeta(entry.id)) || {}) : {};
-    const m = { title: '', authors: '', year: '', container_title: '', publisher: '', doi: '', url: '', pdf_doc_id: '', pdf_doc_name: '', raw_json: stored.raw_json || null };
-    Object.keys(m).forEach(function (k) { if (stored[k]) m[k] = stored[k]; });
-    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('imp_meta_title') }));
-    dlg.appendChild(el('p', { class: 'lit-hint', text: (t('imp_linked') + ' ' + (entry.label || entry.id)).trim() }));
-    /* Drei Wege (runde 25): A) passenden bestehenden Eintrag zuordnen,
-       B) per DOI automatisch befuellen, C) manuell befuellen. */
-    const matches = matchingSources(entry);
-    const modeWrap = el('label', { class: 'lit-field' });
-    modeWrap.appendChild(el('span', { class: 'lit-field-label', text: t('imp_mode') }));
-    const modeSel = el('select', { class: 'lit-input' });
-    [['assign', 'imp_mode_assign'], ['doi', 'imp_mode_doi'], ['manual', 'imp_mode_manual']].forEach(function (o) {
-      const op = document.createElement('option');
-      op.value = o[0];
-      op.textContent = t(o[1]);
-      modeSel.appendChild(op);
-    });
-    modeSel.value = matches.length ? 'assign' : 'doi';
-    modeWrap.appendChild(modeSel);
-    dlg.appendChild(modeWrap);
-    const secAssign = el('div', { class: 'lit-list' });
-    if (!matches.length) secAssign.appendChild(el('p', { class: 'lit-empty', text: t('imp_assign_none') }));
-    matches.forEach(function (s) {
-      const row = el('div', { class: 'lit-row' });
-      row.appendChild(el('span', { class: 'lit-row-main', text: (s.title || s.id) + (s.year ? ' (' + s.year + ')' : '') }));
-      row.appendChild(el('span', { class: 'lit-row-sub', text: s.doi ? 'DOI ' + s.doi : '' }));
-      row.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm', text: t('imp_assign_existing'),
-        onclick: async function () {
-          s.pdf_doc_id = entry.id;
-          s.pdf_doc_name = entry.label || null;
-          await S.writeFile(S.sourcePath(s.id), s);
-          if (BR && BR.removeFromInbox) await BR.removeFromInbox(entry.id);
-          if (BR && BR.listInbox) state.litInbox = await BR.listInbox();
-          await loadAll();
-          runChecks();
-          toast(t('imp_saved'));
-          dlg.close();
-          render();
-        }
-      }));
-      secAssign.appendChild(row);
-    });
-    dlg.appendChild(secAssign);
-    const grid = el('div', { class: 'lit-grid' });
-    const inputs = {};
-    [['doi', 'litMetaDoi'], ['title', 'litMetaTitle'], ['authors', 'litMetaAuthors'],
-     ['year', 'litMetaYear'], ['container_title', 'litMetaContainer'], ['publisher', 'litMetaPublisher']].forEach(function (pair) {
-      const wrap = el('label', { class: 'lit-field' });
-      wrap.appendChild(el('span', { class: 'lit-field-label', text: t(pair[1]) }));
-      const inp = el('input', { class: 'lit-input', value: m[pair[0]] || '' });
-      inp.addEventListener('input', function () { m[pair[0]] = inp.value; });
-      wrap.appendChild(inp);
-      inputs[pair[0]] = inp;
-      grid.appendChild(wrap);
-    });
-    dlg.appendChild(grid);
-    const sug = el('div', { class: 'lit-suggest' });
-    sug.setAttribute('style', 'display:none');
-    dlg.appendChild(sug);
-    const applyResolved = function (src) {
-      ['doi', 'title', 'container_title', 'publisher', 'year', 'url'].forEach(function (k) {
-        if (src[k] != null && src[k] !== '') { m[k] = String(src[k]); if (inputs[k]) inputs[k].value = m[k]; }
-      });
-      if (src.authors && src.authors.length) {
-        m.authors = src.authors.map(function (a) { return [a.given, a.family].filter(Boolean).join(' '); }).join(', ');
-        inputs.authors.value = m.authors;
-      }
-      if (src.raw_json) m.raw_json = src.raw_json;
-    };
-    const resolveBar = el('div', { class: 'lit-bar' });
-    resolveBar.appendChild(el('button', {
-      class: 'lit-btn', text: t('imp_resolve'),
-      onclick: async function () {
-        const doi = String(m.doi || '').trim();
-        if (!doi) return;
-        toast(t('det_fetching'));
-        try {
-          const src = await DT.resolveDoi(doi);
-          if (src) { applyResolved(src); toast(t('det_doi_found', { doi: doi })); }
-          else toast(t('det_no_match'));
-        } catch (e2) { toast(t('det_no_match')); }
-      }
-    }));
-    resolveBar.appendChild(el('button', {
-      class: 'lit-btn', text: t('imp_search_cr'),
-      onclick: async function () {
-        const q = String(m.title || '').trim();
-        if (q.length < 3) return;
-        sug.innerHTML = '';
-        sug.style.display = '';
-        sug.appendChild(el('p', { class: 'lit-suggest-sub', text: t('src_suggest_searching') }));
-        let items = [];
-        try { items = await crossrefQuery(q); } catch (e3) { items = []; }
-        sug.innerHTML = '';
-        if (!items.length) { sug.appendChild(el('p', { class: 'lit-suggest-sub', text: t('no_results') })); return; }
-        items.forEach(function (itx) {
-          const title = (itx.title && itx.title[0]) || itx.DOI;
-          const authors = (itx.author || []).slice(0, 3).map(function (a) { return a.family || a.given || ''; }).filter(Boolean).join(', ');
-          const year = itx.issued && itx.issued['date-parts'] && itx.issued['date-parts'][0] && itx.issued['date-parts'][0][0];
-          const item = el('button', { type: 'button', class: 'lit-suggest-item' });
-          item.appendChild(el('span', { class: 'lit-suggest-title', text: title }));
-          const sub = [authors, year, (itx['container-title'] || [])[0]].filter(Boolean).join(' \u00B7 ');
-          if (sub) item.appendChild(el('span', { class: 'lit-suggest-sub', text: sub }));
-          item.addEventListener('click', function () {
-            applyResolved({ doi: itx.DOI, title: title, container_title: (itx['container-title'] || [])[0] || null, year: year || null, authors: itx.author || [] });
-            sug.style.display = 'none';
-          });
-          sug.appendChild(item);
-        });
-      }
-    }));
-    dlg.appendChild(resolveBar);
-    const saveBar = el('div', { class: 'lit-bar' });
-    saveBar.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('imp_later'), onclick: function () { dlg.close(); } }));
-    dlg.appendChild(saveBar);
-    const showMode = function () {
-      const mv = modeSel.value;
-      secAssign.style.display = mv === 'assign' ? '' : 'none';
-      resolveBar.style.display = mv === 'manual' ? 'none' : '';
-    };
-    modeSel.addEventListener('change', showMode);
-    showMode();
-    dlg.appendChild(el('button', {
-      class: 'lit-btn lit-btn--primary', text: t('imp_add'),
-      onclick: async function () {
-        if (!String(m.title || '').trim() && !String(m.doi || '').trim()) { toast(t('imp_no_meta')); return; }
-        await saveInboxSource(entry, m);
-        dlg.close();
-      }
-    }));
-    dlg.showModal();
-  }
-
-  async function saveInboxSource(entry, m) {
-    const src = DT.blankSource();
-    src.type = 'article';
-    src.title = String(m.title || '').trim() || entry.label || null;
-    src.doi = String(m.doi || '').trim() || null;
-    src.container_title = m.container_title || null;
-    src.publisher = m.publisher || null;
-    src.year = m.year || null;
-    src.url = m.url || null;
-    src.authors = parseAuthors(m.authors);
-    src.doc_uuid = entry.id;
-    src.doc_label = entry.label || null;
-    /* Geraete-Bezug aus der Uebergabe (Dateimanager): Badge/Zuweisung
-       zeigt sofort "Auf dem Tablet". */
-    src.pdf_doc_id = String(m.pdf_doc_id || entry.uuid || '').trim() || null;
-    src.pdf_doc_name = String(m.pdf_doc_name || '').trim() || entry.label || null;
-    /* Abstract (runde 24): zweites, separat uebergebenes Dokument vermerken
-       (z. B. die Abstract-Seite neben der Vollversion). */
-    src.abstract_doc_id = String(m.abstract_doc_id || '').trim() || null;
-    src.abstract_doc_name = String(m.abstract_doc_name || '').trim() || null;
-    if (m.raw_json) src.raw_json = m.raw_json;
-    src.id = src.doi || PR.uuid();
-    src.updated_at = new Date().toISOString().slice(0, 10);
-    await S.writeFile(S.sourcePath(src.id), src);
-    if (BR && BR.removeFromInbox) await BR.removeFromInbox(entry.id);
-    if (BR && BR.listInbox) state.litInbox = await BR.listInbox();
-    await loadAll();
-    runChecks();
-    toast(t('imp_saved'));
-    render();
-  }
-
   async function fetchMetadata(input) {
     const value = String(input || '').trim();
     if (!value) return;
@@ -853,51 +664,118 @@
     grid.appendChild(field('src_url', 'url'));
     box.appendChild(grid);
 
-    /* PDF auf dem Geraet zuweisen: Treffer nach aktuellem Titel/DOI/ISBN. */
-    const devBox = el('div', { class: 'lit-field' });
-    devBox.appendChild(el('span', { class: 'lit-field-label', text: t('src_assign') }));
-    const devList = el('div', { class: 'lit-list lit-devlist' });
-    devList.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
-    devBox.appendChild(devList);
-    box.appendChild(devBox);
-    (async function () {
-      let matches = [];
-      try { matches = deviceMatches(s, await deviceIndex()); } catch (e) { matches = []; }
-      clear(devList);
-      if (s.pdf_doc_id) {
-        const row = el('div', { class: 'lit-row lit-row--tight' });
-        row.appendChild(el('span', { class: 'lit-row-main', text: s.pdf_doc_name || s.pdf_doc_id }));
-        row.appendChild(el('button', {
-          class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x'),
-          title: t('src_unassign'), 'aria-label': t('src_unassign'),
-          onclick: function () { s.pdf_doc_id = null; s.pdf_doc_name = null; render(); }
-        }));
-        devList.appendChild(row);
-      }
-      /* Abstract-Dokument (runde 24): nur vermerkt, als eigene Zeile. */
-      if (s.abstract_doc_id || s.abstract_doc_name) {
-        const arow = el('div', { class: 'lit-row lit-row--tight' });
-        arow.appendChild(el('span', { class: 'lit-row-main', text: t('abstract_doc') + ': ' + (s.abstract_doc_name || s.abstract_doc_id) }));
-        arow.appendChild(el('button', {
-          class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x'),
-          title: t('src_unassign'), 'aria-label': t('src_unassign'),
-          onclick: function () { s.abstract_doc_id = null; s.abstract_doc_name = null; render(); }
-        }));
-        devList.appendChild(arow);
-      }
-      matches.forEach(function (m) {
-        const row = el('div', { class: 'lit-row lit-row--tight' });
-        row.appendChild(el('span', { class: 'lit-row-main', text: m.path }));
-        row.appendChild(el('button', {
-          class: 'lit-btn lit-btn--sm', html: ico('check'),
-          title: t('src_assign'), 'aria-label': t('src_assign'),
-          onclick: function () { s.pdf_doc_id = m.id; s.pdf_doc_name = m.name; render(); }
-        }));
-        devList.appendChild(row);
+    /* Geraete-Dokumente, getrennt nach Rolle (runde 26): Vollversion und
+       Abstract je eigene Sektion, weitere zugehoerige Dokumente (Kapitel-
+       PDFs, Bild-PDFs) in einer dritten. Fehlende Dateien sind direkt
+       ersichtlich (Hinweis "fehlt" hinter dem Namen). */
+    const applyDoc = function (kind, id) {
+      deviceIndex().then(function (idx) {
+        const name = idx[id] ? String(idx[id]).split('/').pop() : id;
+        if (kind === 'abstract') { s.abstract_doc_id = id; s.abstract_doc_name = name; }
+        else if (kind === 'related') {
+          if (!s.related) s.related = [];
+          if (!s.related.some(function (r) { return r.id === id; })) s.related.push({ id: id, name: name });
+        } else { s.pdf_doc_id = id; s.pdf_doc_name = name; }
+        render();
       });
-      if (!matches.length && !s.pdf_doc_id) {
-        devList.appendChild(el('p', { class: 'lit-empty', text: t('src_dev_none') }));
-      }
+    };
+    const unassignDoc = function (kind, id) {
+      if (kind === 'full') { s.pdf_doc_id = null; s.pdf_doc_name = null; }
+      else if (kind === 'abstract') { s.abstract_doc_id = null; s.abstract_doc_name = null; }
+      else s.related = (s.related || []).filter(function (x) { return x.id !== id; });
+      render();
+    };
+    const docSection = function (titleKey, kind) {
+      const sec = el('div', { class: 'lit-sec' });
+      sec.appendChild(el('span', { class: 'lit-sec-title', text: t(titleKey) }));
+      const list = el('div', { class: 'lit-list lit-devlist' });
+      list.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
+      const bar = el('div', { class: 'lit-bar' });
+      bar.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', html: ico('search') + '<span>' + t('src_pick_doc') + '</span>',
+        title: t('pick_doc'), 'aria-label': t('pick_doc'),
+        onclick: function () { pickDocument(function (doc) { applyDoc(kind, doc.id); }); }
+      }));
+      sec.appendChild(list);
+      sec.appendChild(bar);
+      (async function () {
+        let idx = {};
+        try { idx = await deviceIndex(); } catch (e) { idx = {}; }
+        const cur = kind === 'full' ? s.pdf_doc_id : kind === 'abstract' ? s.abstract_doc_id : null;
+        const curName = kind === 'full' ? s.pdf_doc_name : kind === 'abstract' ? s.abstract_doc_name : null;
+        clear(list);
+        const rows = kind === 'related' ? (s.related || []).slice() : (cur ? [{ id: cur, name: curName }] : []);
+        rows.forEach(function (r) {
+          const missing = !idx[r.id];
+          const row = el('div', { class: 'lit-row lit-row--tight' });
+          row.appendChild(el('span', { class: 'lit-row-main', text: (idx[r.id] ? String(idx[r.id]).split('/').pop() : (r.name || r.id)) + (missing ? ' (' + t('status_missing') + ')' : '') }));
+          row.appendChild(el('button', {
+            class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x'),
+            title: t('src_unassign'), 'aria-label': t('src_unassign'),
+            onclick: function () { unassignDoc(kind, r.id); }
+          }));
+          list.appendChild(row);
+        });
+        if (!rows.length) list.appendChild(el('p', { class: 'lit-empty', text: t('src_dev_none') }));
+        /* Vorschlaege passend zu Titel/DOI/ISBN - nur in den Rollen-Sektionen. */
+        if (kind !== 'related') {
+          let matches = [];
+          try { matches = deviceMatches(s, idx); } catch (e2) { matches = []; }
+          matches.filter(function (m) { return m.id !== cur; }).forEach(function (m) {
+            const row = el('div', { class: 'lit-row lit-row--tight' });
+            row.appendChild(el('span', { class: 'lit-row-main', text: m.path }));
+            row.appendChild(el('button', {
+              class: 'lit-btn lit-btn--sm', html: ico('check'),
+              title: t('src_assign'), 'aria-label': t('src_assign'),
+              onclick: function () { applyDoc(kind, m.id); }
+            }));
+            list.appendChild(row);
+          });
+        }
+      })();
+      return sec;
+    };
+    box.appendChild(docSection('sec_full', 'full'));
+    box.appendChild(docSection('sec_abstract', 'abstract'));
+    box.appendChild(docSection('sec_related', 'related'));
+
+    /* Letzte Uploads (runde 26): Quick-Zuweisung fuer den frisch hoch-
+       geladenen Stapel - jede Zeile kann Vollversion, Abstract oder
+       weiteres Dokument werden. */
+    const recentSec = el('div', { class: 'lit-sec' });
+    recentSec.appendChild(el('span', { class: 'lit-sec-title', text: t('recent_uploads') }));
+    const recentList = el('div', { class: 'lit-list lit-devlist' });
+    recentList.appendChild(el('p', { class: 'lit-hint', text: t('dev_searching') }));
+    recentSec.appendChild(recentList);
+    box.appendChild(recentSec);
+    (async function () {
+      let recents = [];
+      try { recents = await recentUploads(10); } catch (e) { recents = []; }
+      clear(recentList);
+      if (!recents.length) { recentList.appendChild(el('p', { class: 'lit-empty', text: t('src_dev_none') })); return; }
+      recents.forEach(function (r2) {
+        const row = el('div', { class: 'lit-row lit-row--tight' });
+        row.appendChild(el('span', { class: 'lit-row-main', text: r2.name }));
+        row.appendChild(el('span', { class: 'lit-row-sub', text: String(r2.path).split('/').slice(0, -1).join('/') || '/' }));
+        const acts = el('span', { class: 'lit-row-actions' });
+        acts.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm', html: ico('check'),
+          title: t('sec_full'), 'aria-label': t('sec_full'),
+          onclick: function () { applyDoc('full', r2.id); }
+        }));
+        acts.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm', html: ico('file'),
+          title: t('sec_abstract'), 'aria-label': t('sec_abstract'),
+          onclick: function () { applyDoc('abstract', r2.id); }
+        }));
+        acts.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm', html: ico('plus'),
+          title: t('sec_related'), 'aria-label': t('sec_related'),
+          onclick: function () { applyDoc('related', r2.id); }
+        }));
+        row.appendChild(acts);
+        recentList.appendChild(row);
+      });
     })();
 
     const actions = el('div', { class: 'lit-bar' });
@@ -1177,7 +1055,8 @@
     const hint = ht('hint_outline');
     if (hint) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
     const bar = el('div', { class: 'lit-bar' });
-    const chapInput = el('input', { class: 'lit-input', placeholder: t('chap_title_ph') });
+    /* Add chapter nutzt die ganze Zeile (runde 26): Eingabe wächst mit. */
+    const chapInput = el('input', { class: 'lit-input lit-input--grow', placeholder: t('chap_title_ph') });
     bar.appendChild(chapInput);
     bar.appendChild(el('button', {
       class: 'lit-btn lit-btn--primary', text: t('chap_add'),
@@ -1246,12 +1125,12 @@
         const item = PR.newItem(type, ref);
         recordAndRender('add_item', { node_id: node.id, item: item, order: 0 });
       };
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_text'), onclick: function () { add('text'); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_doc'), onclick: function () { pickDocument(function (doc) { add('document', doc.id); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_image'), onclick: function () { pickImage(function (ref) { add('image', ref); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), text: '+ ' + t('item_upload_image'), onclick: function () { addUploadedImage(node, 0); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_citation'), onclick: function () { if (state.sources.length) add('citation', state.sources[0].id); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '+ ' + t('item_add_sub'), onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text') + '<span>' + t('item_add_text') + '</span>', onclick: function () { add('text'); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file') + '<span>' + t('item_add_doc') + '</span>', onclick: function () { pickDocument(function (doc) { add('document', doc.id); }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), 'aria-label': t('item_add_image'), html: ico('image') + '<span>' + t('item_add_image') + '</span>', onclick: function () { pickImage(function (ref) { add('image', ref); }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload') + '<span>' + t('item_upload_image') + '</span>', onclick: function () { addUploadedImage(node, 0); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes') + '<span>' + t('item_add_citation') + '</span>', onclick: function () { if (state.sources.length) add('citation', state.sources[0].id); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus') + '<span>' + t('item_add_sub') + '</span>', onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
       box.appendChild(addbar);
     }
     return box;
@@ -1332,12 +1211,12 @@
       const item = PR.newItem(type, ref);
       recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
     };
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), text: '+ ' + t('item_add_text'), onclick: function () { addAfter('text'); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), text: '+ ' + t('item_add_doc'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id); }); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), text: '+ ' + t('item_add_image'), onclick: function () { pickImage(function (ref) { addAfter('image', ref); }); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), text: '+ ' + t('item_upload_image'), onclick: function () { addUploadedImage(node, index + 1); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text'), onclick: function () { addAfter('text'); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id); }); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), 'aria-label': t('item_add_image'), html: ico('image'), onclick: function () { pickImage(function (ref) { addAfter('image', ref); }); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload'), onclick: function () { addUploadedImage(node, index + 1); } }));
     actions.appendChild(el('button', {
-      class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), text: '+ ' + t('item_add_citation'),
+      class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes'),
       onclick: function () {
         if (!state.sources.length) return;
         const src = state.sources[0];
@@ -1345,7 +1224,7 @@
       }
     }));
     actions.appendChild(el('button', {
-      class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), text: '+ ' + t('item_add_sub'),
+      class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus'),
       onclick: function () {
         const newNodeId = 'node_' + PR.uuid().slice(0, 8);
         recordAndRender('add_node', { node_id: newNodeId, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length });
@@ -1578,31 +1457,47 @@
     clear(dlg);
     dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('pick_doc') }));
     dlg.appendChild(el('p', { class: 'lit-hint', text: t('pick_sub') }));
+    /* Kompakte Suche (runde 26): filtert Name und Pfad, ohne die grosse
+       Dateimanager-Suche nachzubauen. */
+    const q = el('input', { class: 'lit-input', type: 'search', placeholder: t('pick_search'), 'aria-label': t('search') });
+    dlg.appendChild(q);
     const list = el('div', { class: 'lit-list lit-list--pick' });
+    dlg.appendChild(list);
+    dlg.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    let entries = [];
     try {
       invalidateDeviceIndex();
       const idx = await deviceIndex();
-      const ids = Object.keys(idx);
-      if (!ids.length) list.appendChild(el('p', { class: 'lit-empty', text: t('pick_none') }));
-      ids.sort(function (a, b) { return idx[a].localeCompare(idx[b]); }).forEach(function (id) {
+      entries = Object.keys(idx).sort(function (a, b) { return idx[a].localeCompare(idx[b]); }).map(function (id) {
         const parts = idx[id].split('/');
+        return { id: id, name: parts[parts.length - 1], folder: parts.slice(0, -1).join('/') || '/' };
+      });
+    } catch (e) { entries = []; }
+    const drawRows = function () {
+      clear(list);
+      const needle = q.value.trim().toLowerCase();
+      const shown = !needle ? entries : entries.filter(function (en) {
+        return (en.name + ' ' + en.folder).toLowerCase().indexOf(needle) >= 0;
+      });
+      if (!entries.length) { list.appendChild(el('p', { class: 'lit-empty', text: t('pick_none') })); return; }
+      if (!shown.length) { list.appendChild(el('p', { class: 'lit-empty', text: t('no_results') })); return; }
+      shown.forEach(function (en) {
         const row = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
-        row.appendChild(el('span', { class: 'lit-row-main', text: parts[parts.length - 1] }));
-        row.appendChild(el('span', { class: 'lit-row-sub', text: parts.slice(0, -1).join('/') || '/' }));
+        row.appendChild(el('span', { class: 'lit-row-main', text: en.name }));
+        row.appendChild(el('span', { class: 'lit-row-sub', text: en.folder }));
         row.addEventListener('click', function () {
           dlg.close();
           // {id:null}-Konvention: Item zuerst ohne Referenz anlegen lassen,
           // dann die UUID setzen — so wird der Status-Check nicht umgangen.
-          onCollect({ id: id });
+          onCollect({ id: en.id });
         });
         list.appendChild(row);
       });
-    } catch (e) {
-      list.appendChild(el('p', { class: 'lit-empty', text: t('pick_none') }));
-    }
-    dlg.appendChild(list);
-    dlg.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    };
+    q.addEventListener('input', drawRows);
+    drawRows();
     dlg.showModal();
+    q.focus();
   }
 
   /* ------------------------ Unzugewiesene Elemente ------------------------ */
@@ -1655,19 +1550,27 @@
     const byId = sourcesById();
     const box = el('div', { class: 'lit-bib' });
     box.appendChild(el('h3', { class: 'lit-h3', text: t('lit_list') }));
+    /* Bereits hinzugefuegte Literatur nicht erneut anbieten (runde 26):
+       Das Verzeichnis listet jede Quelle genau einmal. */
     const bar = el('div', { class: 'lit-bar' });
     const sel = el('select', { class: 'lit-input' });
-    state.sources.forEach(function (s) {
-      sel.appendChild(el('option', { value: s.id, text: F.shortTitle(s) }));
-    });
-    bar.appendChild(sel);
-    bar.appendChild(el('button', {
-      class: 'lit-btn', text: t('lit_add'),
-      onclick: function () {
-        if (!sel.value) return;
-        recordAndRender('lit_list_add', { source_id: sel.value });
-      }
-    }));
+    const already = p.literature_list.included_sources || [];
+    const addable = state.sources.filter(function (s) { return already.indexOf(s.id) < 0; });
+    if (!addable.length) {
+      bar.appendChild(el('span', { class: 'lit-row-sub', text: t('lit_all_added') }));
+    } else {
+      addable.forEach(function (s) {
+        sel.appendChild(el('option', { value: s.id, text: F.shortTitle(s) }));
+      });
+      bar.appendChild(sel);
+      bar.appendChild(el('button', {
+        class: 'lit-btn', text: t('lit_add'),
+        onclick: function () {
+          if (!sel.value) return;
+          recordAndRender('lit_list_add', { source_id: sel.value });
+        }
+      }));
+    }
     const sortBtn = el('button', {
       class: 'lit-btn lit-btn--ghost',
       text: p.literature_list.manual_order ? t('lit_alpha') : t('lit_manual'),
@@ -1905,21 +1808,15 @@
     if (!m) return;
     const uuid = decodeURIComponent(m[1]);
     state.tab = 'sources';
-    /* 1. Quelle, die das Dokument schon referenziert. */
+    /* 1. Quelle, die das Dokument schon referenziert: inline bearbeiten. */
     const hit = state.sources.filter(function (s) { return s.pdf_doc_id === uuid; })[0];
     if (hit) {
       state.editorSource = JSON.parse(JSON.stringify(hit));
       render();
       return;
     }
-    /* 2. Uebernahme aus dem Dateimanager/Popup (Warteschlange). */
-    const entry = (state.litInbox || []).filter(function (en) { return en.id === uuid; })[0];
-    if (entry) {
-      render();
-      openMetaDialog(entry);
-      return;
-    }
-    /* 3. Neue Quelle mit Geraete-Bezug anlegen. */
+    /* 2. Insert = neu anlegen, nur mit der Geraete-UUID bereits hinterlegt
+       (kein Extrafenster, keine Warteschlange - runde 26). */
     await addDeviceSource(uuid);
   }
 

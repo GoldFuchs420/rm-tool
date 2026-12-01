@@ -15,9 +15,11 @@
  *      Es gibt keinen separaten Sende-Button und keine automatische
  *      Uebertragung mehr.
  *   4. Nach dem Senden loest popup.js onSendCompleted() aus: die UUID jedes
- *      gesendeten Dokuments wird ermittelt, die Quelle reist mit an die
- *      Literatur-Ansicht (litbridge). Ist der Expander nicht aktiv, wird
- *      nichts angelegt.
+ *      gesendeten Dokuments wird ermittelt und die Quelle DIREKT in der
+ *      Literatur-Ansicht gespeichert (lit-store; runde 26, kein Uebernahme-
+ *      Pool mehr). Ist der Expander nicht aktiv, wird nichts angelegt.
+ *      Existiert bereits aehnliche Literatur (DOI oder Titel), werden nur
+ *      fehlende Angaben ergaenzt - oder auf Wunsch neu angelegt.
  */
 (function () {
   'use strict';
@@ -280,6 +282,25 @@
       nf.textContent = ntx;
       card.appendChild(nf);
     });
+    /* Aehnliche Quelle vorhanden (runde 26): Meldung mit Wahl - bestaehige
+       Quelle aktualisieren oder trotzdem neu anlegen. */
+    if (pub.similar) {
+      const notice = document.createElement('div');
+      notice.className = 'rmx-litcite-sub rmx-litcite-paywall';
+      notice.textContent = t('litSimilarFound', { title: pub.similar.title || pub.similar.id });
+      card.appendChild(notice);
+      const toggle = document.createElement('div');
+      toggle.className = 'rmx-litcite-actions';
+      [['update', 'litSimilarUpdate'], ['new', 'litSimilarNew']].forEach(function (pair) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ark-button ark-button-small' + ((pub.mergeMode || 'update') === pair[0] ? '' : ' ark-button--secondary');
+        b.textContent = t(pair[1]);
+        b.addEventListener('click', function () { pub.mergeMode = pair[0]; renderCard(); });
+        toggle.appendChild(b);
+      });
+      card.appendChild(toggle);
+    }
     const actions = document.createElement('div');
     actions.className = 'rmx-litcite-actions';
     const litBtn = document.createElement('button');
@@ -350,7 +371,7 @@
      ausgewaehlt, wird nichts angelegt. Ohne gewaehlte Slots dient das
      Artikel-PDF (Website-2-PDF) als Vollversion. */
   async function onSendCompleted(payload) {
-    if (!pub || !pub.detected || !BR || !BR.setMeta || !BR.enqueue) return;
+    if (!pub || !pub.detected) return;
     if (!isCiteActive()) return;
     payload = payload || {};
     const slots = Array.isArray(payload.slots) ? payload.slots : [];
@@ -375,7 +396,10 @@
   }
 
   /* Erkannte Angaben plus gesendete Dokumente (Vollversion und Abstract)
-     per litbridge an die Literatur-Ansicht uebergeben. */
+     landen DIREKT in der Literatur-Ansicht (runde 26): der fruehere
+     Uebernahme-Pool ist entfallen. Ist aehnliche Literatur vorhanden
+     (DOI oder aehnlicher Titel), werden fehlende Angaben ergaenzt statt
+     doppelt anzulegen. */
   function pubMeta() {
     const meta = {
       doi: pub.doi || '',
@@ -394,16 +418,91 @@
   function pubId() {
     return String(pub.doi || (currentTabInfo ? currentTabInfo.url : '') || (pub.title || pub.docTitle || ''));
   }
+  function litStore() { return window.RMXLit && window.RMXLit.store ? window.RMXLit.store : null; }
+  function normTitle(x) {
+    return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function uuid4() {
+    try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* aeltere Browser */ }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      const r = Math.random() * 16 | 0;
+      return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  }
+  /* Aehnliche Quelle suchen: DOI exakt, sonst aehnlicher Titel. */
+  async function findSimilar(meta) {
+    const S = litStore();
+    if (!S) return null;
+    const files = await S.listDir(S.SRC_DIR);
+    const sources = files.filter(function (f) { return f.data; }).map(function (f) { return f.data; });
+    const ndoi = String(meta.doi || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    if (ndoi.length > 7) {
+      const hit = sources.filter(function (s) {
+        return String(s.doi || '').toLowerCase().replace(/[^a-z0-9]+/g, '') === ndoi;
+      })[0];
+      if (hit) return hit;
+    }
+    const nt = normTitle(meta.title);
+    if (!nt || nt.length < 8) return null;
+    return sources.filter(function (s) {
+      const st = normTitle(s.title);
+      if (!st || st.length < 8) return false;
+      return (st.indexOf(nt) >= 0 || nt.indexOf(st) >= 0) && Math.min(st.length, nt.length) >= 8;
+    })[0] || null;
+  }
   async function handToLiterature() {
+    const S = litStore();
+    if (!S) return;
     const meta = pubMeta();
-    const id = pubId();
-    await BR.setMeta(id, meta);
-    await BR.enqueue({ id: id, label: meta.title || id, folder: currentTabInfo ? currentTabInfo.hostname : '' });
+    if (BR && BR.setMeta) await BR.setMeta(pubId(), meta);
+    const similar = pub.similar || (await findSimilar(meta));
+    const today = new Date().toISOString().slice(0, 10);
+    if (similar && pub.mergeMode !== 'new') {
+      /* Bestehende Quelle aktualisieren: nur Luecken fuellen, UUIDs der
+         gesendeten Dokumente uebernehmen (zwei Geraete-Dokumente bleiben
+         bestehen, bis das im Dateimanager geloest wird). */
+      ['doi', 'title', 'container_title', 'publisher', 'year', 'url'].forEach(function (k) {
+        if ((!similar[k] || similar[k] === '') && meta[k]) similar[k] = meta[k];
+      });
+      if (meta.pdf_doc_id && !similar.pdf_doc_id) { similar.pdf_doc_id = meta.pdf_doc_id; similar.pdf_doc_name = meta.pdf_doc_name || null; }
+      if (meta.abstract_doc_id && !similar.abstract_doc_id) { similar.abstract_doc_id = meta.abstract_doc_id; similar.abstract_doc_name = meta.abstract_doc_name || null; }
+      similar.updated_at = today;
+      await S.writeFile(S.sourcePath(similar.id), similar);
+      setStatus('litSimilarUpdated');
+      return;
+    }
+    const src = {
+      id: String(meta.doi || '').trim() || uuid4(),
+      type: 'article',
+      doi: String(meta.doi || '').trim() || null,
+      isbn: null,
+      title: String(meta.title || '').trim() || null,
+      container_title: meta.container_title || null,
+      publisher: meta.publisher || null,
+      year: meta.year ? parseInt(meta.year, 10) || null : null,
+      volume: null, issue: null, pages: null,
+      url: currentTabInfo ? currentTabInfo.url : null,
+      accessed_date: today,
+      authors: String(meta.authors || '').split(',').map(function (part) {
+        const words = part.trim().split(/\s+/).filter(Boolean);
+        if (!words.length) return null;
+        return { family: words[words.length - 1], given: words.slice(0, -1).join(' ') };
+      }).filter(Boolean),
+      raw_json: pub.raw_json || null,
+      pdf_doc_id: meta.pdf_doc_id || null,
+      pdf_doc_name: meta.pdf_doc_name || null,
+      abstract_doc_id: meta.abstract_doc_id || null,
+      abstract_doc_name: meta.abstract_doc_name || null,
+      created_at: today,
+      updated_at: today
+    };
+    await S.writeFile(S.sourcePath(src.id), src);
   }
   async function addToLiterature() {
-    if (!pub || !BR) return;
+    if (!pub) return;
     await handToLiterature();
     setStatus('litSent');
+    renderCard();
   }
 
   /* Keine wissenschaftliche Quelle: der ganze Expander bleibt weg
@@ -442,6 +541,11 @@
     }
     suggestSlots();
     pub.detected = !!(pub.doi || (pub.title && pub.container_title) || (pub.title && pub.authors && pub.authors.length));
+    if (pub.detected) {
+      pub.mergeMode = 'update';
+      try { pub.similar = await findSimilar({ doi: pub.doi, title: pub.title || pub.docTitle }); } catch (e) { pub.similar = null; }
+      if (!pub.similar) pub.mergeMode = null;
+    }
     if (pub.detected) {
       setStatus('litCiteDetected');
       renderCard();
