@@ -395,3 +395,97 @@
 .lit-imgfields { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .lit-imgcap { margin: 4px 0 0; font-size: 12.5px; color: rgba(0, 0, 0, .6); overflow-wrap: anywhere; }
 .lit-imgsrc { margin: 2px 0 0; font-size: 11.5px; color: rgba(0, 0, 0, .45); font-style: italic; overflow-wrap: anywhere; }
+
+/* ---------- Runde 31 ---------- */
+
+/* Quellenzeilen (runde 31): alles im Container der Zeile, gestapelt ohne
+   Ueberlappungen - Kopf, Zitate, Geraete-Box, ganz unten der DOI-Link. */
+.lit-row--src {
+  flex-direction: column; align-items: stretch; gap: 8px;
+  padding: 10px 12px;
+}
+.lit-row-top { display: flex; gap: 8px; align-items: center; }
+.lit-row-top .lit-row-title { flex: 1 1 auto; overflow-wrap: anywhere; font-weight: 600; }
+.lit-row-top .lit-row-actions { flex: none; }
+.lit-row-cite {
+  display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline;
+  font-size: 12.5px; color: rgba(0, 0, 0, .75);
+}
+.lit-cite-part { overflow-wrap: anywhere; }
+.lit-cite-sep { font-weight: 700; color: rgba(0, 0, 0, .9); }
+
+/* Geraete-Box (ehem. gruener Badge, runde 31): volle Breite, das Label
+   sitzt als Titel am oberen Rand der Box, sauber umbruchgesichert. */
+.lit-devbox {
+  width: 100%; display: flex; flex-direction: column; gap: 4px;
+  border: 1px solid rgba(0, 0, 0, .18); border-radius: 8px;
+  background: #fff; padding: 6px 10px; margin: 0;
+  font: inherit; color: rgba(0, 0, 0, .6); text-align: left; cursor: pointer;
+}
+.lit-devbox-title {
+  font-size: 12px; font-weight: 600; padding-bottom: 3px;
+  border-bottom: 1px solid rgba(0, 0, 0, .08);
+  overflow-wrap: anywhere; hyphens: auto;
+}
+.lit-devbox-body { font-size: 12.5px; overflow-wrap: anywhere; }
+.lit-devbox--ok {
+  border-color: rgba(46, 158, 79, .45); color: #2e9e4f;
+  background: rgba(46, 158, 79, .06);
+}
+.lit-devbox--ok .lit-devbox-title { border-bottom-color: rgba(46, 158, 79, .25); }
+.lit-devbox--off { border-style: dashed; color: rgba(0, 0, 0, .45); }
+.lit-devbox:hover { border-color: rgba(0, 0, 0, .3); }
+
+/* DOI/Link ganz unten in der Zeile: braun, fett, unterstrichen, Pfeil wie
+   in der Serverliste (kein Kopieren). */
+.lit-srclink {
+  display: inline-flex; gap: 5px; align-items: baseline; align-self: flex-start;
+  color: #9a6a00; font-weight: 700; font-size: 12.5px;
+  text-decoration: underline; overflow-wrap: anywhere;
+}
+.lit-srclink:hover { color: #7a5400; }
+.lit-srclink-text { overflow-wrap: anywhere; }
+.lit-linkarrow { text-decoration: none; font-weight: 400; }
+
+/* Inline-Button-Beschriftungen folgen dem Hinweis-Schalter (runde 31):
+   Hints aus = nur Icons, Titel/aria-label bleiben fuer Barrierefreiheit. */
+.lit-btn-lbl { display: inline; }
+body:not(.hints-on) .lit-btn-lbl { display: none; }
+
+/* Metadaten-Laden im Quellen-Editor (runde 31): ganz oben, abgesetzt. */
+.lit-metafetch {
+  border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 6px;
+}
+
+/* Papier-Ansichten der Vorschau (runde 31): weisser Grund als Kontrast,
+   nur fuer das Dokument. */
+.lit-paper {
+  background: #fff; border: 1px solid rgba(0, 0, 0, .12); border-radius: 10px;
+  padding: 26px 32px; margin: 12px 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+  font-family: Georgia, 'Times New Roman', serif;
+  line-height: 1.5;
+}
+.lit-paper--title { text-align: center; padding: 48px 32px; }
+.lit-paper-title { font-size: 22px; font-weight: 600; margin-bottom: 18px; }
+.lit-paper-line { margin: 4px 0; color: rgba(0, 0, 0, .75); }
+.lit-toc-row { margin: 3px 0; overflow-wrap: anywhere; }
+.lit-bib-row { margin: 6px 0; padding-left: 18px; text-indent: -18px; overflow-wrap: anywhere; }
+.lit-chip--def { margin-left: 8px; border-color: rgba(154, 106, 0, .55); color: #9a6a00; }
+
+/* Dokumentvorschau (runde 31): ALLE Seiten untereinander, Papier-Stil -
+   weisse Seiten mit Schatten, als Kontrast zur Umgebung. */
+.lit-docprev { margin: 4px 0; max-height: 70vh; overflow-y: auto; padding: 8px; background: rgba(0, 0, 0, .04); border-radius: 8px; }
+.lit-docprev .rmx-pv-page {
+  background: #fff; border: 1px solid rgba(0, 0, 0, .15); border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .08); margin: 0 auto 10px; max-width: 560px;
+}
+.lit-docprev-img { max-width: 240px; }
+
+@media (max-width: 640px) {
+  .lit-paper { padding: 18px 14px; }
+  .lit-paper--title { padding: 30px 14px; }
+  .lit-docprev { max-height: 55vh; }
+}
