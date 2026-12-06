@@ -121,6 +121,16 @@ async function applyFontForDocType() {
   await loadSettingsForHost(currentTabInfo?.hostname);
   $("fontSlider").value = String(fontSize);
   $("fontSizeValue").textContent = String(fontSize);
+  updateFontSliderFill();
+}
+
+/* Fuellstand des Schriftgroesse-Sliders: braune Linie bis zum Daumen,
+   identische Geometrie wie der Breiten-Doppelslider (runde 34). */
+function updateFontSliderFill() {
+  const s = $("fontSlider");
+  const min = Number(s.min || 0), max = Number(s.max || 0);
+  const p = max > min ? ((Number(s.value) - min) / (max - min)) * 100 : 0;
+  s.style.setProperty("--fill", p + "%");
 }
 
 function sanitizeFilename(s) {
@@ -307,6 +317,7 @@ async function prepareArticleSection() {
 $("fontSlider").addEventListener("input", () => {
   fontSize = parseInt($("fontSlider").value, 10);
   $("fontSizeValue").textContent = String(fontSize);
+  updateFontSliderFill();
 });
 $("fontSlider").addEventListener("change", () => saveSettingsForHost(currentTabInfo?.hostname));
 $("grpPage").addEventListener("toggle", updateSendButton);
@@ -1248,6 +1259,7 @@ $("openLiterature").addEventListener("click", () => {
   await loadSettingsForHost(currentTabInfo?.hostname);
   $("fontSlider").value = String(fontSize);
   $("fontSizeValue").textContent = String(fontSize);
+  updateFontSliderFill();
 
   buildLangSelect();
   serverComponent = RMXServers.mount($("serverPanel"), { onChange: updateSendButton });

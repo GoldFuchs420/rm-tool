@@ -292,8 +292,6 @@
     } catch (e) { raw = null; }
     if (!raw) { notDetected({}); return; }
     pub = raw;
-    const grp = document.getElementById('grpLiterature');
-    if (grp) grp.hidden = false;
     if (raw.doi && DT) {
       try {
         const src = await DT.resolveDoi(raw.doi);
@@ -303,6 +301,8 @@
     pub.detected = !!(pub.doi || (pub.title && pub.container_title) || (pub.title && pub.authors && pub.authors.length));
     if (pub.detected) {
       try { pub.similar = await findSimilar(metaOf()); } catch (e) { pub.similar = null; }
+      const grp = document.getElementById('grpLiterature');
+      if (grp) grp.hidden = false;
       setStatus('litCiteDetected');
       renderCard();
       const g = document.getElementById('grpLiterature');

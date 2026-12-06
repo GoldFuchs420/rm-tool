@@ -600,13 +600,19 @@
     const chk = function (id, label) {
       return '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="' + id + '"><span class="txt"><span class="responsive-body-sm">' + esc(label) + '</span></span></label>';
     };
+    /* Typfilter als Icon-Buttons (runde 34): braun/weiss invertiert,
+       Favoriten (Stern) im selben Stil. */
+    const tbtn = function (id, key, label) {
+      const ic = key === 'pdf' ? 'pdf' : key === 'epub' ? 'litIcon' : key === 'fav' ? 'starFill' : 'notebook';
+      return '<button type="button" class="rmx-typebtn" id="' + id + '" data-t="' + key + '" aria-pressed="false" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon(ic, 20) + '</button>';
+    };
     $('#filterbar').innerHTML =
       '<div class="rmx-search">' +
       '<div class="rmx-search__field">' + icon('search', 22) + '<input id="f-q" type="search" class="ark-input" autocomplete="off" spellcheck="false" placeholder="' + esc(t('searchPlaceholder')) + '" aria-label="' + esc(t('searchPlaceholder')) + '"></div>' +
       '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-medium" data-act="filter-toggle" id="f-toggle" aria-expanded="false" aria-controls="f-panel">' + icon('sliders', 20) + '<p class="responsive-body-md">' + esc(t('filters')) + '</p><span class="rmx-count" id="f-badge" hidden></span></button>' +
       '<button type="button" class="rmx-iconbtn" data-act="filter-reset" id="f-reset" hidden aria-label="' + esc(t('filtersReset')) + '" title="' + esc(t('filtersReset')) + '">' + icon('funnelClear', 18) + '</button></div>' +
       '<div class="rmx-filters" id="f-panel" hidden>' +
-      '<div class="ark-field"><label class="responsive-body-sm">' + esc(t('fType')) + '</label><div class="rmx-typerow">' + chk('f-t-pdf', 'PDF') + chk('f-t-epub', 'EPUB') + chk('f-t-notebook', t('typeNotebook')) + '</div>' + chk('f-fav', t('fFav')) + '</div>' +
+      '<div class="ark-field"><label class="responsive-body-sm">' + esc(t('fType')) + '</label><div class="rmx-typerow">' + tbtn('f-t-pdf', 'pdf', 'PDF') + tbtn('f-t-epub', 'epub', 'EPUB') + tbtn('f-t-notebook', 'notebook', t('typeNotebook')) + tbtn('f-fav', 'fav', t('fFav')) + '</div></div>' +
       '<div class="ark-field">' + sel('f-folder', t('fFolder'), '') + chk('f-sub', t('fSub')) + '</div>' +
       '<div class="rmx-daterow">' +
       '<div class="ark-field"><label for="f-from" class="responsive-body-sm">' + esc(t('fFrom')) + '</label><input id="f-from" type="date" class="ark-input"></div>' +
@@ -624,8 +630,17 @@
   function syncFilterFields() {
     const f = state.filter;
     const set = function (id, v) { const el = $(id); if (el) el.value = v; };
-    typeChecks(f).forEach(function (k) { const c = $('#f-t-' + k); if (c) c.checked = true; }); ['#f-t-pdf', '#f-t-epub', '#f-t-notebook'].forEach(function (id) { const c = $(id); if (c && !f.types[id.slice(5)]) c.checked = false; }); set('#f-from', f.from); set('#f-to', f.to);
-    const fav = $('#f-fav'); if (fav) fav.checked = f.fav;
+    const press = function (id, on) {
+      const b = $(id);
+      if (!b) return;
+      b.classList.toggle('rmx-typebtn--on', on);
+      b.setAttribute('aria-pressed', String(on));
+    };
+    press('#f-t-pdf', !!f.types.pdf);
+    press('#f-t-epub', !!f.types.epub);
+    press('#f-t-notebook', !!f.types.notebook);
+    press('#f-fav', !!f.fav);
+    set('#f-from', f.from); set('#f-to', f.to);
     const sub = $('#f-sub'); if (sub) sub.checked = f.sub;
     const fo = $('#f-folder'); if (fo) fo.value = f.folder;
   }
@@ -676,6 +691,14 @@
       render();
     });
     bar.addEventListener('click', function (e) {
+      const tb = e.target.closest('[data-t]');
+      if (tb) {
+        const k = tb.getAttribute('data-t');
+        if (k === 'fav') state.filter.fav = !state.filter.fav;
+        else state.filter.types[k] = !state.filter.types[k];
+        syncFilterFields(); render();
+        return;
+      }
       const p = e.target.closest('[data-preset]');
       if (p) {
         const d = new Date();

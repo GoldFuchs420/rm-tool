@@ -163,7 +163,7 @@
 
 .rmx-table td.c-side .c-check { flex: none; display: flex; }
 
-.rmx-table td.c-side .c-type { display: flex; justify-content: flex-start; height: 78px; margin-top: 6px; }
+.rmx-table td.c-side .c-type { display: flex; justify-content: flex-start; }
 
 /* Right column: title (variable height), below pages/date/buttons */
 .rmx-table td.c-main { overflow: hidden; padding-left: 16px; }
@@ -180,7 +180,7 @@
 
 .rmx-pg { flex: none; font-size: .8125rem; }
 
-.rmx-meta { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.rmx-meta { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
 
 .rmx-date { flex: none; font-size: .8125rem; white-space: nowrap; }
 
@@ -221,8 +221,8 @@
    der Checkbox steht). */
 .rmx-iconbtn--pv { padding: 5px; width: 30px; height: 30px; }
 .rmx-table td.c-side .c-thumbbox { position: relative; display: inline-flex; max-width: 100%; }
-.rmx-table td.c-side .c-thumbbox .c-pv { position: absolute; right: 3px; bottom: 3px; margin: 0; }
-.rmx-table td.c-side .c-pv--plain { display: inline-flex; margin: 2px 0 0 30px; }
+.rmx-table td.c-side .c-thumbbox .c-pv { position: absolute; right: 0; bottom: 0; margin: 0; transform: translate(50%, 50%); background: #fff; color: #000; border: 2px solid #000; z-index: 1; }
+.rmx-table td.c-side .c-pv--plain { display: inline-flex; margin: 2px 0 0 29px; }
 
 /* Literature-Status am Buch-Button (runde 29): Eintrag vorhanden = braune
    Flaeche mit weissem Icon und weisser Umrandung; fehlt = graues Icon auf
@@ -233,7 +233,7 @@
 
 
 /* Own row within the file list row */
-.rmx-table .rmx-acts.far { justify-content: flex-end; margin-top: 20px; flex-wrap: wrap; row-gap: 2px; }
+.rmx-table .rmx-acts.far { justify-content: flex-end; margin-top: 4px; flex-wrap: wrap; row-gap: 2px; }
 
 /* Thumbnail view: buttons bottom right, even when the preview is taller
    than the right-hand part (title + meta); reserved space keeps the
@@ -602,3 +602,14 @@
 /* ---------- Details: Literaturangaben + Uebergabe an die Literatur ---------- */
 .rmx-litmeta { border: 1px solid rgba(0, 0, 0, .15); border-radius: 10px; display: grid; gap: 8px; margin: 12px 0 0; padding: 8px 12px 12px; }
 .rmx-litmeta legend { font-size: 13px; font-weight: 600; padding: 0 4px; }
+
+/* Typfilter (runde 34): Icon-Buttons statt Checkboxen - braun gefuellt mit
+   weissem Icon = aktiv, weiss mit brauner Outline und braunem Icon = inaktiv.
+   Favoriten (Stern) nutzt denselben Stil. */
+.rmx-typebtn { align-items: center; background: var(--rmx-surface, #fff); border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a); color: var(--rmx-brown, #6b4f3a); cursor: pointer; display: inline-flex; height: 2.25rem; justify-content: center; width: 2.25rem; }
+.rmx-typebtn svg { display: block; }
+.rmx-typebtn--on { background: var(--rmx-brown, #6b4f3a); color: #fff; }
+
+/* Vorschau-Button sitzt buendig unter dem Dateityp-Icon, solange keine
+   Vorschaubilder aktiv sind; die feste Hoehe der Typ-Spalte gilt nur dort. */
+.rmx-thumbs-on .rmx-table td.c-side .c-type { height: 78px; margin-top: 6px; }
