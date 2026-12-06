@@ -84,11 +84,11 @@
         /* Runde 34: Schriftgröße + Code-Schalter direkt in der Vorschau -
            bei jeder Änderung wird neu konvertiert (Text/MD/HTML/Code). */
         const src = { file: it.file, tfmt: vals.tfmt, fontSize: vals.fsize || 16, asCode: !!vals.asCode };
-        const build = function (signal, to) {
+        const convertText = function (signal, to) {
           const o = to || src;
           return R.textpdf.convert(o.file, { page: o.tfmt, fontScale: Math.min(2.2, Math.max(0.6, (o.fontSize || 16) / 16)), asCode: !!o.asCode });
         };
-        app.previewBlob(await build(null, src), it.file.name, { textOpts: src, loader: build });
+        app.previewBlob(await convertText(null, src), it.file.name, { textOpts: src, loader: convertText });
       } catch (e) { app.toast(t('importFailed', { msg: e.message }), true); }
     }
     const NOISE = /(^|\/)_(export-fehler|export-errors|errori-esportazione|errores-exportacion|erreurs-exportation)\.txt$/i;
