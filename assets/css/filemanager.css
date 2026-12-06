@@ -613,3 +613,16 @@
 /* Vorschau-Button sitzt buendig unter dem Dateityp-Icon, solange keine
    Vorschaubilder aktiv sind; die feste Hoehe der Typ-Spalte gilt nur dort. */
 .rmx-thumbs-on .rmx-table td.c-side .c-type { height: 78px; margin-top: 6px; }
+
+/* Schriftgroesse-Slider + Code-Schalter (runde 34): gleiche Optik wie der
+   Popup-Slider - brauner 16px-Daumen, 3px-Linie, gefuellt bis zum Daumen. */
+.rmx-fontrow { align-items: center; display: flex; gap: 12px; margin-top: 10px; }
+.rmx-fontbadge { background: var(--rmx-surface-2, #f2efe9); border-radius: 10px; color: var(--rmx-ink, #222); font-variant-numeric: tabular-nums; min-width: 2rem; padding: 2px 8px; text-align: center; }
+.rmx-fontslider { -webkit-appearance: none; appearance: none; background: none; cursor: pointer; flex: 1 1 auto; height: 1.25rem; margin: 0; min-width: 0; }
+.rmx-fontslider::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--rmx-brown, #6b4f3a) var(--fill, 50%), var(--rmx-divider, #d8d2c8) var(--fill, 50%)); border-radius: 1.5px; height: 3px; }
+.rmx-fontslider::-webkit-slider-thumb { -webkit-appearance: none; background: var(--rmx-brown, #6b4f3a); border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); cursor: pointer; height: 16px; margin-top: -6.5px; width: 16px; }
+.rmx-fontslider::-moz-range-track { background: linear-gradient(to right, var(--rmx-brown, #6b4f3a) var(--fill, 50%), var(--rmx-divider, #d8d2c8) var(--fill, 50%)); border-radius: 1.5px; height: 3px; }
+.rmx-fontslider::-moz-range-thumb { background: var(--rmx-brown, #6b4f3a); border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); cursor: pointer; height: 16px; width: 16px; }
+
+/* Vorschau: Steuerleiste (Schriftgroesse / Code) ueber dem Dokument. */
+.rmx-pv-ctl { border-bottom: 1px solid var(--rmx-divider, #d8d2c8); display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; }

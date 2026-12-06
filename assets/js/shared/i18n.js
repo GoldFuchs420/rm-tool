@@ -147,6 +147,7 @@ litCiteDetected: ["Wissenschaftliche Publikation erkannt", "Scientific publicati
     fontSize: ["Schriftgröße", "Font size", "Dimensione del carattere", "Tamaño de fuente", "Taille de police"],
     fontNormal: ["Normal", "Normal", "Normale", "Normal", "Normale"],
     fontLarge: ["Groß", "Large", "Grande", "Grande", "Grande"],
+    asCode: ["Als Code rendern", "Render as code", "Renderizza come codice", "Renderizar como código", "Rendre comme code"],
     uploadAll: ["Alle hochladen", "Upload all", "Carica tutto", "Subir todo", "Tout envoyer"],
     uploadedAs: ["Hochgeladen als „{name}“", "Uploaded as \"{name}\"", "Caricato come “{name}”", "Subido como «{name}»", "Envoyé sous « {name} »"],
     results: ["Ergebnis", "Result", "Risultato", "Resultado", "Résultat"],

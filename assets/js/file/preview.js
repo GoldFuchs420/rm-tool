@@ -41,19 +41,70 @@
       if (b && cur && b.getAttribute('data-pv') === 'close') dlgP.close();
     });
 
+    /* Runde 34: Schriftgröße + Code-Schalter in der Vorschau (nur für
+       konvertierbare Texte; PDF/EPUB/Bilder haben keine Regler). */
+    function pvSetFill(fs) {
+      const min = Number(fs.min || 0), max = Number(fs.max || 0);
+      fs.style.setProperty('--fill', (max > min ? ((Number(fs.value) - min) / (max - min)) * 100 : 0) + '%');
+    }
+    let pvTimer = null;
+    dlgP.addEventListener('input', function (e) {
+      if (e.target.id !== 'pv-font' || !cur || !cur.onCtl) return;
+      pvSetFill(e.target);
+      const badge = $('#pv-fontval');
+      if (badge) badge.textContent = e.target.value;
+      if (pvTimer) clearTimeout(pvTimer);
+      pvTimer = setTimeout(function () { if (cur && cur.onCtl) cur.onCtl(); }, 450);
+    });
+    dlgP.addEventListener('change', function (e) {
+      if (e.target.id !== 'pv-code' || !cur || !cur.onCtl) return;
+      cur.onCtl();
+    });
+
     /** o: {title, name, loader(signal) -> Promise<Blob>} */
     app.openPreview = async function (o) {
       cleanup();
       const ctrl = new AbortController();
-      cur = { ctrl: ctrl, viewer: null, name: o.name || 'preview.pdf' };
+      cur = { ctrl: ctrl, viewer: null, name: o.name || 'preview.pdf', onCtl: null };
       const mine = cur;
+      const ctl = o.textOpts
+        ? '<div class="rmx-pv-ctl"><div class="rmx-fontrow"><label for="pv-font" class="responsive-body-sm rmx-muted">' + esc(t('fontSize')) + '</label>' +
+          '<input id="pv-font" class="rmx-fontslider" type="range" min="10" max="28" step="1" value="' + (o.textOpts.fontSize || 16) + '">' +
+          '<span class="rmx-fontbadge" id="pv-fontval">' + (o.textOpts.fontSize || 16) + '</span></div>' +
+          '<div class="rmx-switchrow"><span class="ark-switch"><input type="checkbox" role="switch" class="ark-switch--input" id="pv-code"' + (o.textOpts.asCode ? ' checked' : '') + '><span class="ark-switch--track"><span class="ark-switch--thumb"></span></span></span>' +
+          '<label for="pv-code" class="txt" style="cursor:pointer"><span class="responsive-body-md">' + esc(t('asCode')) + '</span></label></div></div>'
+        : '';
       dlgP.innerHTML = app.dlgHead('dlg-preview-title', o.title || t('preview'), 'data-pv="close"') +
-        '<div class="rmx-dialog__body rmx-pv-body"><div class="rmx-pv-status responsive-body-sm" id="pv-msg" role="status"><span class="rmx-spinner"></span><span>' + esc(t('previewLoading')) + '</span></div>' +
+        '<div class="rmx-dialog__body rmx-pv-body">' + ctl + '<div class="rmx-pv-status responsive-body-sm" id="pv-msg" role="status"><span class="rmx-spinner"></span><span>' + esc(t('previewLoading')) + '</span></div>' +
         '<div class="rmx-pv-pages" id="pv-pages" hidden></div></div>';
       dlgP.setAttribute('aria-labelledby', 'dlg-preview-title');
       if (!dlgP.open) dlgP.showModal();
+      if (o.textOpts) {
+        const fsEl = $('#pv-font');
+        if (fsEl) pvSetFill(fsEl);
+        mine.onCtl = async function () {
+          if (cur !== mine) return;
+          const msg = $('#pv-msg');
+          msg.hidden = false;
+          msg.innerHTML = '<span class="rmx-spinner"></span><span>' + esc(t('previewLoading')) + '</span>';
+          try {
+            if (mine.viewer) { mine.viewer.destroy(); mine.viewer = null; }
+            const blob = await o.loader(ctrl.signal, o.textOpts);
+            if (cur !== mine) return;
+            const host = $('#pv-pages');
+            host.hidden = false;
+            host.innerHTML = '';
+            mine.viewer = await R.pdfview.show(host, blob);
+            if (cur !== mine) { mine.viewer.destroy(); return; }
+            msg.hidden = true;
+          } catch (e) {
+            if (cur !== mine || e.name === 'AbortError') return;
+            msg.innerHTML = '<span>' + esc(t('previewFailed', { msg: e.message })) + '</span>';
+          }
+        };
+      }
       try {
-        const blob = await o.loader(ctrl.signal);
+        const blob = await o.loader(ctrl.signal, o.textOpts);
         if (cur !== mine) return;
         const host = $('#pv-pages');
         host.hidden = false;
