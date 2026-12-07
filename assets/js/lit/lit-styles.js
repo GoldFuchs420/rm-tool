@@ -121,18 +121,25 @@
     return out;
   }
 
-  /** Alle Profile: eingebaute + eigene aus literature/styles/*.json. */
+  /** Alle Profile: eingebaute + eigene aus literature/styles/*.json.
+   *  Runde 36: gespeicherte Profile mit gleichem Namen ueberschreiben die
+   *  eingebauten - so bleibt eine Aenderung an einem Standard-Stil
+   *  erhalten (vorher wurde sie stillschweigend ignoriert). */
   async function loadAll() {
     const S = R.store;
     const files = await S.listDir(S.STYLE_DIR);
-    const list = builtinProfiles();
-    const seen = {};
-    list.forEach(function (p) { seen[p.name] = true; });
+    const byName = {};
     files.forEach(function (f) {
       if (!f.data) return;
       const p = withDefaults(f.data);
-      if (!seen[p.name]) { list.push(p); seen[p.name] = true; }
+      if (!byName[p.name]) byName[p.name] = p;
     });
+    const list = [];
+    builtinProfiles().forEach(function (b) {
+      if (byName[b.name]) { list.push(byName[b.name]); delete byName[b.name]; }
+      else list.push(b);
+    });
+    Object.keys(byName).forEach(function (n) { list.push(byName[n]); });
     return list;
   }
 
@@ -144,10 +151,12 @@
     return p;
   }
 
+  /* Runde 36: Dateien lassen sich immer loeschen - die eingebauten
+     Profile entstehen erneut aus dem Code, ein Loeschen kann sie also
+     nicht verlieren. So funktioniert auch das Umbenennen bearbeiteter
+     Profile. */
   async function remove(name) {
     const S = R.store;
-    const p = await S.readFile(S.stylePath(name));
-    if (p && p.built_in) throw new Error('Eingebaute Profile können nicht gelöscht werden.');
     await S.deleteFile(S.stylePath(name));
   }
 

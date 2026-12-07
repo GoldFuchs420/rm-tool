@@ -110,6 +110,23 @@
 }
 .lit-dialog { border: 1px solid rgba(0, 0, 0, .2); border-radius: 12px; padding: 18px; max-width: 520px; width: 90%; }
 .lit-dialog::backdrop { background: rgba(0, 0, 0, .35); }
+/* Formular-Unterfenster (runde 36): Aufbau wie die Import/Export-Dialoge
+   des Dateimanagers (Kopf, Inhalt, Fussleiste), Eingaben im ark-Design. */
+.lit-dialog--form { border: 0; padding: 0; border-radius: 10px; width: min(640px, 92vw); max-height: 88vh; background: var(--rmx-page, #fff); color: var(--ark-text-default, #1a1a1a); box-shadow: 0 24px 48px rgba(0, 0, 0, .18); }
+.lit-dialog--form::backdrop { background: rgba(0, 0, 0, .5); }
+.lit-dialog--form form { display: flex; flex-direction: column; max-height: 88vh; }
+.lit-dialog--form .ark-input, .lit-dialog--form .ark-select { width: 100%; box-sizing: border-box; }
+.lit-dlg-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 28px 4px; }
+.lit-dlg-head h2 { margin: 0; }
+.lit-dlg-close { display: inline-flex; }
+.lit-dlg-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 28px 4px; display: flex; flex-direction: column; gap: 14px; }
+.lit-dlg-foot { flex: none; padding: 14px 28px 24px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.lit-dlg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.lit-dlg-check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+@media (max-width: 640px) {
+  .lit-dlg-grid { grid-template-columns: 1fr; }
+  .lit-dlg-head, .lit-dlg-body, .lit-dlg-foot { padding-left: 16px; padding-right: 16px; }
+}
 .lit-bib { margin: 16px 0; }
 .lit-pool { border: 1px solid rgba(0, 0, 0, .12); border-radius: 10px; padding: 10px 16px; margin: 12px 0; }
 .lit-pool summary { cursor: pointer; font-weight: 600; }
