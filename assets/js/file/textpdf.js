@@ -711,8 +711,13 @@
        auch als Quelltext sinnvoll sind, auf Wunsch als formatiertes
        Code-PDF (Zeilennummern) statt als gerenderter Text. */
     let kind = kindOf(file);
-    if (opts.asCode && (kind === 'md' || kind === 'txt')) kind = 'code';
-    if (kind === 'md') await R.load.marked();
+    /* Runde 40: hochgeladene HTML-Dateien wechseln wie Markdown - ohne
+       asCode visuelle Darstellung (Artikel-Pipeline), mit asCode Quelltext. */
+    const hm = /\.([a-z0-9]+)$/i.exec(file.name || '');
+    const isHtml = !!hm && /^(html?|xhtml)$/i.test(hm[1]);
+    if (isHtml && kind === 'code' && !opts.asCode) kind = 'html';
+    if (opts.asCode && (kind === 'md' || kind === 'txt' || (isHtml && kind === 'code'))) kind = 'code';
+    if (kind === 'md' || kind === 'html') await R.load.marked();
     let model;
     if (kind === 'code') {
       const base = file.name.replace(/\.[^.]+$/, '');
@@ -736,6 +741,10 @@
         const mm = /^\s*#\s+(.+)$/m.exec(text);
         if (mm) model.title = mm[1].trim();
       }
+    } else if (kind === 'html') {
+      /* Runde 40: hochgeladene HTML-Datei visuell rendern (gleiche
+         Block-Pipeline wie Markdown, SKIP filtert Script/Style aus). */
+      model = htmlToBlocks(text);
     } else {
       model = textToBlocks(text);
     }
