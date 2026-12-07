@@ -41,11 +41,11 @@ body { width: 360px; max-height: 600px; overflow-y: auto; padding-bottom: 10px; 
 .rmx-minedge-row { margin-top: 15px; }
 .rmx-minedge-row .rmx-value-badge { min-width: 3.25rem; font-variant-numeric: tabular-nums; }
 .rmx-range2 { position: relative; flex: 1 1 auto; height: 1.25rem; min-width: 0; }
-.rmx-range2::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--ark-divider-muted); }
-.rmx-range2::after { content: ""; position: absolute; left: var(--lo, 0%); right: calc(100% - var(--hi, 100%)); top: 50%; height: 2px; margin-top: -1px; background: var(--ark-interaction-primary-default); }
+.rmx-range2::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 1.5px; background: var(--ark-divider-muted); }
+.rmx-range2::after { content: ""; position: absolute; left: var(--lo, 0%); right: calc(100% - var(--hi, 100%)); top: 50%; height: 3px; margin-top: -1.5px; background: var(--ark-interaction-primary-default); }
 .rmx-range2 input[type="range"] { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; min-width: 0; background: none; -webkit-appearance: none; appearance: none; pointer-events: none; }
-.rmx-range2 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 14px; height: 14px; border-radius: 50%; background: var(--ark-interaction-primary-default); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); cursor: pointer; }
-.rmx-range2 input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--ark-interaction-primary-default); cursor: pointer; }
+.rmx-range2 input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 16px; height: 16px; border-radius: 50%; background: var(--ark-interaction-primary-default); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); cursor: pointer; }
+.rmx-range2 input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--ark-interaction-primary-default); cursor: pointer; }
 .rmx-range2 input[type="range"]::-moz-range-track { background: none; }
 
 /* Expander: Kopf mit Zaehlbadge links und Schalter ganz rechts (zu-/aufgeklappt).
@@ -160,3 +160,12 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 .rmx-docrow__txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; }
 .rmx-docrow__tag { flex: 0 0 auto; font-family: reMarkableSansStatic; font-size: .6875rem; color: var(--ark-text-muted); border: 1px solid var(--ark-divider-muted); border-radius: 4px; padding: 0 4px; }
 
+
+/* Schriftgroesse-Slider (runde 34): gleiche Optik wie der Breiten-Doppelslider
+   (brauner 16px-Daumen, 3px-Linie), gefuellter Bereich bis zum Daumen. */
+#fontSlider { -webkit-appearance: none; appearance: none; background: none; cursor: pointer; flex: 1 1 auto; height: 1.25rem; margin: 0; min-width: 0; }
+#fontSlider::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--ark-interaction-primary-default) var(--fill, 50%), var(--ark-divider-muted) var(--fill, 50%)); border-radius: 1.5px; height: 3px; }
+#fontSlider::-webkit-slider-thumb { -webkit-appearance: none; background: var(--ark-interaction-primary-default); border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); cursor: pointer; height: 16px; margin-top: -6.5px; width: 16px; }
+#fontSlider::-moz-range-track { background: linear-gradient(to right, var(--ark-interaction-primary-default) var(--fill, 50%), var(--ark-divider-muted) var(--fill, 50%)); border-radius: 1.5px; height: 3px; }
+#fontSlider::-moz-range-thumb { background: var(--ark-interaction-primary-default); border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); cursor: pointer; height: 16px; width: 16px; }
+#fontSlider:disabled { cursor: default; opacity: .4; }

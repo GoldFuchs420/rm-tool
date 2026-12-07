@@ -18,7 +18,7 @@
     let mode = 'setup';    // setup | working | results
     let ctrl = null;       // result list controller
     let abort = null;
-    const vals = { page: 'remarkable', merge: false, mergeName: '', tfmt: 'remarkable', tfont: 'normal', datePrefix: false, ascii: false };
+    const vals = { page: 'remarkable', merge: false, mergeName: '', tfmt: 'remarkable', fsize: 16, asCode: false, datePrefix: false, ascii: false };
     const NATIVE = ['pdf', 'epub', 'rmdoc'];
     const extOf = function (n) { const m = /\.([^.]+)$/.exec(n); return m ? m[1].toLowerCase() : ''; };
 
@@ -75,11 +75,20 @@
     }
     async function openItemPreview(it) {
       try {
-        let blob;
-        if (it.kind === 'native') blob = it.file;
-        else if (it.kind === 'image') blob = await R.convert.imageToPdf(it.file, { pageMode: vals.page });
-        else blob = await R.textpdf.convert(it.file, app.outputs.readTextOptions(dlg, vals));
-        app.previewBlob(blob, it.file.name);
+        readOptions();
+        if (it.kind !== 'text') {
+          const blob = it.kind === 'native' ? it.file : await R.convert.imageToPdf(it.file, { pageMode: vals.page });
+          app.previewBlob(blob, it.file.name);
+          return;
+        }
+        /* Runde 34: Schriftgröße + Code-Schalter direkt in der Vorschau -
+           bei jeder Änderung wird neu konvertiert (Text/MD/HTML/Code). */
+        const src = { file: it.file, tfmt: vals.tfmt, fontSize: vals.fsize || 16, asCode: !!vals.asCode };
+        const convertText = function (signal, to) {
+          const o = to || src;
+          return R.textpdf.convert(o.file, { page: o.tfmt, fontScale: Math.min(2.2, Math.max(0.6, (o.fontSize || 16) / 16)), asCode: !!o.asCode });
+        };
+        app.previewBlob(await convertText(null, src), it.file.name, { textOpts: src, loader: convertText });
       } catch (e) { app.toast(t('importFailed', { msg: e.message }), true); }
     }
     const NOISE = /(^|\/)_(export-fehler|export-errors|errori-esportazione|errores-exportacion|erreurs-exportation)\.txt$/i;
@@ -128,6 +137,8 @@
       if (!dlg.open) {
         items = []; mode = 'setup'; ctrl = null; fails = [];
         vals.mergeName = '';
+        vals.fsize = parseInt(app.store('rmx.im.fsize'), 10) || 16;
+        vals.asCode = app.store('rmx.im.code') === '1';
         vals.datePrefix = app.store('rmx.im.date') === '1';
         vals.ascii = app.store('rmx.im.ascii') !== '0';
         buildShell();
@@ -214,7 +225,19 @@
          several files that bring folder structures with them */
       const cr = $('#im-createrow');
       if (cr) cr.hidden = !(items.length > 1 && items.some(function (i) { return i.fromArchive && i.folderPath && i.folderPath.length; }));
+      syncFontSlider();
       renderFoot();
+    }
+
+    /** Fuellstand + Badge des Schriftgroesse-Sliders (braune Linie bis zum
+     *  Daumen, gleiche Optik wie im Popup). */
+    function syncFontSlider() {
+      const fs = $('#im-font');
+      if (!fs) return;
+      const badge = fs.parentElement.querySelector('.rmx-fontbadge');
+      if (badge) badge.textContent = fs.value;
+      const min = Number(fs.min || 0), max = Number(fs.max || 0);
+      fs.style.setProperty('--fill', (max > min ? ((Number(fs.value) - min) / (max - min)) * 100 : 0) + '%');
     }
 
     function addRowHtml() {
@@ -355,11 +378,22 @@
       const cur = items.filter(function (x) { return String(x.id) === pv.getAttribute('data-im-pv'); })[0];
       if (cur) openItemPreview(cur);
     });
+    dlg.addEventListener('input', function (e) {
+      if (e.target.id !== 'im-font') return;
+      readOptions();
+      syncFontSlider();
+      app.store('rmx.im.fsize', vals.fsize);
+    });
     dlg.addEventListener('change', function (e) {
       if (e.target.id === 'im-date' || e.target.id === 'im-ascii') {
         readOptions();
         app.store('rmx.im.date', vals.datePrefix ? '1' : '0');
         app.store('rmx.im.ascii', vals.ascii ? '1' : '0');
+        return;
+      }
+      if (e.target.id === 'im-code') {
+        readOptions();
+        app.store('rmx.im.code', vals.asCode ? '1' : '0');
         return;
       }
       if (e.target.id === 'im-merge' || e.target.name === 'page') renderMain();

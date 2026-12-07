@@ -707,7 +707,11 @@
     opts = opts || {};
     await R.load.pdfLib();
     const text = await file.text();
-    const kind = kindOf(file);
+    /* asCode (runde 34): Markdown- und Textdateien, die sowohl lesbar als
+       auch als Quelltext sinnvoll sind, auf Wunsch als formatiertes
+       Code-PDF (Zeilennummern) statt als gerenderter Text. */
+    let kind = kindOf(file);
+    if (opts.asCode && (kind === 'md' || kind === 'txt')) kind = 'code';
     if (kind === 'md') await R.load.marked();
     let model;
     if (kind === 'code') {
