@@ -196,7 +196,6 @@
     state.profile = profileOf(p);
     await refreshStatus();
     runChecks();
-    if (!state.expanded[PR.ROOT_ID]) state.expanded[PR.ROOT_ID] = true;
     state.tab = 'projects';
     render();
   }
@@ -1001,27 +1000,45 @@
   function renderProjectView(body) {
     const p = state.project;
 
-    /* Titelhero: Projekttitel gross und zuerst — darunter Kurzinfos als
-       Chips (Sprache, Zitierstil, Gliederungsumfang). */
+    /* Runde 47: Titel-First ohne Label und ohne Chips. Der Titel oben ist
+       der Master: Aenderungen laufen in die Projektliste, die Titelseite
+       (Export-PDF und Vorschau) und automatisch nach kurzer Pause durch. */
     const hero = el('div', { class: 'lit-hero lit-hero--view' });
-    hero.appendChild(el('span', { class: 'lit-field-label', text: t('proj_title') }));
-    const titleInp = el('input', { class: 'lit-input lit-hero-input', value: p.title, 'aria-label': t('proj_title') });
-    titleInp.addEventListener('change', function () {
-      p.title = titleInp.value;
-      p.titlepage.fields.title = p.titlepage.fields.title || titleInp.value;
+    const titleInp = el('input', { class: 'lit-input lit-hero-input', value: p.title, 'aria-label': t('proj_title'), title: t('proj_title') });
+    titleInp.setAttribute('data-lit-hero-title', '1');
+    const applyTitle = function (raw) {
+      const v = String(raw == null ? '' : raw).trim();
+      if (!v || v === p.title) return;
+      p.title = v;
+      if (p.titlepage && p.titlepage.fields) p.titlepage.fields.title = v;
+      const rowp = state.projects.filter(function (x) { return x.id === p.id; })[0];
+      if (rowp) rowp.title = v;
       saveProject();
+      render();
+    };
+    let titleTimer = null;
+    titleInp.addEventListener('input', function () {
+      /* Runde 47: nach wenigen Sekunden Pause automatisch uebernehmen. */
+      if (titleTimer) window.clearTimeout(titleTimer);
+      titleTimer = window.setTimeout(function () {
+        titleTimer = null;
+        const inp = document.querySelector('[data-lit-hero-title]');
+        if (!inp) return;
+        const pos = inp.selectionStart;
+        applyTitle(inp.value);
+        /* Fokus und Cursorstelle halten, damit weitgetippt werden kann. */
+        const again = document.querySelector('[data-lit-hero-title]');
+        if (again && document.activeElement !== again) {
+          again.focus();
+          try { again.setSelectionRange(pos, pos); } catch (e) { /* aeltere Browser */ }
+        }
+      }, 2000);
+    });
+    titleInp.addEventListener('change', function () {
+      if (titleTimer) { window.clearTimeout(titleTimer); titleTimer = null; }
+      applyTitle(titleInp.value);
     });
     hero.appendChild(titleInp);
-    const langName = ((((window.RMX && window.RMX.langs) || LT.langs) || []).filter(function (l) { return l[0] === p.language; })[0] || ['', p.language])[1];
-    const chips = el('div', { class: 'lit-chips' });
-    const chip = function (label, value) {
-      chips.appendChild(el('span', { class: 'lit-chip', text: label + ': ' + value }));
-    };
-    chip(t('proj_language'), langName);
-    if (state.profile) chip(t('lit_style'), state.profile.name);
-    let chapters = 0;
-    PR.allNodes(p).forEach(function (n) { if (n.id !== PR.ROOT_ID) chapters += 1; });
-    chip(t('chap_add'), String(chapters));
     /* Runde 46: Stift-Toggle rechts oben in der Titelbox ... */
     const corner = el('div', { class: 'lit-hero-corner' });
     corner.appendChild(el('button', {
@@ -1183,6 +1200,23 @@
      fehlende Geraete-Dokumente beim Namen genannt, alles in EINEM
      Expander, damit keine zweite, teils leere Box uebrig bleibt.
      Der Export ist trotzdem moeglich (Platzhalter + Hinweis). */
+  /* Runde 47: Box-Zustaende pro Projekt merken (letzter Zustand gewinnt).
+     Bewusst im localStorage statt im Projekt: Undo/Redo soll die
+     Ansichtszustaende nicht mit zuruecksetzen. */
+  function boxesState() {
+    const p = state.project;
+    if (!p || !p.id) return {};
+    try { return JSON.parse(window.localStorage.getItem('rmx.lit.boxes.' + p.id) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+  function setBoxState(name, open) {
+    const p = state.project;
+    if (!p || !p.id) return;
+    const s = boxesState();
+    s[name] = !!open;
+    try { window.localStorage.setItem('rmx.lit.boxes.' + p.id, JSON.stringify(s)); } catch (e) { /* egal */ }
+  }
+
   function renderIssues() {
     const p = state.project;
     const items = [];
@@ -1230,7 +1264,11 @@
       items.forEach(function (i2) { box.appendChild(el('p', { class: 'lit-check lit-check--' + i2.cls, text: i2.text })); });
       box.appendChild(el('p', { class: 'lit-hint', text: t('issues_export_hint') }));
     }
-    if (items.length) box.setAttribute('open', 'open');
+    /* Runde 47: letzter Box-Zustand gewinnt; ohne gespeicherten Zustand
+       oeffnet die Box nur, wenn tatsaechlich Punkte offen sind. */
+    const savedOpen = boxesState().issues;
+    if (savedOpen == null ? items.length > 0 : !!savedOpen) box.setAttribute('open', 'open');
+    box.addEventListener('toggle', function () { setBoxState('issues', box.open); });
     return box;
   }
 
@@ -1239,7 +1277,8 @@
     /* Runde 45: gleiche Optik wie "Offene Punkte" (Rahmen, Pfeil, Hoehe)
        durch dieselbe Klasse - der Block steht im Kopfbereich des Projekts. */
     const box = el('details', { class: 'lit-issues' });
-    box.appendChild(el('summary', { text: t('proj_settings') }));
+    /* Runde 47: der eingeklappte Kopf zeigt, welcher Zitierstil aktiv ist. */
+    box.appendChild(el('summary', { text: t('proj_settings') + (state.profile ? ' \u00b7 ' + state.profile.name : '') }));
     const grid = el('div', { class: 'lit-grid' });
 
     const select = function (labelKey, value, options, onSet) {
@@ -1302,6 +1341,9 @@
       tpBox.appendChild(wrap);
     });
     box.appendChild(tpBox);
+    /* Runde 47: zuletzt gewaehlter Zustand bleibt erhalten. */
+    if (boxesState().settings) box.setAttribute('open', 'open');
+    box.addEventListener('toggle', function () { setBoxState('settings', box.open); });
     return box;
   }
 
@@ -1377,12 +1419,20 @@
     const preview = state.view === 'preview';
     /* Kapitel sind aus-/einklappbar (runde 29): <details> mit Summary-Kopf,
        der Zustand lebt in state.expanded und uebersteht Re-Renders. */
-    const collapsed = state.expanded[nodeId] === false;
+    /* Runde 47: die Wurzel ("Inhalt") merkt ihren Zustand wie die
+       uebrigen Boxen (Offene Punkte, Einstellungen, Literaturliste). */
+    const isRoot = nodeId === PR.ROOT_ID;
+    const bsRoot = isRoot ? boxesState() : null;
+    const rootOpen = bsRoot ? (bsRoot.root == null ? true : !!bsRoot.root) : false;
+    const collapsed = isRoot ? !rootOpen : (state.expanded[nodeId] === false);
     /* Runde 46: die Wurzel ("Inhalt") nutzt dieselbe Optik wie die
        uebrigen Expander (Rahmen, Pfeil, Hoehe). */
-    const box = el('details', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) + (nodeId === PR.ROOT_ID ? ' lit-issues' : '') });
+    const box = el('details', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) + (isRoot ? ' lit-issues' : '') });
     if (!collapsed) box.setAttribute('open', 'open');
-    box.addEventListener('toggle', function () { state.expanded[nodeId] = box.open; });
+    box.addEventListener('toggle', function () {
+      if (isRoot) setBoxState('root', box.open);
+      else state.expanded[nodeId] = box.open;
+    });
 
     if (nodeId === PR.ROOT_ID) {
       /* Runde 45: die Wurzel sieht aus wie jedes andere Element - Kopf mit
@@ -2203,10 +2253,13 @@
   function renderLitList() {
     const p = state.project;
     const byId = sourcesById();
-    /* Runde 46: gleiche Optik wie "Offene Punkte" (Rahmen, Pfeil, Hoehe). */
+    /* Runde 46: gleiche Optik wie "Offene Punkte" (Rahmen, Pfeil, Hoehe).
+       Runde 47: standardmaessig ausgeklappt, letzter Zustand bleibt. */
     const box = el('details', { class: 'lit-issues' });
     box.appendChild(el('summary', { text: t('lit_list') }));
     const inner = el('div', {});
+    if (boxesState().lit == null ? true : !!boxesState().lit) box.setAttribute('open', 'open');
+    box.addEventListener('toggle', function () { setBoxState('lit', box.open); });
     /* Bereits hinzugefuegte Literatur nicht erneut anbieten (runde 26):
        Das Verzeichnis listet jede Quelle genau einmal. */
     const bar = el('div', { class: 'lit-bar' });
