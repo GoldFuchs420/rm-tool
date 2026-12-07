@@ -248,7 +248,8 @@
     issue_doc_missing: ["Dokument fehlt auf dem reMarkable: {doc}", "Document missing on the reMarkable: {doc}", "Documento mancante sul reMarkable: {doc}", "Documento que falta en el reMarkable: {doc}", "Document manquant sur le reMarkable : {doc}"],
     issue_doc_moved: ["Dokument wurde verschoben: {doc}", "Document was moved: {doc}", "Documento spostato: {doc}", "Documento movido: {doc}", "Document d\u00e9plac\u00e9 : {doc}"],
     view_edit: ["Bearbeiten", "Edit", "Modifica", "Editar", "Modifier"],
-    view_preview: ["Vorschau", "Preview", "Anteprima", "Vista previa", "Aper\u00e7u"]
+    view_preview: ["Vorschau", "Preview", "Anteprima", "Vista previa", "Aper\u00e7u"],
+    root_title: ["Inhalt", "Contents", "Contenuto", "Contenido", "Contenu"]
   };
 
   let currentLang = null;

@@ -412,6 +412,9 @@
 /* Bildangaben direkt am Bild (runde 30): Felder im Bearbeiten-Modus,
    Bildunterschrift + Quellenzeile in der Vorschau und im Export. */
 .lit-imgfields { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+/* Runde 45: Bildtitel fett ueber dem Bild (Vorschau: Text, Editor: Feld). */
+.lit-imgtitle { font-weight: 700; margin: 0 0 4px; overflow-wrap: anywhere; }
+input.lit-imgtitle { font-weight: 700; }
 .lit-imgcap { margin: 4px 0 0; font-size: 12.5px; color: rgba(0, 0, 0, .6); overflow-wrap: anywhere; }
 .lit-imgsrc { margin: 2px 0 0; font-size: 11.5px; color: rgba(0, 0, 0, .45); font-style: italic; overflow-wrap: anywhere; }
 
