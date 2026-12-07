@@ -47,7 +47,9 @@
 
   /** Canvas + Bruchteile + Drehung -> fertiges Canvas. */
   R.applyCrop = function (cv, crop, rotate, bg) {
-    return R.rotateCanvas(R.cropCanvas(cv, crop), rotate, bg);
+    /* Runde 46: erst drehen, dann zuschneiden - Rotation und Rahmen
+       beziehen sich auf dasselbe gedrehte Bild wie im Editor. */
+    return R.cropCanvas(R.rotateCanvas(cv, rotate, bg), crop);
   };
 
   /** Data-URL (Bild) laden und zuschneiden/drehen. */
@@ -75,9 +77,9 @@
     return { crop: it.crop || null, rotate: Number(it.rotate) || 0 };
   };
 
-  /** Editor-Dialog. o: { src: canvas, title, hint, crop, rotate,
-   *  scope: { value: 'all'|'page', page }, t(key),
-   *  onDone({x,y,w,h,rotate,scope}) }. */
+  /** Editor-Dialog. o: { src: canvas (bereits gedreht), title, hint,
+   *  crop, scope: { value: 'all'|'page', page }, t(key),
+   *  onDone({x,y,w,h,scope}) }. */
   R.open = function (o) {
     const dlg = document.getElementById('lit-dialog');
     if (!dlg || !o || !o.src || typeof o.onDone !== 'function') return;
@@ -89,11 +91,13 @@
       return el;
     };
     while (dlg.firstChild) dlg.removeChild(dlg.firstChild);
-    dlg.className = 'lit-dialog';
+    /* Runde 46: heller Hintergrund - abgedunkelt wird nur der ungenutzte
+       Teil des Bildes (Schatten des Rahmens). */
+    dlg.className = 'lit-dialog lit-dialog--crop';
     dlg.appendChild(mk('h3', 'lit-hero-head', o.title || t('crop_title')));
     if (o.hint) dlg.appendChild(mk('p', 'lit-hint', o.hint));
 
-    /* Quell-Canvas 1:1 uebernehmen */
+    /* Quell-Canvas 1:1 uebernehmen (Rotation steckt bereits darin). */
     const base = document.createElement('canvas');
     base.width = o.src.width; base.height = o.src.height;
     base.getContext('2d').drawImage(o.src, 0, 0);
@@ -109,33 +113,22 @@
     stage.appendChild(rect);
     dlg.appendChild(stage);
 
-    let rotate = ((Number(o.rotate) || 0) % 360 + 360) % 360;
     let scope = (o.scope && o.scope.value === 'page') ? 'page' : 'all';
     let crop = o.crop
       ? { x: clamp(Number(o.crop.x) || 0, 0, 1), y: clamp(Number(o.crop.y) || 0, 0, 1),
           w: clamp(o.crop.w == null ? 1 : Number(o.crop.w), 0.02, 1), h: clamp(o.crop.h == null ? 1 : Number(o.crop.h), 0.02, 1) }
       : { x: 0, y: 0, w: 1, h: 1 };
 
-    const previewWrap = mk('div', 'lit-cropprevwrap');
-    previewWrap.appendChild(mk('span', 'lit-hint', t('crop_result')));
-    const preview = document.createElement('canvas');
-    preview.className = 'lit-cropprev';
-    previewWrap.appendChild(preview);
-    dlg.appendChild(previewWrap);
+    function update() {
+      rect.style.left = (crop.x * 100) + '%';
+      rect.style.top = (crop.y * 100) + '%';
+      rect.style.width = (crop.w * 100) + '%';
+      rect.style.height = (crop.h * 100) + '%';
+    }
 
-    const tools = mk('div', 'lit-croptools');
-    const mkBtn = function (label, fn, title) {
-      const b = mk('button', 'lit-btn lit-btn--sm', label);
-      b.type = 'button';
-      if (title) { b.title = title; b.setAttribute('aria-label', title); }
-      b.addEventListener('click', fn);
-      return b;
-    };
-    tools.appendChild(mkBtn('\u21BA ' + t('crop_rotate'), function () { rotate = (rotate + 270) % 360; update(); }, t('crop_rotate')));
-    tools.appendChild(mkBtn('\u21BB ' + t('crop_rotate'), function () { rotate = (rotate + 90) % 360; update(); }, t('crop_rotate')));
-    tools.appendChild(mkBtn(t('crop_reset'), function () { crop = { x: 0, y: 0, w: 1, h: 1 }; rotate = 0; update(); }, t('crop_reset')));
-    /* Runde 44: Geltungsbereich - alle Seiten oder nur die geoeffnete. */
+    /* Runde 44/46: Geltungsbereich - alle Seiten oder nur die geoeffnete. */
     if (o.scope) {
+      const tools = mk('div', 'lit-croptools');
       const scopeSel = document.createElement('select');
       scopeSel.className = 'lit-input lit-input--sm';
       scopeSel.setAttribute('aria-label', t('crop_scope'));
@@ -148,19 +141,7 @@
       });
       scopeSel.addEventListener('change', function () { scope = scopeSel.value; });
       tools.appendChild(scopeSel);
-    }
-    dlg.appendChild(tools);
-
-    function update() {
-      rect.style.left = (crop.x * 100) + '%';
-      rect.style.top = (crop.y * 100) + '%';
-      rect.style.width = (crop.w * 100) + '%';
-      rect.style.height = (crop.h * 100) + '%';
-      const rotCv = R.applyCrop(base, crop, rotate, '#fff');
-      const sc = Math.min(1, 300 / Math.max(rotCv.width, rotCv.height));
-      preview.width = Math.max(1, Math.round(rotCv.width * sc));
-      preview.height = Math.max(1, Math.round(rotCv.height * sc));
-      preview.getContext('2d').drawImage(rotCv, 0, 0, preview.width, preview.height);
+      dlg.appendChild(tools);
     }
 
     /* Zeiger: Rahmen verschieben oder an Ecken/Kanten ziehen */
@@ -195,6 +176,7 @@
       stage.addEventListener(evn, function () { mode = null; });
     });
 
+    /* Runde 46: nur Abbrechen und Uebernehmen. */
     const bar = mk('div', 'lit-bar');
     const cancel = mk('button', 'lit-btn lit-btn--ghost', t('src_cancel'));
     cancel.type = 'button';
@@ -202,7 +184,7 @@
     const apply = mk('button', 'lit-btn', t('crop_done'));
     apply.type = 'button';
     apply.addEventListener('click', function () {
-      const res = { x: crop.x, y: crop.y, w: crop.w, h: crop.h, rotate: rotate, scope: scope };
+      const res = { x: crop.x, y: crop.y, w: crop.w, h: crop.h, scope: scope };
       dlg.close();
       o.onDone(res);
     });
