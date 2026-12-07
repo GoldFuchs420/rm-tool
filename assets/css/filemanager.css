@@ -248,6 +248,12 @@
 
 .rmx-pill:hover:not(:disabled) { background: var(--rmx-surface); }
 
+/* Umbruch in den Dateizeilen (Runde 38): Export-Pills füllen ihre Reihe
+   gleichmäßig, damit umgebrochene Zeilen ruhig wirken. */
+.rmx-table .rmx-acts.far { row-gap: 6px; }
+.rmx-table .rmx-acts.far .rmx-pill { flex: 1 1 auto; min-width: 84px; justify-content: center; }
+.rmx-table .rmx-acts.far .rmx-pill span { overflow: hidden; text-overflow: ellipsis; }
+
 .rmx-pill:focus-visible { outline: none; background: var(--rmx-brown-focus); color: inherit; }
 
 .rmx-pill:disabled { opacity: .45; cursor: progress; }
@@ -362,6 +368,13 @@
 .ilead.is-ready .ifallback { display: none; }
 
 .ilead .obadge { right: 2px; bottom: 2px; width: 18px; height: 18px; }
+
+/* Text-Optionen direkt an jeder Textdatei in der Import-Liste (Runde 38):
+   eigene Zeile unter dem Dateinamen, bündig mit diesem. */
+.rmx-files li:has(.rmx-iopts) { flex-wrap: wrap; }
+.rmx-iopts { flex-basis: 100%; display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 60px; }
+.rmx-iopts .rmx-fontslider { flex: 1 1 110px; }
+.rmx-iopts .ark-switch { flex: none; }
 
 .rmx-outs li { display: block; }
 

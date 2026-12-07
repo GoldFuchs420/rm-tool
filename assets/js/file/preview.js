@@ -84,6 +84,13 @@
         if (fsEl) pvSetFill(fsEl);
         mine.onCtl = async function () {
           if (cur !== mine) return;
+          /* Runde 38: Reglerstände zuerst in die Optionen schreiben, damit
+             der Loader sie wirklich verwendet, und dem Aufrufer melden. */
+          const fsEl = $('#pv-font');
+          if (fsEl && o.textOpts) o.textOpts.fontSize = parseInt(fsEl.value, 10) || 16;
+          const csEl = $('#pv-code');
+          if (csEl && o.textOpts) o.textOpts.asCode = csEl.checked;
+          if (o.onOpts) o.onOpts(o.textOpts);
           const msg = $('#pv-msg');
           msg.hidden = false;
           msg.innerHTML = '<span class="rmx-spinner"></span><span>' + esc(t('previewLoading')) + '</span>';
