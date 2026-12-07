@@ -1479,8 +1479,14 @@
             saveProject(); render();
           });
           fields.appendChild(wPct);
-          /* Runde 42: zuschneiden/drehen - nicht-destruktiv am Item */
+          /* Runde 42/44: zuschneiden, drehen, zuruecksetzen - getrennte
+             Steuerung direkt am Item, nicht-destruktiv. */
+          fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { it.rotate = ((Number(it.rotate) || 0) + 270) % 360; saveProject(); render(); } }));
+          fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { it.rotate = ((Number(it.rotate) || 0) + 90) % 360; saveProject(); render(); } }));
           fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openImgCrop(it, meta); } }));
+          if (it.crop || (Number(it.rotate) || 0)) {
+            fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { it.crop = null; it.rotate = 0; saveProject(); render(); } }));
+          }
           if (it.crop) fields.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
           wrap.appendChild(fields);
         }
@@ -1637,20 +1643,36 @@
       return docPreviewBlobs[uuid];
     }).then(function (blob) {
       const page = Math.max(1, Number(it.page_from) || 1);
-      return window.RMX.pdfview.pageCanvas(blob, page, 150);
-    }).then(function (cv) {
+      return window.RMX.pdfview.pageCanvas(blob, page, 150).then(function (cv) { return { cv: cv, page: page }; });
+    }).then(function (r) {
       window.RMXLitCrop.open({
-        src: cv, title: t('crop_title'), hint: t('crop_hint'),
+        src: r.cv, title: t('crop_title'), hint: t('crop_hint'),
         crop: it.crop || null, rotate: Number(it.rotate) || 0,
+        scope: { value: 'all', page: r.page },
         t: function (k) { return t(k); },
         onDone: function (c) {
           if (!c) return;
-          if (c.w >= 0.999 && c.h >= 0.999 && !c.rotate) { it.crop = null; }
-          else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.rotate = c.rotate; it.embed = 'image'; }
-          saveProject(); render();
+          applyDocCrop(it, c, r.page);
         }
       });
     }).catch(function () { /* still */ });
+  }
+
+  /** Ergebnis des Editors am Item speichern (runde 44): scope 'all'
+   *  setzt die Item-weiten Werte, scope 'page' eine Ueberschreibung fuer
+   *  genau diese Seite in it.pages. */
+  function applyDocCrop(it, c, page) {
+    const full = c.w >= 0.999 && c.h >= 0.999;
+    if (c.scope === 'page') {
+      it.pages = it.pages || {};
+      if (full && !c.rotate) delete it.pages[String(page)];
+      else it.pages[String(page)] = { crop: full ? null : { x: c.x, y: c.y, w: c.w, h: c.h }, rotate: c.rotate };
+      if (!Object.keys(it.pages).length) it.pages = null;
+    } else {
+      if (full && !c.rotate) { it.crop = null; }
+      else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.rotate = c.rotate; it.embed = 'image'; }
+    }
+    saveProject(); render();
   }
 
   /** Hochgeladenes Bild im Editor oeffnen; das Original im Projekt bleibt
@@ -1717,7 +1739,11 @@
     /* Runde 42: Ausschneiden-Editor; ein aktiver Ausschnitt erzwingt den
        Raster-Pfad im Export. */
     box.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openDocCrop(it); } }));
-    if (it.crop) box.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
+    /* Runde 44: Ausschnitt zuruecksetzen (loescht Item-weit und pro Seite). */
+    if (it.crop || it.pages) {
+      box.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { it.crop = null; it.pages = null; saveProject(); render(); } }));
+      box.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
+    }
     return box;
   }
 
@@ -1727,7 +1753,7 @@
     /* Runde 42/43: mit Ausschnitt oder Drehung werden ALLE Seiten des
        Bereichs gerastert, zugeschnitten und gedreht gezeigt - so zeigt
        die Vorschau dasselbe wie der Export. */
-    if ((it.crop || (Number(it.rotate) || 0)) && window.RMXLitCrop) {
+    if ((it.crop || (Number(it.rotate) || 0) || (it.pages && Object.keys(it.pages).length)) && window.RMXLitCrop) {
       loadPdfview().then(function () {
         if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
         return docPreviewBlobs[uuid];
@@ -1748,7 +1774,9 @@
           }).then(function (cv) {
             if (!cv || !host.isConnected) return;
             cv.className = 'lit-cropview';
-            host.appendChild(window.RMXLitCrop.applyCrop(cv, it.crop, Number(it.rotate) || 0, '#fff'));
+            /* Runde 44: pro Seite wirksame Werte (Ueberschreibung oder Item). */
+            const eff = window.RMXLitCrop.effective(it, pi);
+            host.appendChild(window.RMXLitCrop.applyCrop(cv, eff.crop, eff.rotate, '#fff'));
           });
         }
         return chain;

@@ -426,11 +426,16 @@
                Raster-Pfad, da pdf-lib Vektorseiten nicht beschneiden kann. */
             const crop = blk.item && blk.item.crop;
             const LC = window.RMXLitCrop || null;
+            const canRaster = window.RMX && window.RMX.pdfview && typeof window.RMX.pdfview.pageCanvas === 'function';
             for (let pi = from - 1; pi <= to - 1; pi++) {
               newPage();
-              if ((emb === 'image' || crop) && window.RMX && window.RMX.pdfview && typeof window.RMX.pdfview.pageCanvas === 'function') {
+              /* Runde 44: pro Seite gelten Ueberschreibungen (it.pages) oder
+                 die Item-weiten Werte - so lassen sich einzelne Seiten
+                 drehen/zuschneiden, alle anderen bleiben unveraendert. */
+              const eff = LC && typeof LC.effective === 'function' ? LC.effective(blk.item, pi + 1) : { crop: crop, rotate: rot };
+              if ((emb === 'image' || eff.crop) && canRaster) {
                 const cv0 = await window.RMX.pdfview.pageCanvas(blob, pi + 1, 300);
-                const cv1 = rotateCanvas(crop && LC && typeof LC.cropCanvas === 'function' ? LC.cropCanvas(cv0, crop) : cv0, rot);
+                const cv1 = rotateCanvas(eff.crop && LC && typeof LC.cropCanvas === 'function' ? LC.cropCanvas(cv0, eff.crop) : cv0, eff.rotate);
                 const jpg = cv1.toDataURL('image/jpeg', 0.92);
                 const emb2 = await doc.embedJpg(jpg);
                 const sc2 = Math.min(PAGE_W * wu / emb2.width, PAGE_H * hu / emb2.height);
@@ -439,7 +444,7 @@
               } else {
                 /* pdf-lib dreht gegen den Uhrzeigersinn - rot ist im
                    Uhrzeigersinn gemeint (wie die Bildrotation). */
-                const rr = (360 - rot) % 360;
+                const rr = (360 - eff.rotate) % 360;
                 if (rr === 90) {
                   page.drawPage(pages[pi], { x: PAGE_W, y: 0, width: PAGE_H, height: PAGE_W, rotate: PDFLib.degrees(90) });
                 } else if (rr === 180) {
