@@ -98,6 +98,20 @@
             it.asCode = !!o.asCode;
             app.store('rmx.im.fsize', it.fsize);
             app.store('rmx.im.code', it.asCode ? '1' : '0');
+            /* Runde 40: Regler in der Liste mitziehen */
+            const row = dlg.querySelector('li[data-id="' + it.id + '"]');
+            if (row) {
+              const fsIn = row.querySelector('[data-ifont]');
+              if (fsIn) {
+                fsIn.value = it.fsize;
+                const mn = Number(fsIn.min || 0), mx = Number(fsIn.max || 0);
+                fsIn.style.setProperty('--fill', (mx > mn ? ((Number(fsIn.value) - mn) / (mx - mn)) * 100 : 0) + '%');
+              }
+              const bd = row.querySelector('.rmx-fontbadge');
+              if (bd) bd.textContent = it.fsize;
+              const csIn = row.querySelector('[data-icode]');
+              if (csIn) csIn.checked = it.asCode;
+            }
           }
         });
       } catch (e) { app.toast(t('importFailed', { msg: e.message }), true); }

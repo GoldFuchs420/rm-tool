@@ -302,7 +302,35 @@
         const i = parseInt(b.closest('li').getAttribute('data-i'), 10);
         const a = b.getAttribute('data-o');
         if (a === 'dl') app.saveBlob(items[i].blob, nameOf(i));
-        else if (a === 'pv') app.previewBlob(items[i].blob, nameOf(i));
+        else if (a === 'pv') {
+          const it2 = items[i];
+          /* Runde 40: Textergebnisse in der Vorschau mit Reglern oeffnen -
+             Aenderungen konvertieren neu und landen zurueck in der Zeile. */
+          if (it2.topts && !it2._uploaded) {
+            const src = { fontSize: it2.topts.fsize || 16, asCode: !!it2.topts.asCode };
+            app.previewBlob(it2.blob, nameOf(i), {
+              textOpts: src,
+              loader: function (signal, o) { return it2.topts.convert({ fsize: o.fontSize, asCode: o.asCode }); },
+              onOpts: function (o) {
+                it2.topts.fsize = o.fontSize || 16;
+                it2.topts.asCode = !!o.asCode;
+                const row = li(i);
+                if (row) {
+                  const fsIn = row.querySelector('[data-rfont]');
+                  if (fsIn) {
+                    fsIn.value = it2.topts.fsize;
+                    const mn = Number(fsIn.min || 0), mx = Number(fsIn.max || 0);
+                    fsIn.style.setProperty('--fill', (mx > mn ? ((Number(fsIn.value) - mn) / (mx - mn)) * 100 : 0) + '%');
+                  }
+                  const bd = row.querySelector('.rmx-fontbadge');
+                  if (bd) bd.textContent = it2.topts.fsize;
+                  const csIn = row.querySelector('[data-rcode]');
+                  if (csIn) csIn.checked = it2.topts.asCode;
+                }
+              }
+            });
+          } else app.previewBlob(it2.blob, nameOf(i));
+        }
         else if (a === 'rm') ctrl.removeItem(i);
       });
       host.addEventListener('keydown', function (e) {
