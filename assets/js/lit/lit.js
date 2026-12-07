@@ -1032,7 +1032,8 @@
     head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('redo') + '<span class="lit-btn-lbl">' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
     body.appendChild(head);
 
-    body.appendChild(renderConsistency());
+    /* Runde 45: Fehler und Hinweise leben in der Offene-Punkte-Box,
+     Projekteinstellungen sind ein gleich aussehender Expander daneben. */
     body.appendChild(renderIssues());
     body.appendChild(renderSettings());
     /* Vorschau (runde 31): Titelblatt und Gliederung stehen vor dem Text,
@@ -1110,31 +1111,27 @@
     return page;
   }
 
-  function renderConsistency() {
-    const c = state.consistency;
-    if (!c) return el('div', {});
-    const box = el('div', { class: 'lit-checks' + (c.ok ? ' lit-checks--ok' : ' lit-checks--err') });
-    c.errors.forEach(function (e) {
-      box.appendChild(el('p', { class: 'lit-check lit-check--err', text: t(e.kind === 'source_missing' ? 'ck_error_missing' : 'ck_error_cited', { ids: e.source_id }) }));
-    });
-    c.warnings.forEach(function (w) {
-      const key = w.kind === 'listed_not_cited' ? 'ck_warn_listed'
-        : w.kind === 'doc_missing' ? 'ck_warn_doc_missing'
-          : w.kind === 'doc_moved' ? 'ck_warn_doc_moved' : 'ck_warn_listed';
-      box.appendChild(el('p', { class: 'lit-check lit-check--warn', text: t(key, { ids: w.source_id }) }));
-    });
-    if (!c.errors.length && !c.warnings.length) {
-      box.appendChild(el('p', { class: 'lit-check lit-check--ok', text: t('ck_ok') }));
-    }
-    return box;
-  }
-
-  /* Offene Punkte (runde 29): WELCHE Daten fehlen WO - fehlende Meta-
-     felder je zitaus Quelle und fehlende Geraete-Dokumente beim Namen
-     genannt. Der Export ist trotzdem moeglich (Platzhalter + Hinweis). */
+  /* Offene Punkte (runde 29/45): WELCHE Daten fehlen WO - Konsistenz-
+     Fehler und -Hinweise, fehlende Metafelder je zitaus Quelle und
+     fehlende Geraete-Dokumente beim Namen genannt, alles in EINEM
+     Expander, damit keine zweite, teils leere Box uebrig bleibt.
+     Der Export ist trotzdem moeglich (Platzhalter + Hinweis). */
   function renderIssues() {
     const p = state.project;
     const items = [];
+    /* Runde 45: Konsistenz-Fehler und -Hinweise oben in derselben Box. */
+    const c = state.consistency;
+    if (c) {
+      c.errors.forEach(function (e) {
+        items.push({ cls: 'err', text: t(e.kind === 'source_missing' ? 'ck_error_missing' : 'ck_error_cited', { ids: e.source_id }) });
+      });
+      c.warnings.forEach(function (w) {
+        const key = w.kind === 'listed_not_cited' ? 'ck_warn_listed'
+          : w.kind === 'doc_missing' ? 'ck_warn_doc_missing'
+            : w.kind === 'doc_moved' ? 'ck_warn_doc_moved' : 'ck_warn_listed';
+        items.push({ cls: 'warn', text: t(key, { ids: w.source_id }) });
+      });
+    }
     /* Zitaus Quellen einsammeln (Zitat-Items + Literaturliste). */
     const cited = {};
     PR.walkItems(p, function (it) { if (it.type === 'citation' && it.source_id) cited[it.source_id] = true; });
@@ -1172,7 +1169,9 @@
 
   function renderSettings() {
     const p = state.project;
-    const box = el('details', { class: 'lit-settings' });
+    /* Runde 45: gleiche Optik wie "Offene Punkte" (Rahmen, Pfeil, Hoehe)
+       durch dieselbe Klasse - der Block steht im Kopfbereich des Projekts. */
+    const box = el('details', { class: 'lit-issues' });
     box.appendChild(el('summary', { text: t('proj_settings') }));
     const grid = el('div', { class: 'lit-grid' });
 
@@ -1290,44 +1289,35 @@
     const hint = ht('hint_outline');
     if (hint && !preview) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
     const bar = el('div', { class: 'lit-bar' });
-    /* Modus-Schalter (runde 29): Bearbeiten zeigt alle Werkzeuge, Vorschau
-       blendet ueberfluessige Elemente aus und strukturiert den Inhalt. */
-    const modeBtn = function (mode, labelKey) {
-      return el('button', {
-        class: 'lit-btn lit-btn--sm' + (state.view === mode ? ' lit-btn--primary' : ''), text: t(labelKey),
-        onclick: function () {
-          if (state.view === mode) return;
-          state.view = mode;
-          try { window.localStorage.setItem('rmx.lit.pview', mode); } catch (e) { /* private mode */ }
-          render();
-        }
-      });
-    };
-    bar.appendChild(modeBtn('edit', 'view_edit'));
-    bar.appendChild(modeBtn('preview', 'view_preview'));
+    /* Runde 45: ein Stift-Button statt zweier Schalter - aktiv (braun)
+       bedeutet Bearbeiten, inaktiv Vorschau; gleicher Stil wie die
+       uebrigen Icon-Toggles (z. B. Seitenumbruch am Kapitel). */
+    bar.appendChild(el('button', {
+      class: 'lit-btn lit-btn--sm lit-btn--ico' + (state.view === 'edit' ? ' lit-btn--primary' : ''),
+      html: ico('edit'), title: state.view === 'edit' ? t('view_edit') : t('view_preview'),
+      'aria-label': state.view === 'edit' ? t('view_edit') : t('view_preview'),
+      'aria-pressed': state.view === 'edit' ? 'true' : 'false',
+      onclick: function () {
+        state.view = state.view === 'edit' ? 'preview' : 'edit';
+        try { window.localStorage.setItem('rmx.lit.pview', state.view); } catch (e) { /* private mode */ }
+        render();
+      }
+    }));
     bar.appendChild(el('span', { class: 'lit-flex' }));
-    if (!preview) {
-      /* Add chapter nutzt die ganze Zeile (runde 26): Eingabe wächst mit. */
-      const chapInput = el('input', { class: 'lit-input lit-input--grow', placeholder: t('chap_title_ph') });
-      bar.appendChild(chapInput);
-      bar.appendChild(el('button', {
-        class: 'lit-btn lit-btn--primary', text: t('chap_add'),
-        onclick: function () {
-          if (!chapInput.value.trim()) return;
-          const root = PR.findNode(p, PR.ROOT_ID);
-          recordAndRender('add_node', {
-            node_id: 'node_' + PR.uuid().slice(0, 8),
-            title: chapInput.value.trim(),
-            level: 1,
-            parent_id: PR.ROOT_ID,
-            order: root.items.length
-          });
-        }
-      }));
-    }
     box.appendChild(bar);
     box.appendChild(renderNode(p, PR.ROOT_ID, []));
     return box;
+  }
+
+  /** Neues Kapitel unter 'node' anlegen (runde 45: Root und Unterkapitel). */
+  function addChapterTo(node) {
+    recordAndRender('add_node', {
+      node_id: 'node_' + PR.uuid().slice(0, 8),
+      title: t('chap_title_ph'),
+      level: node.level + 1,
+      parent_id: node.id,
+      order: node.items.length
+    });
   }
 
   function renderNode(project, nodeId, indexPath) {
@@ -1341,7 +1331,16 @@
     if (!collapsed) box.setAttribute('open', 'open');
     box.addEventListener('toggle', function () { state.expanded[nodeId] = box.open; });
 
-    if (nodeId !== PR.ROOT_ID) {
+    if (nodeId === PR.ROOT_ID) {
+      /* Runde 45: die Wurzel sieht aus wie jedes andere Element - Kopf mit
+         Pfeil und Titel, einklappbar - nimmt aber nur Kapitel auf. */
+      const head = el('summary', { class: 'lit-node-head' });
+      head.addEventListener('click', function (e) {
+        if (e.target.closest('input, button, label, textarea, select, a')) e.preventDefault();
+      });
+      head.appendChild(el('span', { class: 'lit-node-title', text: t('root_title') }));
+      box.appendChild(head);
+    } else {
       const head = el('summary', { class: 'lit-node-head' });
       /* Klicks auf Eingaben/Buttons im Kopf sollen das Kapitel nicht klappen. */
       head.addEventListener('click', function (e) {
@@ -1388,8 +1387,16 @@
       if (!preview) list.appendChild(dropZone(node, i + 1));
     });
     box.appendChild(list);
-    if (!preview && nodeId !== PR.ROOT_ID && !node.items.length) {
+    /* Runde 45: die Hinzufuegen-Leiste haengt immer unten dran - so kann
+     auch in gefuellten Kapiteln z. B. zuerst ein Bild ergaenzt werden;
+     die Wurzel bietet nur "Kapitel hinzufuegen". */
+    if (!preview) {
       const addbar = el('div', { class: 'lit-bar lit-addbar' });
+      if (nodeId === PR.ROOT_ID) {
+        addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('chap_add'), 'aria-label': t('chap_add'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('chap_add') + '</span>', onclick: function () { addChapterTo(node); } }));
+        box.appendChild(addbar);
+        return box;
+      }
       const add = function (type, ref, extra) {
         const item = PR.newItem(type, ref, extra);
         recordAndRender('add_item', { node_id: node.id, item: item, order: 0 });
@@ -1398,7 +1405,7 @@
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file') + '<span class="lit-btn-lbl">' + t('item_add_doc') + '</span>', onclick: function () { pickDocument(function (doc) { add('document', doc.id, pageExtra(doc)); }); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload') + '<span class="lit-btn-lbl">' + t('item_upload_image') + '</span>', onclick: function () { uploadImage(node, 0); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes') + '<span class="lit-btn-lbl">' + t('item_add_citation') + '</span>', onclick: function () { pickCitation(function (src) { add('citation', src.id); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('item_add_sub') + '</span>', onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('item_add_sub') + '</span>', onclick: function () { addChapterTo(node); } }));
       box.appendChild(addbar);
     }
     return box;
@@ -1433,6 +1440,16 @@
       if (meta.data) {
         /* Hochgeladenes Bild: direkt anzeigen (nicht auf dem Geraet). */
         wrap.classList.add('lit-item--img');
+        /* Runde 45: Titel fett UEBER dem Bild (im Bearbeiten-Modus direkt
+           als Feld), Beschreibung und Quelle darunter - damit der Titel
+           nicht doppelt erscheint, entfaellt der Untertitel am Item. */
+        if (preview) {
+          if (meta.title) wrap.appendChild(el('div', { class: 'lit-imgtitle', text: meta.title }));
+        } else {
+          const tIn = el('input', { class: 'lit-input lit-input--sm lit-imgtitle', value: meta.title || '', placeholder: t('img_title'), 'aria-label': t('img_title') });
+          tIn.addEventListener('change', function () { meta.title = tIn.value; saveProject(); render(); });
+          wrap.appendChild(tIn);
+        }
         /* Runde 42: mit Ausschnitt/Drehung wird das Ergebnis als Canvas
            gezeigt (nicht-destruktiv, das Original bleibt im Projekt). */
         /* Runde 43: Bildbreite in Prozent (wie im Export) auch in der
@@ -1452,18 +1469,15 @@
           im.style.width = pct + '%';
           wrap.appendChild(im);
         }
-        label = meta.caption || meta.title || '';
-        /* Titel, Beschreibung und Quellenangabe direkt am Bild pflegen
-           (runde 30) - im Bearbeiten-Modus als Felder, in der Vorschau
-           als saubere Bildunterschrift mit Quellenzeile. */
+        label = '';
+        /* Beschreibung und Quellenangabe direkt am Bild pflegen (runde 30)
+           - im Bearbeiten-Modus als Felder, in der Vorschau als saubere
+           Bildunterschrift mit Quellenzeile. Der Titel steht oben. */
         if (preview) {
           if (meta.caption) wrap.appendChild(el('p', { class: 'lit-imgcap', text: meta.caption }));
           if (meta.source) wrap.appendChild(el('p', { class: 'lit-imgsrc', text: t('img_src_line', { src: meta.source }) }));
         } else {
           const fields = el('div', { class: 'lit-imgfields' });
-          const tIn = el('input', { class: 'lit-input lit-input--sm', value: meta.title || '', placeholder: t('img_title'), 'aria-label': t('img_title') });
-          tIn.addEventListener('change', function () { meta.title = tIn.value; saveProject(); });
-          fields.appendChild(tIn);
           const cIn = el('input', { class: 'lit-input lit-input--sm', value: meta.caption || '', placeholder: t('img_desc'), 'aria-label': t('img_desc') });
           cIn.addEventListener('change', function () { meta.caption = cIn.value; saveProject(); });
           fields.appendChild(cIn);
