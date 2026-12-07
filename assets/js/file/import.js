@@ -85,7 +85,7 @@
            Werten dieser Datei; Änderungen im Vorschaudialog werden über onOpts
            zurückgeschrieben und als Vorgabe gesichert. */
         const t3 = itemTextOpts(it);
-        const src = { file: it.file, tfmt: t3.page, fontSize: it.fsize || 16, asCode: !!it.asCode };
+        const src = { file: it.file, tfmt: t3.page, fontSize: it.fsize || 16, asCode: !!it.asCode, codeOnly: !hasVisual(it) };
         const convertText = function (signal, to) {
           const o = to || src;
           return R.textpdf.convert(o.file, { page: o.tfmt, fontScale: Math.min(2.2, Math.max(0.6, (o.fontSize || 16) / 16)), asCode: !!o.asCode });
@@ -96,9 +96,8 @@
           onOpts: function (o) {
             it.fsize = o.fontSize || 16;
             it.asCode = !!o.asCode;
-            app.store('rmx.im.fsize', it.fsize);
-            app.store('rmx.im.code', it.asCode ? '1' : '0');
-            /* Runde 40: Regler in der Liste mitziehen */
+            saveFontFor(it);
+            /* Runde 40/41: Regler in der Liste mitziehen */
             const row = dlg.querySelector('li[data-id="' + it.id + '"]');
             if (row) {
               const fsIn = row.querySelector('[data-ifont]');
@@ -156,6 +155,9 @@
       }
       if (skippedEntries) app.toast(t('archiveSkipped', { n: skippedEntries }));
       if (duplicates) app.toast(t('alreadyList', { n: duplicates }));
+      /* Runde 41: gespeicherte Schriftgroesse je Typ laden (Standard 16) */
+      const pend = items.filter(function (i) { return i.kind === 'text' && i.fsize == null; });
+      for (let p = 0; p < pend.length; p++) await loadFontFor(pend[p]);
     }
 
     app.openImport = async function (files) {
@@ -217,14 +219,17 @@
 
       const list = '<ul class="rmx-files" id="im-files">' + items.map(function (it, idx) {
         const label = it.kind === 'native' ? '' : t('toPdf');
-        /* Runde 38: Text-Regler (Schriftgröße + Code) gehören zur einzelnen
-           Datei, nicht zur ganzen Liste - deshalb pro Text-Upload prüfen. */
-        if (it.kind === 'text' && it.fsize == null) { it.fsize = vals.fsize; it.asCode = !!vals.asCode; }
+        /* Runde 38/41: Text-Regler pro Datei; der Code-Button nur bei Arten
+           mit visueller Darstellung (md/txt/html) - reiner Code braucht ihn
+           nicht, die Schriftgroesse bleibt immer dabei. */
+        if (it.kind === 'text' && it.fsize == null) it.fsize = 16;
         const iopts = it.kind === 'text'
           ? '<div class="rmx-iopts"><input type="range" class="rmx-fontslider" data-ifont="' + it.id + '" min="10" max="28" step="1" value="' + (it.fsize || 16) + '" aria-label="' + esc(t('fontSize')) + '">' +
             '<span class="rmx-fontbadge">' + (it.fsize || 16) + '</span>' +
-            '<span class="ark-switch"><input type="checkbox" role="switch" class="ark-switch--input" id="ic-' + it.id + '" data-icode="' + it.id + '"' + (it.asCode ? ' checked' : '') + '><span class="ark-switch--track"><span class="ark-switch--thumb"></span></span></span>' +
-            '<label for="ic-' + it.id + '" class="responsive-body-sm rmx-muted" style="cursor:pointer">' + esc(t('asCode')) + '</label></div>'
+            (hasVisual(it)
+              ? '<button type="button" class="rmx-typebtn rmx-typebtn--label" data-icode="' + it.id + '" aria-pressed="' + (it.asCode ? 'true' : 'false') + '" title="' + esc(t('asCode')) + '" aria-label="' + esc(t('asCode')) + '">' + icon('code', 18) + '<span class="responsive-body-sm">' + esc(t('asCode')) + '</span></button>'
+              : '') +
+            '</div>'
           : '';
         return '<li data-id="' + it.id + '" data-state="idle">' + leadHtml(it) + '<span class="fname responsive-body-sm">' + (it.folderPath && it.folderPath.length ? '<span class="rmx-muted">' + esc(it.folderPath.join(' / ')) + ' / </span>' : '') + esc(it.file.name) + '</span>' +
           '<span class="state responsive-body-sm">' + esc(label) + '</span>' +
@@ -281,10 +286,55 @@
       if (badge) badge.textContent = fs.value;
       fillRange(fs);
     }
-    /** Optionen eines einzelnen Text-Uploads (Runde 38): jede Datei hat eigene
-     *  Werte, Unbekanntes wird aus den gespeicherten Vorgaben belegt. */
+    /** Hat die Datei eine visuelle Darstellung, zu der "als Code" umschalten
+     *  kann? Reiner Code (js, json, css, ...) braucht keinen Button. */
+    function hasVisual(it) {
+      const k = R.textpdf.kindOf(it.file);
+      if (k === 'md' || k === 'txt' || k === 'epub') return true;
+      if (k === 'code') { const m = /\.([a-z0-9]+)$/i.exec(it.file.name || ''); return !!m && /^(html?|xhtml)$/i.test(m[1]); }
+      return false;
+    }
+    /** Runde 41: Schriftgroesse je Dokumenttyp merken - gleiche Logik wie im
+     *  Popup (chrome.storage.local, pageSettings pro Host und Typ); Datei-
+     *  Importe haben keine Adresse, daher dient der Platzhalter-Host
+     *  "import" als Speicherort. Standard ist 16. */
+    function fontType(it) {
+      const k = R.textpdf.kindOf(it.file);
+      if (k === 'md') return 'md';
+      if (k === 'code') { const m = /\.([a-z0-9]+)$/i.exec(it.file.name || ''); return m && /^(html?|xhtml)$/i.test(m[1]) ? 'html' : 'code'; }
+      if (k === 'epub') return 'epub';
+      return 'txt';
+    }
+    function fontStore() { return (typeof chrome !== 'undefined' && window.chrome && chrome.storage && chrome.storage.local) || null; }
+    async function loadFontFor(it) {
+      let v = null;
+      try {
+        const st = fontStore() ? await chrome.storage.local.get('pageSettings') : null;
+        const ps = st && st.pageSettings && st.pageSettings['import'];
+        if (ps && Number.isFinite(ps[fontType(it)])) v = ps[fontType(it)];
+      } catch (e) { /* Speicher nicht verfuegbar */ }
+      if (v == null) {
+        const s = app.store('rmx.font.import.' + fontType(it));
+        v = s != null && Number.isFinite(parseInt(s, 10)) ? parseInt(s, 10) : 16;
+      }
+      it.fsize = Math.min(28, Math.max(10, v));
+    }
+    function saveFontFor(it) {
+      const type = fontType(it), v = Math.min(28, Math.max(10, it.fsize || 16));
+      app.store('rmx.font.import.' + type, String(v));
+      const st = fontStore();
+      if (!st) return;
+      st.get('pageSettings').then(function (s) {
+        const next = s.pageSettings || {};
+        if (!next['import'] || typeof next['import'] !== 'object') next['import'] = {};
+        next['import'][type] = v;
+        return st.set({ pageSettings: next });
+      }).catch(function () { /* egal */ });
+    }
+    /** Optionen eines einzelnen Text-Uploads (Runde 38): jede Datei hat
+     *  eigene Werte, Unbekanntes wird auf den Standard 16 belegt. */
     function itemTextOpts(it) {
-      if (it.fsize == null) { it.fsize = vals.fsize; it.asCode = !!vals.asCode; }
+      if (it.fsize == null) it.fsize = 16;
       return { page: vals.tfmt, fontScale: Math.min(2.2, Math.max(0.6, (it.fsize || 16) / 16)), asCode: !!it.asCode };
     }
     function itemById(id) {
@@ -292,8 +342,10 @@
     }
 
     function addRowHtml() {
-      return '<div class="rmx-addrow"><button type="button" class="ark-button ark-button--secondary ark-button-medium" data-im="add"><p class="responsive-body-md">' + esc(t('addFiles')) + '</p></button>' +
-        '<span class="rmx-muted responsive-body-sm">' + esc(t('importTypes')) + '</span></div>';
+      const open = app.store('rmx.im.types') !== '0';
+      return '<div class="rmx-addblock"><div class="rmx-addrow"><button type="button" class="ark-button ark-button--secondary ark-button-medium" data-im="add"><p class="responsive-body-md">' + esc(t('addFiles')) + '</p></button>' +
+        '<button type="button" class="rmx-typebtn rmx-typebtn--label" data-im="types" aria-expanded="' + (open ? 'true' : 'false') + '"><span class="responsive-body-sm">' + esc(t('importTypesQ')) + '</span></button></div>' +
+        '<div class="rmx-typeshint responsive-body-sm rmx-muted" id="im-types"' + (open ? '' : ' hidden') + '>' + esc(t('importTypes')) + '</div></div>';
     }
 
     function renderFoot() {
@@ -350,11 +402,11 @@
               res.topts = {
                 fsize: it.fsize || 16,
                 asCode: !!it.asCode,
+                visual: hasVisual(it),
                 convert: function (o) {
                   it.fsize = o.fsize;
                   it.asCode = !!o.asCode;
-                  app.store('rmx.im.fsize', it.fsize);
-                  app.store('rmx.im.code', it.asCode ? '1' : '0');
+                  saveFontFor(it);
                   return R.textpdf.convert(it.file, { page: tf, fontScale: Math.min(2.2, Math.max(0.6, (o.fsize || 16) / 16)), asCode: !!o.asCode });
                 }
               };
@@ -413,6 +465,18 @@
     }
 
     dlg.addEventListener('click', function (e) {
+      /* Runde 41: "als Code rendern" ist ein Schaltbutton */
+      const icode = e.target.closest('[data-icode]');
+      if (icode) {
+        const itc = itemById(icode.getAttribute('data-icode'));
+        if (itc) {
+          itc.asCode = !itc.asCode;
+          icode.classList.toggle('rmx-typebtn--on', itc.asCode);
+          icode.setAttribute('aria-pressed', String(!!itc.asCode));
+          saveFontFor(itc);
+        }
+        return;
+      }
       const pv = e.target.closest('[data-im-pv]');
       if (pv) {
         const cur = items.filter(function (x) { return String(x.id) === pv.getAttribute('data-im-pv'); })[0];
@@ -436,6 +500,15 @@
         case 'close': if (ctrl) ctrl.abort(); if (abort) abort.abort(); dlg.close(); break;
         case 'stop': if (ctrl) ctrl.abort(); if (abort) abort.abort(); dlg.close(); break;
         case 'add': $('#import-input').click(); break;
+        case 'types': {
+          const hint = $('#im-types');
+          const open2 = hint ? !hint.hidden : true;
+          if (hint) hint.hidden = open2;
+          const tb = dlg.querySelector('[data-im="types"]');
+          if (tb) tb.setAttribute('aria-expanded', String(!open2));
+          app.store('rmx.im.types', open2 ? '0' : '1');
+          break;
+        }
         case 'uploadall': uploadAll(); break;
       }
     });
@@ -457,7 +530,6 @@
         const badge = e.target.parentElement.querySelector('.rmx-fontbadge');
         if (badge) badge.textContent = it.fsize;
         fillRange(e.target);
-        app.store('rmx.im.fsize', it.fsize);
       }
     });
     dlg.addEventListener('change', function (e) {
@@ -472,12 +544,10 @@
         app.store('rmx.im.code', vals.asCode ? '1' : '0');
         return;
       }
-      /* Runde 38: Code-Schalter direkt an der Datei */
-      if (e.target.hasAttribute && e.target.hasAttribute('data-icode')) {
-        const it = itemById(e.target.getAttribute('data-icode'));
-        if (!it) return;
-        it.asCode = e.target.checked;
-        app.store('rmx.im.code', it.asCode ? '1' : '0');
+      /* Runde 41: Schriftgroesse beim Loslassen je Typ merken */
+      if (e.target.hasAttribute && e.target.hasAttribute('data-ifont')) {
+        const it = itemById(e.target.getAttribute('data-ifont'));
+        if (it) saveFontFor(it);
         return;
       }
       if (e.target.id === 'im-merge' || e.target.name === 'page') renderMain();

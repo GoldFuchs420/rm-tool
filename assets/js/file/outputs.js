@@ -182,8 +182,10 @@
           (it.topts && !it._uploaded
             ? '<div class="rmx-iopts"><input type="range" class="rmx-fontslider" data-rfont="' + i + '" min="10" max="28" step="1" value="' + (it.topts.fsize || 16) + '" aria-label="' + esc(t('fontSize')) + '">' +
               '<span class="rmx-fontbadge">' + (it.topts.fsize || 16) + '</span>' +
-              '<span class="ark-switch"><input type="checkbox" role="switch" class="ark-switch--input" id="ro-ic-' + i + '" data-rcode="' + i + '"' + (it.topts.asCode ? ' checked' : '') + '><span class="ark-switch--track"><span class="ark-switch--thumb"></span></span></span>' +
-              '<label for="ro-ic-' + i + '" class="responsive-body-sm rmx-muted" style="cursor:pointer">' + esc(t('asCode')) + '</label></div>'
+              (it.topts.visual
+                ? '<button type="button" class="rmx-typebtn rmx-typebtn--label" data-rcode="' + i + '" aria-pressed="' + (it.topts.asCode ? 'true' : 'false') + '" title="' + esc(t('asCode')) + '" aria-label="' + esc(t('asCode')) + '">' + icon('code', 18) + '<span class="responsive-body-sm">' + esc(t('asCode')) + '</span></button>'
+                : '') +
+              '</div>'
             : '') +
           '<div class="state responsive-body-sm"></div></li>';
       };
@@ -325,7 +327,7 @@
                   const bd = row.querySelector('.rmx-fontbadge');
                   if (bd) bd.textContent = it2.topts.fsize;
                   const csIn = row.querySelector('[data-rcode]');
-                  if (csIn) csIn.checked = it2.topts.asCode;
+                  if (csIn) { csIn.classList.toggle('rmx-typebtn--on', it2.topts.asCode); csIn.setAttribute('aria-pressed', String(!!it2.topts.asCode)); }
                 }
               }
             });
@@ -378,14 +380,18 @@
         if (reTimers[i]) clearTimeout(reTimers[i]);
         reTimers[i] = setTimeout(function () { reconvert(i); }, 450);
       });
-      host.addEventListener('change', function (e) {
-        if (!e.target.hasAttribute || !e.target.hasAttribute('data-rcode')) return;
-        const row = e.target.closest('li[data-i]');
+      /* Runde 41: "als Code rendern" ist ein Schaltbutton */
+      host.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-rcode]');
+        if (!btn) return;
+        const row = btn.closest('li[data-i]');
         if (!row) return;
         const i = parseInt(row.getAttribute('data-i'), 10);
         const it = items[i];
-        if (!it || !it.topts) return;
-        it.topts.asCode = e.target.checked;
+        if (!it || !it.topts || it._uploaded) return;
+        it.topts.asCode = !it.topts.asCode;
+        btn.classList.toggle('rmx-typebtn--on', it.topts.asCode);
+        btn.setAttribute('aria-pressed', String(!!it.topts.asCode));
         reconvert(i);
       });
       return ctrl;

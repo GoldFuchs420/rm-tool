@@ -56,8 +56,13 @@
       if (pvTimer) clearTimeout(pvTimer);
       pvTimer = setTimeout(function () { if (cur && cur.onCtl) cur.onCtl(); }, 450);
     });
-    dlgP.addEventListener('change', function (e) {
-      if (e.target.id !== 'pv-code' || !cur || !cur.onCtl) return;
+    /* Runde 41: "als Code" ist ein Schaltbutton - Klick togglet und rendert neu. */
+    dlgP.addEventListener('click', function (e) {
+      const b = e.target.closest('#pv-code');
+      if (!b || !cur || !cur.onCtl) return;
+      const on = b.getAttribute('aria-pressed') !== 'true';
+      b.classList.toggle('rmx-typebtn--on', on);
+      b.setAttribute('aria-pressed', String(on));
       cur.onCtl();
     });
 
@@ -71,8 +76,11 @@
         ? '<div class="rmx-pv-ctl"><div class="rmx-fontrow"><label for="pv-font" class="responsive-body-sm rmx-muted">' + esc(t('fontSize')) + '</label>' +
           '<input id="pv-font" class="rmx-fontslider" type="range" min="10" max="28" step="1" value="' + (o.textOpts.fontSize || 16) + '">' +
           '<span class="rmx-fontbadge" id="pv-fontval">' + (o.textOpts.fontSize || 16) + '</span></div>' +
-          '<div class="rmx-switchrow"><span class="ark-switch"><input type="checkbox" role="switch" class="ark-switch--input" id="pv-code"' + (o.textOpts.asCode ? ' checked' : '') + '><span class="ark-switch--track"><span class="ark-switch--thumb"></span></span></span>' +
-          '<label for="pv-code" class="txt" style="cursor:pointer"><span class="responsive-body-md">' + esc(t('asCode')) + '</span></label></div></div>'
+          /* Runde 41: Code-Button nur bei Arten mit visueller Darstellung */
+          (o.textOpts.codeOnly
+            ? ''
+            : '<div class="rmx-switchrow"><button type="button" class="rmx-typebtn rmx-typebtn--label" id="pv-code" aria-pressed="' + (o.textOpts.asCode ? 'true' : 'false') + '" title="' + esc(t('asCode')) + '" aria-label="' + esc(t('asCode')) + '">' + icon('code', 18) + '<span class="responsive-body-sm">' + esc(t('asCode')) + '</span></button></div>') +
+          '</div>'
         : '';
       dlgP.innerHTML = app.dlgHead('dlg-preview-title', o.title || t('preview'), 'data-pv="close"') +
         '<div class="rmx-dialog__body rmx-pv-body">' + ctl + '<div class="rmx-pv-status responsive-body-sm" id="pv-msg" role="status"><span class="rmx-spinner"></span><span>' + esc(t('previewLoading')) + '</span></div>' +
@@ -89,7 +97,7 @@
           const fsEl = $('#pv-font');
           if (fsEl && o.textOpts) o.textOpts.fontSize = parseInt(fsEl.value, 10) || 16;
           const csEl = $('#pv-code');
-          if (csEl && o.textOpts) o.textOpts.asCode = csEl.checked;
+          if (csEl && o.textOpts) o.textOpts.asCode = csEl.getAttribute('aria-pressed') === 'true';
           if (o.onOpts) o.onOpts(o.textOpts);
           const msg = $('#pv-msg');
           msg.hidden = false;

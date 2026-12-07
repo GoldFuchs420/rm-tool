@@ -629,6 +629,11 @@
 .rmx-typebtn svg { display: block; }
 .rmx-typebtn--on { background: var(--rmx-brown, #6b4f3a); color: #fff; }
 
+/* Runde 41: beschrifteter Schaltbutton ("als Code rendern", Typen-Hinweis) */
+.rmx-typebtn--label { width: auto; padding: 0 12px; gap: 6px; }
+.rmx-addblock { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rmx-typeshint { line-height: 1.5; }
+
 /* Vorschau-Button sitzt buendig unter dem Dateityp-Icon, solange keine
    Vorschaubilder aktiv sind; die feste Hoehe der Typ-Spalte gilt nur dort. */
 .rmx-thumbs-on .rmx-table td.c-side .c-type { height: 78px; margin-top: 6px; }
