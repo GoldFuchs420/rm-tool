@@ -112,7 +112,8 @@
     text: 'M17 6.1H3|M21 12.1H3|M15.9 18.1H3',
     up: 'M18 15L12 9L6 15',
     down: 'M6 9L12 15L18 9',
-    pagebreak: 'M12 3v10|M7 8l5 5 5-5|M4 21h16'
+    pagebreak: 'M12 3v10|M7 8l5 5 5-5|M4 21h16',
+    copy: 'M20 9H11a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2z|M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'
   };
   function ico(name, size) {
     const paths = (ICO_PATHS[name] || '').split('|').map(function (d) {
@@ -2195,6 +2196,20 @@
         class: 'lit-btn lit-btn--sm', html: ico('edit') + '<span class="lit-btn-lbl">' + t('src_edit') + '</span>',
         onclick: function () { openStyleDialog(JSON.parse(JSON.stringify(p))); }
       }));
+      /* Runde 37: Stil als Vorlage duplizieren - gerade fuer eingebaute
+         Profile der Weg zu eigenen Varianten ohne Schreibarbeit. */
+      actions.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm', html: ico('copy') + '<span class="lit-btn-lbl">' + t('style_duplicate') + '</span>',
+        onclick: function () {
+          const copy = JSON.parse(JSON.stringify(p));
+          copy.built_in = false;
+          const suffix = t('style_copy_suffix');
+          let n = p.name + suffix, k = 2;
+          while (state.profiles.some(function (x) { return x.name === n; })) { n = p.name + suffix + k; k++; }
+          copy.name = n;
+          openStyleDialog(copy, true);
+        }
+      }));
       if (!p.built_in) {
         actions.appendChild(el('button', {
           class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('style_delete'),
@@ -2218,14 +2233,15 @@
      (Kopf, Inhalt, Fussleiste, ark-Eingaben). Wie bei den Quellen gilt:
      Aenderungen werden erst mit "Speichern" uebernommen, "Abbrechen"
      verwirft den Entwurf. */
-  function openStyleDialog(p) {
+  function openStyleDialog(p, isNew) {
     const dlg = document.getElementById('lit-dialog');
     dlg.innerHTML = '';
     dlg.className = 'lit-dialog lit-dialog--form';
+    let updatePreview = null;
     const origName = p.name;
     const form = el('form', { method: 'dialog', novalidate: true, onsubmit: function (e) { e.preventDefault(); } });
     const head = el('div', { class: 'lit-dlg-head' });
-    head.appendChild(el('h2', { class: 'responsive-heading-sm', text: origName ? t('src_edit') : t('style_new') }));
+    head.appendChild(el('h2', { class: 'responsive-heading-sm', text: (origName && !isNew) ? t('src_edit') : t('style_new') }));
     head.appendChild(el('button', {
       type: 'button', class: 'ark-button ark-button--tertiary-neutral ark-button-medium lit-dlg-close',
       html: ico('x', 20), 'aria-label': t('src_cancel'),
@@ -2241,7 +2257,7 @@
         const wrap = el('label', { class: 'lit-dlg-check' });
         const inp = el('input', { class: 'ark-input-checkbox', type: 'checkbox', id: 'style-f-' + key });
         inp.checked = !!val;
-        inp.addEventListener('change', function () { p[key] = inp.checked; });
+        inp.addEventListener('change', function () { p[key] = inp.checked; if (updatePreview) updatePreview(); });
         wrap.appendChild(inp);
         wrap.appendChild(el('span', { class: 'responsive-body-md', text: t(labelKey) }));
         host.appendChild(wrap);
@@ -2257,10 +2273,10 @@
           if (String(val) === c[0]) opt.selected = true;
           inp.appendChild(opt);
         });
-        inp.addEventListener('change', function () { p[key] = o.num ? (parseInt(inp.value, 10) || 0) : inp.value; });
+        inp.addEventListener('change', function () { p[key] = o.num ? (parseInt(inp.value, 10) || 0) : inp.value; if (updatePreview) updatePreview(); });
       } else {
         inp = el('input', { class: 'ark-input', type: o.num ? 'number' : 'text', id: 'style-f-' + key, value: val == null ? '' : val, autocomplete: 'off', spellcheck: 'false' });
-        inp.addEventListener('input', function () { p[key] = o.num ? (parseInt(inp.value, 10) || 0) : inp.value; });
+        inp.addEventListener('input', function () { p[key] = o.num ? (parseInt(inp.value, 10) || 0) : inp.value; if (updatePreview) updatePreview(); });
       }
       wrap.appendChild(inp);
       host.appendChild(wrap);
@@ -2280,6 +2296,28 @@
     mkField(grid, 'style_f_style', 'style');
     mkField(bodyBox, 'style_f_show_year_in_text', 'show_year_in_text', { check: true });
     mkField(bodyBox, 'style_f_bibliography_layout', 'bibliography_layout', { choices: [['apa', 'APA'], ['chicago', 'Chicago'], ['mla', 'MLA']] });
+    /* Beispielvorschau (runde 37): In-Text und Listeneintrag mit einem
+       Musterbeleg, live bei jeder Eingabe im Unterfenster. */
+    const prevBox = el('div', { class: 'lit-styleprev' });
+    bodyBox.appendChild(prevBox);
+    updatePreview = function () {
+      clear(prevBox);
+      prevBox.appendChild(el('span', { class: 'lit-field-label', text: t('style_preview') }));
+      const sample = { id: 'beispiel', authors: [{ family: 'Musterfrau', given: 'Anna' }, { family: 'Mustermann', given: 'Ben' }], year: '2024', title: 'Wissenschaftliches Arbeiten mit dem reMarkable', container_title: 'Journal fuer Digitales Lernen', publisher: 'Beispiel Verlag' };
+      try {
+        const row1 = el('p', { class: 'lit-styleprev-row' });
+        row1.appendChild(el('span', { class: 'lit-field-label', text: t('style_preview_intext') }));
+        row1.appendChild(el('span', { class: 'lit-styleprev-text', text: F.inText(sample, p, '34') }));
+        prevBox.appendChild(row1);
+        (F.bibliographyList([sample], p, {}) || []).forEach(function (e) {
+          const row2 = el('p', { class: 'lit-styleprev-row' });
+          row2.appendChild(el('span', { class: 'lit-field-label', text: t('lit_list') }));
+          row2.appendChild(el('span', { class: 'lit-styleprev-text', text: e.label + ' ' + e.text }));
+          prevBox.appendChild(row2);
+        });
+      } catch (e) { /* ungueltige Entwurfswerte: Vorschau bleibt leer */ }
+    };
+    updatePreview();
     form.appendChild(bodyBox);
 
     const foot = el('div', { class: 'lit-dlg-foot' });
