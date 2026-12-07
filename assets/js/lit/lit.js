@@ -106,7 +106,10 @@
     file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z|M14 2v6h6',
     image: 'M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z|M8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z|M21 15l-5-5L5 21',
     quotes: 'M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v7a3 3 0 0 1-3 3|M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v7a3 3 0 0 1-3 3',
-    text: 'M17 6.1H3|M21 12.1H3|M15.9 18.1H3'
+    text: 'M17 6.1H3|M21 12.1H3|M15.9 18.1H3',
+    up: 'M18 15L12 9L6 15',
+    down: 'M6 9L12 15L18 9',
+    pagebreak: 'M12 3v10|M7 8l5 5 5-5|M4 21h16'
   };
   function ico(name, size) {
     const paths = (ICO_PATHS[name] || '').split('|').map(function (d) {
@@ -160,9 +163,6 @@
     const ids = [];
     PR.walkItems(project, function (it) {
       if (it.type === kind && it.ref && ids.indexOf(it.ref) < 0) ids.push(it.ref);
-    });
-    (project.unassigned_pool[kind === 'document' ? 'documents' : 'images'] || []).forEach(function (id) {
-      if (ids.indexOf(id) < 0) ids.push(id);
     });
     return ids;
   }
@@ -474,10 +474,13 @@
       row.appendChild(el('span', { class: 'lit-row-main', text: (idx[s.pdf_doc_id] || s.pdf_doc_name || s.pdf_doc_id) + (idx[s.pdf_doc_id] ? '' : ' (' + t('status_missing') + ')') }));
       row.appendChild(el('button', {
         class: 'lit-btn lit-btn--sm lit-btn--danger', html: ico('x') + '<span class="lit-btn-lbl">' + t('src_unassign') + '</span>',
-        onclick: async function () {
-          s.pdf_doc_id = null; s.pdf_doc_name = null;
-          await S.writeFile(S.sourcePath(s.id), s);
-          await loadAll(); runChecks(); dlg.close(); render();
+        onclick: function () {
+          /* Runde 35: Aenderung landet im Editor-Entwurf - gespeichert wird
+             erst ueber "Speichern". */
+          const draft = JSON.parse(JSON.stringify(s));
+          draft.pdf_doc_id = null; draft.pdf_doc_name = null;
+          state.editorSource = draft;
+          dlg.close(); render();
         }
       }));
       box.appendChild(row);
@@ -490,10 +493,13 @@
       row.appendChild(el('span', { class: 'lit-row-main', text: m.path }));
       row.appendChild(el('button', {
         class: 'lit-btn lit-btn--sm', html: ico('check') + '<span class="lit-btn-lbl">' + t('src_assign') + '</span>',
-        onclick: async function () {
-          s.pdf_doc_id = m.id; s.pdf_doc_name = m.name;
-          await S.writeFile(S.sourcePath(s.id), s);
-          await loadAll(); runChecks(); dlg.close(); render();
+        onclick: function () {
+          /* Runde 35: Zuweisung landet im Editor-Entwurf - gespeichert wird
+             erst ueber "Speichern". */
+          const draft = JSON.parse(JSON.stringify(s));
+          draft.pdf_doc_id = m.id; draft.pdf_doc_name = m.name;
+          state.editorSource = draft;
+          dlg.close(); render();
         }
       }));
       box.appendChild(row);
@@ -538,21 +544,18 @@
   }
 
   async function addDeviceSource(uuid) {
-    /* Der Datensatz wird SOFORT angelegt (runde 29) und der Editor geöffnet:
-       mit Ladebalken und Beschreibung, was gerade passiert. */
-    await withProgress('progress_create', null, null, async function () {
-      let name = null;
-      try { const idx = await deviceIndex(); name = (idx[uuid] || '').split('/').pop() || null; } catch (e) { name = null; }
-      const src = DT.blankSource();
-      src.type = 'article';
-      src.title = name ? String(name).replace(/\.(pdf|epub)$/i, '') : null;
-      src.pdf_doc_id = uuid;
-      src.pdf_doc_name = name || uuid;
-      await persistSource(src);
-      await loadAll();
-      state.editorSource = JSON.parse(JSON.stringify(src));
-      render();
-    });
+    /* Runde 35: der Datensatz wird NICHT mehr sofort angelegt - es entsteht
+       ein Entwurf im offenen Editor; gespeichert wird erst ueber den
+       "Speichern"-Button (dann inkl. Meta-Bruecke zum Geraet). */
+    let name = null;
+    try { const idx = await deviceIndex(); name = (idx[uuid] || '').split('/').pop() || null; } catch (e) { name = null; }
+    const src = DT.blankSource();
+    src.type = 'article';
+    src.title = name ? String(name).replace(/\.(pdf|epub)$/i, '') : null;
+    src.pdf_doc_id = uuid;
+    src.pdf_doc_name = name || uuid;
+    state.editorSource = src;
+    render();
   }
 
   /** Eine Quellenzeile (runde 31): alles liegt im Container der Zeile,
@@ -1030,7 +1033,6 @@
       body.appendChild(renderTocPreview(p));
     }
     body.appendChild(renderOutline());
-    body.appendChild(renderPool());
     body.appendChild(renderLitList());
     if (state.view === 'preview') body.appendChild(renderBibliographyPreview(p));
     body.appendChild(renderExportBar());
@@ -1344,13 +1346,15 @@
           recordAndRender('rename_chapter', { node_id: node.id, old_title: node.title, new_title: titleInp.value });
         });
         head.appendChild(titleInp);
-        const pbLab = el('label', { class: 'lit-node-pb' });
-        const pcb = el('input', { type: 'checkbox' });
-        pcb.checked = !!node.page_break;
-        pcb.addEventListener('change', function () { node.page_break = pcb.checked; saveProject(); });
-        pbLab.appendChild(pcb);
-        pbLab.appendChild(el('span', { class: 'lit-field-label', text: t('chap_page_break') }));
-        head.appendChild(pbLab);
+        /* Runde 35: Seitenumbruch als Icon-Button (aktiv = braun) statt
+           Checkbox - die liess sich im Kapitelkopf nicht zuverlaessig
+           umlegen (Klick-Abfangen des <summary>). */
+        head.appendChild(el('button', {
+          class: 'lit-btn lit-btn--sm lit-btn--ico' + (node.page_break ? ' lit-btn--primary' : ''),
+          html: ico('pagebreak'), title: t('chap_page_break'), 'aria-label': t('chap_page_break'),
+          'aria-pressed': node.page_break ? 'true' : 'false',
+          onclick: function () { node.page_break = !node.page_break; saveProject(); render(); }
+        }));
         head.appendChild(el('button', {
           class: 'lit-btn lit-btn--sm lit-btn--danger lit-btn--ico', html: ico('trash'), title: t('chap_delete'), 'aria-label': t('chap_delete'),
           onclick: function () {
@@ -1382,8 +1386,7 @@
       };
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text') + '<span class="lit-btn-lbl">' + t('item_add_text') + '</span>', onclick: function () { add('text'); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file') + '<span class="lit-btn-lbl">' + t('item_add_doc') + '</span>', onclick: function () { pickDocument(function (doc) { add('document', doc.id, pageExtra(doc)); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), 'aria-label': t('item_add_image'), html: ico('image') + '<span class="lit-btn-lbl">' + t('item_add_image') + '</span>', onclick: function () { pickImage(function (ref) { add('image', ref); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload') + '<span class="lit-btn-lbl">' + t('item_upload_image') + '</span>', onclick: function () { addUploadedImage(node, 0); } }));
+      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload') + '<span class="lit-btn-lbl">' + t('item_upload_image') + '</span>', onclick: function () { uploadImage(node, 0); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes') + '<span class="lit-btn-lbl">' + t('item_add_citation') + '</span>', onclick: function () { pickCitation(function (src) { add('citation', src.id); }); } }));
       addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('item_add_sub') + '</span>', onclick: function () { const id2 = 'node_' + PR.uuid().slice(0, 8); recordAndRender('add_node', { node_id: id2, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length }); } }));
       box.appendChild(addbar);
@@ -1414,7 +1417,7 @@
       /* Seitenbereich direkt am Item pflegen (runde 32): leer = ganzes
          Dokument; dieselbe Datei kann mehrfach mit anderen Bereichen
          referenziert werden. */
-      if (!preview) wrap.appendChild(pageRangeFields(it));
+      if (!preview) { wrap.appendChild(pageRangeFields(it)); wrap.appendChild(docEmbedFields(it)); }
     } else if (it.type === 'image') {
       const meta = project.images[it.ref] || {};
       if (meta.data) {
@@ -1451,6 +1454,16 @@
       const prof = state.profile;
       label = src ? F.inText(src, prof, it.page_ref) : '?';
       if (it.quote_text) label += ' \u201E' + it.quote_text.slice(0, 60) + (it.quote_text.length > 60 ? '\u2026' : '') + '\u201C';
+      /* Runde 35: Zitat-Darstellung (inline/zentriert/Box) auch in der
+         Papier-Vorschau sichtbar. */
+      if (preview && it.quote_text) {
+        const qv = el('div', { class: 'lit-citeview lit-citeview--' + (it.quote_style || 'box') });
+        qv.appendChild(el('p', { class: 'lit-citeview-q', text: '\u201E' + it.quote_text + '\u201C' }));
+        if (src) qv.appendChild(el('p', { class: 'lit-citeview-c', text: F.inText(src, prof, it.page_ref) }));
+        wrap.appendChild(qv);
+        wrap.appendChild(el('span', { class: 'lit-item-main', text: label }));
+        return wrap;
+      }
     } else if (it.type === 'text') {
       if (preview) {
         /* Vorschau (runde 29): Text als Absaetze, keine Eingabeelemente. */
@@ -1482,6 +1495,15 @@
       const page = el('input', { class: 'lit-input lit-input--sm', placeholder: t('page_ref_ph'), value: it.page_ref || '' });
       page.addEventListener('change', function () { it.page_ref = page.value; saveProject(); runChecks(); render(); });
       citeBox.appendChild(page);
+      /* Runde 35: Darstellung des Zitats - inline, zentriert oder Box. */
+      const styleSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('cite_style') });
+      [['inline', 'cite_style_inline'], ['center', 'cite_style_center'], ['box', 'cite_style_box']].forEach(function (o) {
+        const opt = el('option', { value: o[0], text: t(o[1]) });
+        if ((it.quote_style || 'box') === o[0]) opt.selected = true;
+        styleSel.appendChild(opt);
+      });
+      styleSel.addEventListener('change', function () { it.quote_style = styleSel.value; saveProject(); render(); });
+      citeBox.appendChild(styleSel);
       wrap.appendChild(citeBox);
     }
     appendItemButtons(wrap, node, it, index);
@@ -1565,6 +1587,51 @@
     return box;
   }
 
+  /** Einbettungs-Optionen fuer Dokument-Items (runde 35): ganze PDF-Seiten
+   *  oder Raster-Bild (300 dpi), Drehung, Breite/Hoehe als Anteil der
+   *  Dokumentbreite/-hoehe (1 = maximal, Proportionen bleiben erhalten). */
+  function docEmbedFields(it) {
+    const box = el('div', { class: 'lit-embedfields' });
+    const modeSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('embed_mode') });
+    [['pdf', 'embed_pdf'], ['image', 'embed_image']].forEach(function (o) {
+      const opt = el('option', { value: o[0], text: t(o[1]) });
+      if ((it.embed || 'pdf') === o[0]) opt.selected = true;
+      modeSel.appendChild(opt);
+    });
+    modeSel.addEventListener('change', function () { it.embed = modeSel.value; saveProject(); render(); });
+    box.appendChild(modeSel);
+    const rotSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('embed_rotate') });
+    [['0', '0\u00B0'], ['90', '90\u00B0'], ['180', '180\u00B0'], ['270', '270\u00B0']].forEach(function (o) {
+      const opt = el('option', { value: o[0], text: o[1] });
+      if (String(Number(it.rotate) || 0) === o[0]) opt.selected = true;
+      rotSel.appendChild(opt);
+    });
+    rotSel.addEventListener('change', function () { it.rotate = parseInt(rotSel.value, 10) || 0; saveProject(); });
+    box.appendChild(rotSel);
+    if ((it.embed || 'pdf') === 'image') {
+      const dim = function (key, val) {
+        return el('input', {
+          class: 'lit-input lit-input--sm lit-pageinp', type: 'number', min: '0.05', max: '1', step: '0.05',
+          value: val == null ? '1' : String(val), placeholder: t(key), 'aria-label': t(key), title: t('embed_dim_hint')
+        });
+      };
+      const wInp = dim('embed_width', it.img_w);
+      const hInp = dim('embed_height', it.img_h);
+      const applyDim = function () {
+        const w = parseFloat(wInp.value), h = parseFloat(hInp.value);
+        it.img_w = w && w > 0 ? Math.min(1, w) : 1;
+        it.img_h = h && h > 0 ? Math.min(1, h) : 1;
+        saveProject();
+      };
+      wInp.addEventListener('change', applyDim);
+      hInp.addEventListener('change', applyDim);
+      box.appendChild(wInp);
+      box.appendChild(el('span', { class: 'lit-pagefields-dash', text: '\u00D7', 'aria-hidden': 'true' }));
+      box.appendChild(hInp);
+    }
+    return box;
+  }
+
   function renderDocPreview(host, it) {
     const uuid = it && it.ref;
     if (!uuid || !window.RMX || !window.RMX.api) { host.innerHTML = ''; return; }
@@ -1584,16 +1651,33 @@
   }
 
   function appendItemButtons(wrap, node, it, index) {
-    if (it.type === 'subchapter' || state.view === 'preview') return;
+    if (state.view === 'preview') return;
     const actions = el('span', { class: 'lit-row-actions' });
+    /* Runde 35: Pfeil-Buttons zum Umsortieren (aktive Liste) - die
+       dezimale Kapitel-Nummerierung folgt automatisch bei der Anzeige. */
+    const moveBtn = function (dir) {
+      const up = dir < 0;
+      const atEdge = up ? index <= 0 : index >= node.items.length - 1;
+      const b = el('button', {
+        class: 'lit-btn lit-btn--sm lit-btn--ico', html: ico(up ? 'up' : 'down'),
+        title: t(up ? 'item_move_up' : 'item_move_down'), 'aria-label': t(up ? 'item_move_up' : 'item_move_down'),
+        onclick: function () {
+          recordAndRender('move_item', { item_id: it.id, node_id: node.id, from_order: index, to_order: up ? index - 1 : index + 2 });
+        }
+      });
+      if (atEdge) b.disabled = true;
+      return b;
+    };
+    actions.appendChild(moveBtn(-1));
+    actions.appendChild(moveBtn(1));
+    if (it.type === 'subchapter') { wrap.appendChild(actions); return; }
     const addAfter = function (type, ref, extra) {
       const item = PR.newItem(type, ref, extra);
       recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
     };
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text'), onclick: function () { addAfter('text'); } }));
     actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id, pageExtra(doc)); }); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_image'), 'aria-label': t('item_add_image'), html: ico('image'), onclick: function () { pickImage(function (ref) { addAfter('image', ref); }); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload'), onclick: function () { addUploadedImage(node, index + 1); } }));
+    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload'), onclick: function () { uploadImage(node, index + 1); } }));
     actions.appendChild(el('button', {
       class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes'),
       onclick: function () { pickCitation(function (src) { addAfterCitation(node, index, src); }); }
@@ -1683,7 +1767,11 @@
     img.onerror = function () { URL.revokeObjectURL(url); cb(null); };
     img.src = url;
   }
-  function addUploadedImage(node, order) {
+  /** Bild-Upload (runde 35): EINE Funktion fuer beide Einstiege - der
+   *  fruehere Doppel-Code (addUploadedImage/pickImage) ist zusammengelegt.
+   *  Datei waehlen, verkleinern und nur im Projekt ablegen; Titel,
+   *  Beschreibung und Quellenangabe pflegt man direkt am Bild. */
+  function uploadImage(node, order) {
     pickImageFile(function (file) {
       shrinkImage(file, function (dataUrl) {
         if (!dataUrl) { toast(t('img_up_fail')); return; }
@@ -1696,26 +1784,6 @@
           caption: '', source: '', data: dataUrl
         };
         recordAndRender('add_item', { node_id: node.id, item: PR.newItem('image', ref), order: order });
-        toast(t('img_up_ok'));
-      });
-    });
-  }
-
-  /** Bild fuer ein Projekt (runde 30): Datei waehlen, verkleinern und nur
-   *  im Projekt ablegen - ein gemeinsames Bildverzeichnis gibt es nicht,
-   *  die Daten wandern beim Export mit dem Projekt mit. Titel,
-   *  Beschreibung und Quellenangabe pflegt man direkt am Bild im Projekt. */
-  function pickImage(onAdd) {
-    pickImageFile(function (file) {
-      shrinkImage(file, function (dataUrl) {
-        if (!dataUrl) { toast(t('img_up_fail')); return; }
-        const ref = 'img_' + PR.uuid().slice(0, 8);
-        if (!state.project.images) state.project.images = {};
-        state.project.images[ref] = {
-          title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''),
-          caption: '', source: '', data: dataUrl
-        };
-        onAdd(ref);
         toast(t('img_up_ok'));
       });
     });
@@ -1890,49 +1958,6 @@
     dlg.showModal();
     q.focus();
     draw();
-  }
-
-  /* ------------------------ Unzugewiesene Elemente ------------------------ */
-
-  function renderPool() {
-    const p = state.project;
-    const box = el('details', { class: 'lit-pool' });
-    box.appendChild(el('summary', { text: t('pool_title') }));
-    const hint = ht('hint_docs');
-    if (hint) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
-    const docs = p.unassigned_pool.documents || [];
-    const imgs = p.unassigned_pool.images || [];
-    if (!docs.length && !imgs.length) {
-      box.appendChild(el('p', { class: 'lit-empty', text: t('pool_empty') }));
-      return box;
-    }
-    docs.forEach(function (id) {
-      const row = el('div', { class: 'lit-row' });
-      row.appendChild(el('span', { class: 'lit-row-main', text: id }));
-      row.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm', text: t('lit_add'),
-        onclick: function () {
-          const root = PR.findNode(p, PR.ROOT_ID);
-          const item = PR.newItem('document', id);
-          recordAndRender('add_item', { node_id: PR.ROOT_ID, item: item, order: root.items.length });
-        }
-      }));
-      box.appendChild(row);
-    });
-    imgs.forEach(function (id) {
-      const row = el('div', { class: 'lit-row' });
-      row.appendChild(el('span', { class: 'lit-row-main', text: id }));
-      row.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm', text: t('lit_add'),
-        onclick: function () {
-          const root = PR.findNode(p, PR.ROOT_ID);
-          const item = PR.newItem('image', id);
-          recordAndRender('add_item', { node_id: PR.ROOT_ID, item: item, order: root.items.length });
-        }
-      }));
-      box.appendChild(row);
-    });
-    return box;
   }
 
   /* --------------------------- Literaturliste --------------------------- */

@@ -52,6 +52,11 @@
       item.indent = true;              // eingerueckter Blocksatz wie im Fließtext
       item.page_ref = item.page_ref || '';
       item.quote_text = item.quote_text || '';
+      item.quote_style = item.quote_style || 'box';   // inline | center | box (runde 35)
+    }
+    if (type === 'document') {
+      item.embed = 'pdf';              // 'pdf' = ganze Seiten | 'image' = 300-dpi-Raster (runde 35)
+      item.rotate = 0;
     }
     if (type === 'text') {
       item.text = (extra && extra.text) || '';
@@ -78,7 +83,6 @@
       nodes: { [ROOT_ID]: root },        // flaches Knoten-Register
       documents: {},                     // doc_uuid -> { last_known_folder, label, status }
       images: {},                        // img_uuid -> { title, caption, added_at }
-      unassigned_pool: { documents: [], images: [] },
       literature_list: {
         included_sources: [],
         manual_order: null,
@@ -255,8 +259,6 @@
         ids.push(it.ref);
       }
     });
-    (project.unassigned_pool.documents || []).forEach(function (id) { if (!seen[id]) { seen[id] = true; ids.push(id); } });
-    (project.unassigned_pool.images || []).forEach(function (id) { if (!seen[id]) { seen[id] = true; ids.push(id); } });
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i];
       const exists = await provider.exists(id);
