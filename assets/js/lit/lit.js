@@ -2356,6 +2356,10 @@
     if (!document.getElementById('lit-tabs')) return;
     await loadAll();
     renderLangsel();
+    /* Statische Texte (Nav, Ueberschrift, Untertitel) schon beim Start
+       uebersetzen (runde 36) - vorher geschah das erst beim manuellen
+       Sprachwechsel. */
+    if (window.RMX && window.RMX.applyI18n) window.RMX.applyI18n();
     const wanted = new URLSearchParams(window.location.search).get('project');
     if (wanted) {
       const p = await S.readFile(S.projectPath(wanted));
