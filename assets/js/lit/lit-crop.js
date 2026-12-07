@@ -66,8 +66,18 @@
     });
   };
 
+  /** Wirksame Werte fuer Seite n eines Items (runde 44): Ueberschrei-
+   *  bung aus it.pages[n] (pro Seite) oder die Item-weiten Werte. */
+  R.effective = function (it, n) {
+    if (!it) return { crop: null, rotate: 0 };
+    const ov = it.pages && it.pages[String(n)];
+    if (ov) return { crop: ov.crop || null, rotate: Number(ov.rotate) || 0 };
+    return { crop: it.crop || null, rotate: Number(it.rotate) || 0 };
+  };
+
   /** Editor-Dialog. o: { src: canvas, title, hint, crop, rotate,
-   *  t(key), onDone({x,y,w,h,rotate}) }. */
+   *  scope: { value: 'all'|'page', page }, t(key),
+   *  onDone({x,y,w,h,rotate,scope}) }. */
   R.open = function (o) {
     const dlg = document.getElementById('lit-dialog');
     if (!dlg || !o || !o.src || typeof o.onDone !== 'function') return;
@@ -100,6 +110,7 @@
     dlg.appendChild(stage);
 
     let rotate = ((Number(o.rotate) || 0) % 360 + 360) % 360;
+    let scope = (o.scope && o.scope.value === 'page') ? 'page' : 'all';
     let crop = o.crop
       ? { x: clamp(Number(o.crop.x) || 0, 0, 1), y: clamp(Number(o.crop.y) || 0, 0, 1),
           w: clamp(o.crop.w == null ? 1 : Number(o.crop.w), 0.02, 1), h: clamp(o.crop.h == null ? 1 : Number(o.crop.h), 0.02, 1) }
@@ -123,6 +134,21 @@
     tools.appendChild(mkBtn('\u21BA ' + t('crop_rotate'), function () { rotate = (rotate + 270) % 360; update(); }, t('crop_rotate')));
     tools.appendChild(mkBtn('\u21BB ' + t('crop_rotate'), function () { rotate = (rotate + 90) % 360; update(); }, t('crop_rotate')));
     tools.appendChild(mkBtn(t('crop_reset'), function () { crop = { x: 0, y: 0, w: 1, h: 1 }; rotate = 0; update(); }, t('crop_reset')));
+    /* Runde 44: Geltungsbereich - alle Seiten oder nur die geoeffnete. */
+    if (o.scope) {
+      const scopeSel = document.createElement('select');
+      scopeSel.className = 'lit-input lit-input--sm';
+      scopeSel.setAttribute('aria-label', t('crop_scope'));
+      [['all', t('scope_all')], ['page', t('scope_page') + (o.scope.page ? ' (' + o.scope.page + ')' : '')]].forEach(function (so) {
+        const op = document.createElement('option');
+        op.value = so[0];
+        op.textContent = so[1];
+        if (scope === so[0]) op.selected = true;
+        scopeSel.appendChild(op);
+      });
+      scopeSel.addEventListener('change', function () { scope = scopeSel.value; });
+      tools.appendChild(scopeSel);
+    }
     dlg.appendChild(tools);
 
     function update() {
@@ -176,7 +202,7 @@
     const apply = mk('button', 'lit-btn', t('crop_done'));
     apply.type = 'button';
     apply.addEventListener('click', function () {
-      const res = { x: crop.x, y: crop.y, w: crop.w, h: crop.h, rotate: rotate };
+      const res = { x: crop.x, y: crop.y, w: crop.w, h: crop.h, rotate: rotate, scope: scope };
       dlg.close();
       o.onDone(res);
     });
