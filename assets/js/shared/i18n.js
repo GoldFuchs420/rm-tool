@@ -96,6 +96,7 @@ litCiteDetected: ["Wissenschaftliche Publikation erkannt", "Scientific publicati
     emptyDoc: ["Das Dokument enthält keinen Text.", "The document contains no text.", "Il documento non contiene testo.", "El documento no contiene texto.", "Le document ne contient pas de texte."],
     importTitle: ["Importieren und umwandeln", "Import and convert", "Importa e converti", "Importar y convertir", "Importer et convertir"],
     importTypes: ["PDF, EPUB, RMDOC · JPG, PNG, SVG, WebP · Markdown, Text, HTML, Code · ZIP, TAR.GZ", "PDF, EPUB, RMDOC · JPG, PNG, SVG, WebP · Markdown, text, HTML, code · ZIP, TAR.GZ", "PDF, EPUB, RMDOC · JPG, PNG, SVG, WebP · Markdown, testo, HTML, codice · ZIP, TAR.GZ", "PDF, EPUB, RMDOC · JPG, PNG, SVG, WebP · Markdown, texto, HTML, código · ZIP, TAR.GZ", "PDF, EPUB, RMDOC · JPG, PNG, SVG, WebP · Markdown, texte, HTML, code · ZIP, TAR.GZ"],
+    importTypesQ: ["Welche Dateien kann ich hochladen?", "Which files can I upload?", "Quali file posso caricare?", "¿Qué archivos puedo subir?", "Quels fichiers puis-je importer ?"],
     searchPlaceholder: ["Suchen …", "Search …", "Cerca …", "Buscar …", "Rechercher …"],
     filters: ["Filter", "Filters", "Filtri", "Filtros", "Filtres"],
     filtersReset: ["Zurücksetzen", "Reset", "Reimposta", "Restablecer", "Réinitialiser"],
