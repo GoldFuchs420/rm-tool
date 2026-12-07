@@ -38,7 +38,7 @@
     consistency: null,      // Ergebnis des Konsistenzchecks
     refStatus: {},          // uuid -> ok | moved | missing
     editorSource: null,     // Quelle im Editor
-    editorProfile: null,    // Profil im Editor (Stile-Tab)
+    styleQuery: '',         // Suchbegriff im Stile-Tab (runde 36)
     expanded: {},           // node_id -> bool (Gliederung auf/zu, runde 29)
     view: (function () {    // 'edit' | 'preview' (Projektansicht, runde 29)
       try { return window.localStorage.getItem('rmx.lit.pview') === 'preview' ? 'preview' : 'edit'; }
@@ -52,15 +52,18 @@
     return (window.RMX && window.RMX.lang) || LT.detectLang();
   }
 
-  /** Sprachwahl im Header — identisches Muster wie im Dateimanager (app.js). */
+  /** Sprachwahl im Header — identisches Muster wie im Dateimanager (app.js):
+   *  Kuerzel (DE/EN/IT/ES/FR) im Select, der volle Name als Titel, dazu
+   *  derselbe Chevron (runde 36). */
+  const LANG_CHEV = '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>';
   function renderLangsel() {
     const host = document.getElementById('langsel');
     if (!host) return;
     const langs = (window.RMX && window.RMX.langs) || LT.langs;
     host.innerHTML = '<div class="ark-select rmx-lang"><select id="lang-select" aria-label="Language" title="Language">' +
       langs.map(function (l) {
-        return '<option value="' + l[0] + '"' + (l[0] === lang() ? ' selected' : '') + '>' + l[1] + '</option>';
-      }).join('') + '</select></div>';
+        return '<option value="' + l[0] + '" title="' + l[1] + '"' + (l[0] === lang() ? ' selected' : '') + '>' + l[0].toUpperCase() + '</option>';
+      }).join('') + '</select>' + LANG_CHEV + '</div>';
     host.querySelector('#lang-select').addEventListener('change', function (e) {
       if (window.RMX && window.RMX.setLang) window.RMX.setLang(e.target.value);
       LT.setLang(e.target.value);
@@ -339,6 +342,10 @@
   /* ----------------------------- Tabs ----------------------------- */
 
   function render() {
+    /* Untertitel nur bei aktiven Hinweisen zeigen (runde 36); der Text
+       selbst steht uebersetzt in der HTML (data-i18n, shared i18n). */
+    const sub = document.getElementById('lit-subtitle');
+    if (sub) sub.hidden = !(window.RMXLitHints && window.RMXLitHints.on());
     const tabs = document.getElementById('lit-tabs');
     clear(tabs);
     /* Projekte sind das Zentrum (runde 30): eigener Primaer-Tab vorn.
@@ -458,6 +465,7 @@
   /** Zuweisungs-Dialog: gefundene Geraet-Dokumente zuweisen / Zuweisung loesen. */
   async function openAssignDialog(s) {
     const dlg = document.getElementById('lit-dialog');
+    dlg.className = 'lit-dialog';
     clear(dlg);
     dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('src_assign') }));
     dlg.appendChild(el('p', { class: 'lit-hint', text: s.title || '' }));
@@ -925,6 +933,7 @@
   /** Neues Projekt beginnt IMMER mit dem Titel (eigener Titel-Schritt). */
   function newProjectDialog() {
     const dlg = document.getElementById('lit-dialog');
+    dlg.className = 'lit-dialog';
     clear(dlg);
     const hero = el('div', { class: 'lit-hero' });
     hero.appendChild(el('div', { class: 'lit-hero-ico', html: BOOK_SVG }));
@@ -1796,6 +1805,7 @@
    *  die zuletzt veraenderten Dateien stehen oben. */
   async function pickDocument(onCollect) {
     const dlg = document.getElementById('lit-dialog');
+    dlg.className = 'lit-dialog';
     clear(dlg);
     dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('pick_doc') }));
     dlg.appendChild(el('p', { class: 'lit-hint', text: t('pick_sub') }));
@@ -1909,6 +1919,7 @@
    *  angezeigt wie im Quellenverzeichnis (Nummer + formatierter Eintrag). */
   function pickCitation(onPick) {
     const dlg = document.getElementById('lit-dialog');
+    dlg.className = 'lit-dialog';
     clear(dlg);
     dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('cite_pick') }));
     dlg.appendChild(el('p', { class: 'lit-hint', text: t('cite_pick_hint') }));
@@ -2130,21 +2141,44 @@
 
   function renderStyles(body) {
     body.appendChild(el('p', { class: 'lit-hint', text: ht('hint_styles') }));
+    /* Suche (runde 36): filtert Name, Version und Art - gleiches Muster wie
+       im Quellen-Tab, es rendert nur die Liste neu, nicht die ganze Seite. */
+    const searchWrap = el('div', { class: 'lit-bar lit-searchbar' });
+    const search = el('input', { class: 'lit-input lit-input--grow', type: 'search', placeholder: t('style_search_ph'), value: state.styleQuery || '', 'aria-label': t('search') });
+    search.addEventListener('input', function () { state.styleQuery = search.value; renderStyleList(); });
+    searchWrap.appendChild(search);
+    body.appendChild(searchWrap);
+
     const bar = el('div', { class: 'lit-bar' });
     bar.appendChild(el('button', {
-      class: 'lit-btn', text: t('style_new'),
+      class: 'lit-btn', html: ico('plus') + '<span class="lit-btn-lbl">' + t('style_new') + '</span>',
       onclick: function () {
-        state.editorProfile = ST.defaultProfileFor((state.project && state.project.language) || 'de', 'custom-' + PR.uuid().slice(0, 4));
-        render();
+        openStyleDialog(ST.defaultProfileFor((state.project && state.project.language) || 'de', 'custom-' + PR.uuid().slice(0, 4)));
       }
     }));
     body.appendChild(bar);
 
-    state.profiles.forEach(function (p) {
+    const listHost = el('div', {});
+    body.appendChild(listHost);
+    renderStyleList(listHost);
+  }
+
+  function styleFiltered() {
+    const q = String(state.styleQuery || '').trim().toLowerCase();
+    if (!q) return state.profiles.slice();
+    return state.profiles.filter(function (p) {
+      return [p.name, p.version, p.built_in ? t('style_builtin') : t('style_custom')]
+        .filter(Boolean).join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  function renderStyleList(host) {
+    clear(host);
+    const shown = styleFiltered();
+    if (!shown.length) { host.appendChild(el('p', { class: 'lit-hint', text: t('style_none') })); return; }
+    shown.forEach(function (p) {
       const row = el('div', { class: 'lit-row' });
       const main = el('span', { class: 'lit-row-main', text: p.name + (p.version ? ' \u00B7 ' + p.version : '') });
-      /* Standard-Stil (runde 31): ist ein Profil aktiviert, traegt es die
-         Kennzeichnung und die Aktion entfaellt. */
       if (defaultProfileName() && defaultProfileName() === p.name) {
         main.appendChild(el('span', { class: 'lit-chip lit-chip--def', text: t('style_is_default') }));
       }
@@ -2158,76 +2192,125 @@
         }));
       }
       actions.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm', text: t('src_edit'),
-        onclick: function () { state.editorProfile = JSON.parse(JSON.stringify(p)); render(); }
+        class: 'lit-btn lit-btn--sm', html: ico('edit') + '<span class="lit-btn-lbl">' + t('src_edit') + '</span>',
+        onclick: function () { openStyleDialog(JSON.parse(JSON.stringify(p))); }
       }));
       if (!p.built_in) {
         actions.appendChild(el('button', {
           class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('style_delete'),
           onclick: async function () {
             if (!window.confirm(t('confirm_delete'))) return;
-            await ST.remove(p.name);
+            try { await ST.remove(p.name); } catch (e) { toast(t('style_delete_fail', { msg: (e && e.message) ? e.message : String(e) })); return; }
+            if (defaultProfileName() === p.name) setDefaultProfileName('');
             await loadAll();
             render();
           }
         }));
       }
       row.appendChild(actions);
-      body.appendChild(row);
+      host.appendChild(row);
     });
-
-    if (state.editorProfile) body.appendChild(renderProfileEditor());
   }
 
-  function renderProfileEditor() {
-    const p = state.editorProfile;
-    const box = el('div', { class: 'lit-editor' });
-    const nameWrap = el('label', { class: 'lit-field' });
-    nameWrap.appendChild(el('span', { class: 'lit-field-label', text: t('style_name') }));
-    const nameInp = el('input', { class: 'lit-input', value: p.name });
-    nameInp.addEventListener('input', function () { p.name = nameInp.value; });
-    nameWrap.appendChild(nameInp);
-    box.appendChild(nameWrap);
+  /* --------- Unterfenster Hinzufuegen/Aendern (runde 36) --------- */
 
-    ST.EDITABLE_FIELDS.forEach(function (key) {
-      const wrap = el('label', { class: 'lit-field' });
-      wrap.appendChild(el('span', { class: 'lit-field-label', text: t('style_field') + ': ' + key }));
+  /* Gleiche Struktur wie die Import/Export-Dialoge des Dateimanagers
+     (Kopf, Inhalt, Fussleiste, ark-Eingaben). Wie bei den Quellen gilt:
+     Aenderungen werden erst mit "Speichern" uebernommen, "Abbrechen"
+     verwirft den Entwurf. */
+  function openStyleDialog(p) {
+    const dlg = document.getElementById('lit-dialog');
+    dlg.innerHTML = '';
+    dlg.className = 'lit-dialog lit-dialog--form';
+    const origName = p.name;
+    const form = el('form', { method: 'dialog', novalidate: true, onsubmit: function (e) { e.preventDefault(); } });
+    const head = el('div', { class: 'lit-dlg-head' });
+    head.appendChild(el('h2', { class: 'responsive-heading-sm', text: origName ? t('src_edit') : t('style_new') }));
+    head.appendChild(el('button', {
+      type: 'button', class: 'ark-button ark-button--tertiary-neutral ark-button-medium lit-dlg-close',
+      html: ico('x', 20), 'aria-label': t('src_cancel'),
+      onclick: function () { dlg.close(); }
+    }));
+    form.appendChild(head);
+
+    const bodyBox = el('div', { class: 'lit-dlg-body' });
+    const mkField = function (host, labelKey, key, opts) {
+      const o = opts || {};
       const val = p[key];
+      if (o.check) {
+        const wrap = el('label', { class: 'lit-dlg-check' });
+        const inp = el('input', { class: 'ark-input-checkbox', type: 'checkbox', id: 'style-f-' + key });
+        inp.checked = !!val;
+        inp.addEventListener('change', function () { p[key] = inp.checked; });
+        wrap.appendChild(inp);
+        wrap.appendChild(el('span', { class: 'responsive-body-md', text: t(labelKey) }));
+        host.appendChild(wrap);
+        return;
+      }
+      const wrap = el('div', { class: 'ark-field' });
+      wrap.appendChild(el('label', { class: 'responsive-body-md', style: 'font-weight:600', for: 'style-f-' + key, text: t(labelKey) }));
       let inp;
-      if (typeof val === 'boolean') {
-        inp = el('select', { class: 'lit-input' });
-        [['true', 'ja'], ['false', 'nein']].forEach(function (o) {
-          const opt = el('option', { value: o[0], text: o[1] });
-          if (String(val) === o[0]) opt.selected = true;
+      if (o.choices) {
+        inp = el('select', { class: 'ark-input', id: 'style-f-' + key });
+        o.choices.forEach(function (c) {
+          const opt = el('option', { value: c[0], text: c[1] });
+          if (String(val) === c[0]) opt.selected = true;
           inp.appendChild(opt);
         });
-        inp.addEventListener('change', function () { p[key] = inp.value === 'true'; });
-      } else if (typeof val === 'number') {
-        inp = el('input', { class: 'lit-input', type: 'number', value: val });
-        inp.addEventListener('input', function () { p[key] = parseInt(inp.value, 10) || 0; });
+        inp.addEventListener('change', function () { p[key] = o.num ? (parseInt(inp.value, 10) || 0) : inp.value; });
       } else {
-        inp = el('input', { class: 'lit-input', value: val == null ? '' : val });
-        inp.addEventListener('input', function () { p[key] = inp.value; });
+        inp = el('input', { class: 'ark-input', type: o.num ? 'number' : 'text', id: 'style-f-' + key, value: val == null ? '' : val, autocomplete: 'off', spellcheck: 'false' });
+        inp.addEventListener('input', function () { p[key] = o.num ? (parseInt(inp.value, 10) || 0) : inp.value; });
       }
       wrap.appendChild(inp);
-      box.appendChild(wrap);
-    });
+      host.appendChild(wrap);
+    };
 
-    const actions = el('div', { class: 'lit-bar' });
-    actions.appendChild(el('button', {
-      class: 'lit-btn', text: t('style_save'),
+    mkField(bodyBox, 'style_name', 'name');
+    mkField(bodyBox, 'style_f_version', 'version');
+    const grid = el('div', { class: 'lit-dlg-grid' });
+    bodyBox.appendChild(grid);
+    mkField(grid, 'style_f_et_al_threshold', 'et_al_threshold', { num: true });
+    mkField(grid, 'style_f_et_al_label', 'et_al_label');
+    mkField(grid, 'style_f_two_author_connector', 'two_author_connector');
+    mkField(grid, 'style_f_page_separator', 'page_separator');
+    mkField(grid, 'style_f_author_year_separator', 'author_year_separator');
+    mkField(grid, 'style_f_page_prefix', 'page_prefix');
+    mkField(grid, 'style_f_name_format', 'name_format');
+    mkField(grid, 'style_f_style', 'style');
+    mkField(bodyBox, 'style_f_show_year_in_text', 'show_year_in_text', { check: true });
+    mkField(bodyBox, 'style_f_bibliography_layout', 'bibliography_layout', { choices: [['apa', 'APA'], ['chicago', 'Chicago'], ['mla', 'MLA']] });
+    form.appendChild(bodyBox);
+
+    const foot = el('div', { class: 'lit-dlg-foot' });
+    foot.appendChild(el('button', { type: 'button', class: 'ark-button ark-button--secondary ark-button-large', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+    foot.appendChild(el('button', {
+      type: 'button', class: 'ark-button ark-button-large', text: t('style_save'),
       onclick: async function () {
-        await ST.save(p);
-        state.editorProfile = null;
+        const name = String(p.name || '').trim();
+        if (!name) { toast(t('style_need_name')); return; }
+        if (name !== origName && state.profiles.some(function (x) { return x.name === name; })) { toast(t('style_dupe')); return; }
+        try {
+          p.name = name;
+          await ST.save(p);
+          if (origName && origName !== name) { try { await ST.remove(origName); } catch (e) { /* alter Name blieb liegen - nicht kritisch */ } }
+        } catch (e) { toast(t('style_save_fail', { msg: (e && e.message) ? e.message : String(e) })); return; }
         await loadAll();
-        if (state.project) { state.profile = profileOf(state.project); }
+        if (state.project && state.project.literature_list && state.project.literature_list.style_profile === origName) {
+          state.project.literature_list.style_profile = name;
+        }
+        if (state.project) state.profile = profileOf(state.project);
+        if (defaultProfileName() === origName) setDefaultProfileName(name);
         toast(t('style_saved'));
+        dlg.close();
         render();
       }
     }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: t('src_cancel'), onclick: function () { state.editorProfile = null; render(); } }));
-    box.appendChild(actions);
-    return box;
+    form.appendChild(foot);
+    dlg.appendChild(form);
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    const first = dlg.querySelector('input');
+    if (first) first.focus();
   }
 
   /* ------------------------------ Start ------------------------------ */
@@ -2284,7 +2367,7 @@
        dialog oeffnet dadurch ohne Wartezeit; deviceIndex() nutzt den Cache. */
     deviceIndex().catch(function () { /* offline: Dialog zeigt leere Liste */ });
     /* Hinweise neu zeichnen, wenn der Schalter im Header umgelegt wird. */
-    document.addEventListener('rmx-lit-hints', function () { if (state.tab === 'projects' && state.project) render(); });
+    document.addEventListener('rmx-lit-hints', function () { render(); });
   }
 
   R.ui = {
