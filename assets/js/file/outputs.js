@@ -178,6 +178,13 @@
           '<button type="button" class="rmx-iconbtn rmx-iconbtn--danger" data-o="rm" aria-label="' + esc(rmTitle) + '" title="' + esc(rmTitle) + '">' + icon('trash', 20) + '</button>' +
           '</div></div></div>' +
           (it.folderPath && it.folderPath.length ? '<div class="opath responsive-body-sm rmx-muted">' + icon('folderFull', 16) + '<span>' + esc(it.folderPath.join(' / ')) + '</span></div>' : '') +
+          /* Runde 39: Text-Optionen bleiben bis zum Upload sichtbar und wirksam */
+          (it.topts && !it._uploaded
+            ? '<div class="rmx-iopts"><input type="range" class="rmx-fontslider" data-rfont="' + i + '" min="10" max="28" step="1" value="' + (it.topts.fsize || 16) + '" aria-label="' + esc(t('fontSize')) + '">' +
+              '<span class="rmx-fontbadge">' + (it.topts.fsize || 16) + '</span>' +
+              '<span class="ark-switch"><input type="checkbox" role="switch" class="ark-switch--input" id="ro-ic-' + i + '" data-rcode="' + i + '"' + (it.topts.asCode ? ' checked' : '') + '><span class="ark-switch--track"><span class="ark-switch--thumb"></span></span></span>' +
+              '<label for="ro-ic-' + i + '" class="responsive-body-sm rmx-muted" style="cursor:pointer">' + esc(t('asCode')) + '</label></div>'
+            : '') +
           '<div class="state responsive-body-sm"></div></li>';
       };
       const paintThumb = function (anchor, blob) {
@@ -267,6 +274,9 @@
             const data = ext === 'rmdoc' ? await R.rmdoc.rename(item.blob, name) : item.blob;
             await R.api.upload(new File([data], name + '.' + ext, { type: type }), folder, signal);
             item._uploaded = true;
+            /* Runde 39: nach dem Upload ist die Datei final - Regler weg */
+            const done = li(i).querySelector('.rmx-iopts');
+            if (done) done.remove();
             setState(i, 'done', t('uploadedAs', { name: name }) + (notes.length ? ' · ' + notes.join(' ') : ''), 'check');
             return true;
           } catch (e) {
@@ -302,6 +312,53 @@
         e.preventDefault();
         const i = parseInt(pv.closest('li').getAttribute('data-i'), 10);
         app.previewBlob(items[i].blob, nameOf(i));
+      });
+      /* Runde 39: Aenderungen an den Text-Optionen konvertieren das Ergebnis
+         neu und ersetzen Blob, Groesse und Vorschaubild - bis zum Upload. */
+      const reTimers = {};
+      const reconvert = async function (i) {
+        const it = items[i];
+        if (!it || !it.topts || it._uploaded) return;
+        setState(i, 'working', t('converting'));
+        try {
+          const blob = await it.topts.convert({ fsize: it.topts.fsize, asCode: !!it.topts.asCode });
+          it.blob = blob;
+          it._uploaded = false;
+          const el = li(i);
+          const sizeEl = el.querySelector('.osize');
+          if (sizeEl) sizeEl.textContent = fmtSize(blob.size);
+          const thumb = el.querySelector('.othumb');
+          if (thumb && extOf(it.name) === 'pdf') paintThumb(thumb, blob);
+          setState(i, 'idle', '');
+        } catch (e) {
+          console.error(e);
+          setState(i, 'error', t('importFailed', { msg: e.message }), 'warn');
+        }
+      };
+      host.addEventListener('input', function (e) {
+        if (!e.target.hasAttribute || !e.target.hasAttribute('data-rfont')) return;
+        const row = e.target.closest('li[data-i]');
+        if (!row) return;
+        const i = parseInt(row.getAttribute('data-i'), 10);
+        const it = items[i];
+        if (!it || !it.topts) return;
+        it.topts.fsize = parseInt(e.target.value, 10) || 16;
+        const badge = e.target.parentElement.querySelector('.rmx-fontbadge');
+        if (badge) badge.textContent = it.topts.fsize;
+        const min = Number(e.target.min || 0), max = Number(e.target.max || 0);
+        e.target.style.setProperty('--fill', (max > min ? ((Number(e.target.value) - min) / (max - min)) * 100 : 0) + '%');
+        if (reTimers[i]) clearTimeout(reTimers[i]);
+        reTimers[i] = setTimeout(function () { reconvert(i); }, 450);
+      });
+      host.addEventListener('change', function (e) {
+        if (!e.target.hasAttribute || !e.target.hasAttribute('data-rcode')) return;
+        const row = e.target.closest('li[data-i]');
+        if (!row) return;
+        const i = parseInt(row.getAttribute('data-i'), 10);
+        const it = items[i];
+        if (!it || !it.topts) return;
+        it.topts.asCode = e.target.checked;
+        reconvert(i);
       });
       return ctrl;
     };

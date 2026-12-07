@@ -327,7 +327,25 @@
           } else {
             setItemState(it.id, 'working', t('converting'));
             const pdf = it.kind === 'image' ? await R.convert.imageToPdf(it.file, { pageMode: page }) : await R.textpdf.convert(it.file, itemTextOpts(it));
-            outs.push(Object.assign({ name: pdf.name, blob: pdf }, meta));
+            const res = { name: pdf.name, blob: pdf };
+            if (it.kind === 'text') {
+              /* Runde 39: Textergebnisse bleiben bis zum Upload aenderbar -
+                 der Regler in der Ergebnisliste konvertiert neu; erst der
+                 Upload macht die Datei final. */
+              const tf = vals.tfmt;
+              res.topts = {
+                fsize: it.fsize || 16,
+                asCode: !!it.asCode,
+                convert: function (o) {
+                  it.fsize = o.fsize;
+                  it.asCode = !!o.asCode;
+                  app.store('rmx.im.fsize', it.fsize);
+                  app.store('rmx.im.code', it.asCode ? '1' : '0');
+                  return R.textpdf.convert(it.file, { page: tf, fontScale: Math.min(2.2, Math.max(0.6, (o.fsize || 16) / 16)), asCode: !!o.asCode });
+                }
+              };
+            }
+            outs.push(Object.assign(res, meta));
             setItemState(it.id, 'done', '', 'check');
           }
         } catch (e) {
