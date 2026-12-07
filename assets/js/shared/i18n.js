@@ -12,6 +12,7 @@
     exportShort: ["Export", "Export", "Esporta", "Exportar", "Exporter"],
     myFiles: ["Meine Dateien", "My files", "I miei file", "Mis archivos", "Mes fichiers"],
     literature: ["Literatur", "Literature", "Bibliografia", "Bibliografía", "Bibliographie"],
+    lit_subtitle: ["Quellen, Projekte und Zitierstile für wissenschaftliches Arbeiten mit dem reMarkable.", "Sources, projects and citation styles for academic work with the reMarkable.", "Fonti, progetti e stili di citazione per il lavoro scientifico con il reMarkable.", "Fuentes, proyectos y estilos de citación para el trabajo académico con el reMarkable.", "Sources, projets et styles de citation pour le travail scientifique avec le reMarkable."],
 litSend: ["An Literatur senden", "Send to Literature", "Invia alla letteratura", "Enviar a Literatura", "Envoyer à la littérature"],
 litSent: ["An die Literatur übergeben", "Handed over to Literature", "Passato alla letteratura", "Entregado a Literatura", "Transféré à la littérature"],
 litMetaLegend: ["Literaturangaben", "Literature details", "Dati bibliografici", "Datos bibliográficos", "Données bibliographiques"],
