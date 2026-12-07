@@ -123,6 +123,10 @@
 .lit-dlg-foot { flex: none; padding: 14px 28px 24px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .lit-dlg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
 .lit-dlg-check { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+/* Beispielvorschau im Stil-Dialog (runde 37). */
+.lit-styleprev { border: 1px dashed rgba(0, 0, 0, .25); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; background: var(--rmx-surface, #f7f4ee); }
+.lit-styleprev-row { margin: 0; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.lit-styleprev-text { font-size: 14px; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .lit-dlg-grid { grid-template-columns: 1fr; }
   .lit-dlg-head, .lit-dlg-body, .lit-dlg-foot { padding-left: 16px; padding-right: 16px; }
