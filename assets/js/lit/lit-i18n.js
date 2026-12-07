@@ -138,6 +138,7 @@
     crop_done: ["Übernehmen", "Apply", "Applica", "Aplicar", "Appliquer"],
     crop_result: ["Ergebnis", "Result", "Risultato", "Resultado", "Résultat"],
     crop_badge: ["Ausschnitt aktiv", "Snippet active", "Ritaglio attivo", "Recorte activo", "Extrait actif"],
+    img_width: ["Bildbreite (%)", "Image width (%)", "Larghezza immagine (%)", "Ancho de imagen (%)", "Largeur de l'image (%)"],
     embed_dim_hint: ["1 = Dokumentbreite/-höhe maximal, Proportionen bleiben erhalten", "1 = full document width/height, proportions kept", "1 = larghezza/altezza massima del documento, proporzioni mantenute", "1 = ancho/alto máximo del documento, se mantienen las proporciones", "1 = largeur/hauteur max. du document, proportions conservées"],
     style_search_ph: ["Stile durchsuchen …", "Search styles …", "Cerca stili …", "Buscar estilos …", "Rechercher des styles …"],
     style_none: ["Keine Stile gefunden.", "No styles found.", "Nessuno stile trovato.", "No se encontraron estilos.", "Aucun style trouvé."],

@@ -1435,8 +1435,12 @@
         wrap.classList.add('lit-item--img');
         /* Runde 42: mit Ausschnitt/Drehung wird das Ergebnis als Canvas
            gezeigt (nicht-destruktiv, das Original bleibt im Projekt). */
+        /* Runde 43: Bildbreite in Prozent (wie im Export) auch in der
+           Anzeige beruecksichtigen. */
+        const pct = Math.min(100, Math.max(5, Number(it.width_pct) || 100));
         if ((it.crop || (Number(it.rotate) || 0)) && window.RMXLitCrop) {
           const cvHost = el('div', { class: 'lit-item-img' });
+          cvHost.style.width = pct + '%';
           window.RMXLitCrop.applyCropFromUrl(meta.data, it.crop, Number(it.rotate) || 0, null).then(function (cv) {
             cv.className = 'lit-item-img lit-cropview';
             if (cvHost.isConnected) { cvHost.innerHTML = ''; cvHost.appendChild(cv); }
@@ -1445,6 +1449,7 @@
         } else {
           const im = el('img', { class: 'lit-item-img', alt: meta.title || '' });
           im.src = meta.data;
+          im.style.width = pct + '%';
           wrap.appendChild(im);
         }
         label = meta.caption || meta.title || '';
@@ -1465,6 +1470,15 @@
           const sIn = el('input', { class: 'lit-input lit-input--sm', value: meta.source || '', placeholder: t('img_source'), 'aria-label': t('img_source') });
           sIn.addEventListener('change', function () { meta.source = sIn.value; saveProject(); });
           fields.appendChild(sIn);
+          /* Runde 43: Bildbreite skalieren (Prozent, wie im Export). */
+          const wPct = el('input', { class: 'lit-input lit-input--sm lit-pageinp', type: 'number', min: '5', max: '100', step: '5', value: String(Math.min(100, Math.max(5, Number(it.width_pct) || 100))), placeholder: t('img_width'), 'aria-label': t('img_width') });
+          wPct.addEventListener('change', function () {
+            const w = parseInt(wPct.value, 10);
+            it.width_pct = w && w > 0 ? Math.min(100, Math.max(5, w)) : 100;
+            wPct.value = String(it.width_pct);
+            saveProject(); render();
+          });
+          fields.appendChild(wPct);
           /* Runde 42: zuschneiden/drehen - nicht-destruktiv am Item */
           fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openImgCrop(it, meta); } }));
           if (it.crop) fields.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
@@ -1710,20 +1724,34 @@
   function renderDocPreview(host, it) {
     const uuid = it && it.ref;
     if (!uuid || !window.RMX || !window.RMX.api) { host.innerHTML = ''; return; }
-    /* Runde 42: mit Ausschnitt wird die gewaehlte Seite gerastert, zuge-
-       schnitten und gedreht gezeigt (identisch zum Export). */
-    if (it.crop && window.RMXLitCrop) {
+    /* Runde 42/43: mit Ausschnitt oder Drehung werden ALLE Seiten des
+       Bereichs gerastert, zugeschnitten und gedreht gezeigt - so zeigt
+       die Vorschau dasselbe wie der Export. */
+    if ((it.crop || (Number(it.rotate) || 0)) && window.RMXLitCrop) {
       loadPdfview().then(function () {
         if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
         return docPreviewBlobs[uuid];
       }).then(function (blob) {
-        const page = Math.max(1, Number(it.page_from) || 1);
-        return window.RMX.pdfview.pageCanvas(blob, page, 120);
-      }).then(function (cv) {
+        return window.RMX.load.pdfLib().then(function () { return blob.arrayBuffer(); })
+          .then(function (ab) { return PDFLib.PDFDocument.load(ab); })
+          .then(function (inner) { return { blob: blob, n: inner.getPageCount() }; });
+      }).then(function (r) {
         if (!host.isConnected) return;
         host.innerHTML = '';
-        cv.className = 'lit-cropview';
-        host.appendChild(window.RMXLitCrop.applyCrop(cv, it.crop, Number(it.rotate) || 0, '#fff'));
+        const from = Math.max(1, Math.floor(Number(it.page_from)) || 1);
+        const to = Math.min(r.n, Math.max(from, Math.floor(Number(it.page_to)) || r.n));
+        let chain = Promise.resolve();
+        for (let pi = from; pi <= to; pi++) {
+          chain = chain.then(function () {
+            if (!host.isConnected) return null;
+            return window.RMX.pdfview.pageCanvas(r.blob, pi, 120);
+          }).then(function (cv) {
+            if (!cv || !host.isConnected) return;
+            cv.className = 'lit-cropview';
+            host.appendChild(window.RMXLitCrop.applyCrop(cv, it.crop, Number(it.rotate) || 0, '#fff'));
+          });
+        }
+        return chain;
       }).catch(function () { if (host.isConnected) host.innerHTML = ''; });
       return;
     }

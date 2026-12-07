@@ -300,6 +300,10 @@
       const blk = b.body[i];
       if (blk.kind === 'h') {
         if (blk.page_break && pageHasContent) newPage(); // Kapitel-Seitenumbruch
+        /* Runde 43: ggf. jetzt schon umbrechen, DAMIT die Kapitelseitenzahl
+           zur Seite passt, auf die die Ueberschrift tatsaechlich kommt
+           (wichtig direkt nach eingebetteten Dokumentseiten). */
+        ensure(60);
         if (chapterPages[blk.text] === undefined) chapterPages[blk.text] = doc.getPageCount() - titlePages;
         y -= 8;
         drawLines(wrap(blk.text, serifBold, blk.level <= 1 ? 15 : 13, PAGE_W - MARGIN * 2),
@@ -447,12 +451,18 @@
                 }
               }
             }
+            /* Runde 43: Dokumentseiten sind randlose Vollseiten - der
+               folgende Inhalt darf nicht auf der letzten Seite
+               weiterlaufen (Vorher ueberlagerte er sie). */
+            page = null;
           } catch (e) {
             drawLines(wrap('[Dokument konnte nicht eingebettet werden: ' + blk.text + ']', serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
           }
         } else {
+          /* Runde 43: Grund sichtbar machen, wenn das PDF nicht ladbar war
+             (z. B. Geraet nicht verbunden) statt stummer Placeholder. */
           const note = blk.status === 'missing' ? ' (fehlt auf dem reMarkable)'
-            : blk.status === 'moved' ? ' (verschoben)' : '';
+            : blk.status === 'moved' ? ' (verschoben)' : ' (PDF konnte nicht geladen werden - ist das Geraet verbunden?)';
           drawLines(wrap('[Handschrift: ' + blk.text + note + ']', serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
         }
       } else if (blk.kind === 'ref') {
