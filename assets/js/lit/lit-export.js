@@ -352,11 +352,19 @@
       } else if (blk.kind === 'image') {
         /* Hochgeladenes Bild (Data-URL, runde 23): direkt einbetten. */
         try {
-          const b64 = blk.data.slice(blk.data.indexOf(',') + 1);
+          /* Runde 42: Zuschnitt/Drehung am Item (nicht-destruktiv) vor dem
+             Einbetten anwenden; PNG bleibt PNG (Transparenz), sonst JPEG. */
+          let data = blk.data;
+          if (blk.item && (blk.item.crop || (Number(blk.item.rotate) || 0)) && window.RMXLitCrop && typeof window.RMXLitCrop.applyCropFromUrl === 'function') {
+            const isPng = /^data:image\/png/i.test(data);
+            const cvI = await window.RMXLitCrop.applyCropFromUrl(data, blk.item.crop, Number(blk.item.rotate) || 0, isPng ? null : '#fff');
+            data = cvI.toDataURL(isPng ? 'image/png' : 'image/jpeg', 0.92);
+          }
+          const b64 = data.slice(data.indexOf(',') + 1);
           const bin = atob(b64);
           const bytes = new Uint8Array(bin.length);
           for (let bi = 0; bi < bin.length; bi++) bytes[bi] = bin.charCodeAt(bi);
-          const emb = /^data:image\/png/i.test(blk.data) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+          const emb = /^data:image\/png/i.test(data) ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
           ensure(Math.min(emb.height, PAGE_H - MARGIN * 2 - 20) + 12);
           const maxW = (PAGE_W - MARGIN * 2) * ((blk.item.width_pct || 100) / 100);
           const maxH = PAGE_H - MARGIN * 2 - 40;
@@ -410,11 +418,15 @@
             const rot = ((Number(blk.item && blk.item.rotate) || 0) % 360 + 360) % 360;
             const wu = Math.min(1, Math.max(0.05, Number(blk.item && blk.item.img_w) || 1));
             const hu = Math.min(1, Math.max(0.05, Number(blk.item && blk.item.img_h) || 1));
+            /* Runde 42: Ausschnitt (Bruchteile der Seite) - erzwingt den
+               Raster-Pfad, da pdf-lib Vektorseiten nicht beschneiden kann. */
+            const crop = blk.item && blk.item.crop;
+            const LC = window.RMXLitCrop || null;
             for (let pi = from - 1; pi <= to - 1; pi++) {
               newPage();
-              if (emb === 'image' && window.RMX && window.RMX.pdfview && typeof window.RMX.pdfview.pageCanvas === 'function') {
+              if ((emb === 'image' || crop) && window.RMX && window.RMX.pdfview && typeof window.RMX.pdfview.pageCanvas === 'function') {
                 const cv0 = await window.RMX.pdfview.pageCanvas(blob, pi + 1, 300);
-                const cv1 = rotateCanvas(cv0, rot);
+                const cv1 = rotateCanvas(crop && LC && typeof LC.cropCanvas === 'function' ? LC.cropCanvas(cv0, crop) : cv0, rot);
                 const jpg = cv1.toDataURL('image/jpeg', 0.92);
                 const emb2 = await doc.embedJpg(jpg);
                 const sc2 = Math.min(PAGE_W * wu / emb2.width, PAGE_H * hu / emb2.height);
