@@ -543,3 +543,22 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
   background: #fff;
 }
 .lit-pages .lit-row-main { font-weight: 600; overflow-wrap: anywhere; }
+
+/* ===================== Runde 42: Ausschneiden-Editor ===================== */
+.lit-cropstage { position: relative; display: inline-block; max-width: 100%; touch-action: none; }
+.lit-cropstage canvas { display: block; max-width: 100%; height: auto; }
+.lit-croprect { position: absolute; box-sizing: border-box; border: 2px solid #6b4f3a; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35); touch-action: none; cursor: move; }
+.lit-croprect span { position: absolute; width: 14px; height: 14px; box-sizing: border-box; background: #6b4f3a; border: 2px solid #fff; border-radius: 50%; }
+.lit-croprect span[data-h="nw"] { left: -7px; top: -7px; cursor: nwse-resize; }
+.lit-croprect span[data-h="ne"] { right: -7px; top: -7px; cursor: nesw-resize; }
+.lit-croprect span[data-h="sw"] { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.lit-croprect span[data-h="se"] { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.lit-croprect span[data-h="n"] { left: 50%; top: -7px; margin-left: -7px; cursor: ns-resize; }
+.lit-croprect span[data-h="s"] { left: 50%; bottom: -7px; margin-left: -7px; cursor: ns-resize; }
+.lit-croprect span[data-h="w"] { left: -7px; top: 50%; margin-top: -7px; cursor: ew-resize; }
+.lit-croprect span[data-h="e"] { right: -7px; top: 50%; margin-top: -7px; cursor: ew-resize; }
+.lit-croptools { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.lit-cropprevwrap { margin-top: 12px; }
+.lit-cropprev { display: block; max-width: 100%; background: #fff; border: 1px solid #d8cfc4; border-radius: 6px; }
+.lit-cropview { max-width: 100%; height: auto; }
+.lit-cropbadge { display: inline-block; margin-left: 6px; padding: 2px 8px; font-size: 11px; border: 1px solid #6b4f3a; border-radius: 999px; color: #6b4f3a; white-space: nowrap; }

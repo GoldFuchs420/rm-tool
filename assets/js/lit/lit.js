@@ -1432,10 +1432,21 @@
       const meta = project.images[it.ref] || {};
       if (meta.data) {
         /* Hochgeladenes Bild: direkt anzeigen (nicht auf dem Geraet). */
-        const im = el('img', { class: 'lit-item-img', alt: meta.title || '' });
-        im.src = meta.data;
-        wrap.appendChild(im);
         wrap.classList.add('lit-item--img');
+        /* Runde 42: mit Ausschnitt/Drehung wird das Ergebnis als Canvas
+           gezeigt (nicht-destruktiv, das Original bleibt im Projekt). */
+        if ((it.crop || (Number(it.rotate) || 0)) && window.RMXLitCrop) {
+          const cvHost = el('div', { class: 'lit-item-img' });
+          window.RMXLitCrop.applyCropFromUrl(meta.data, it.crop, Number(it.rotate) || 0, null).then(function (cv) {
+            cv.className = 'lit-item-img lit-cropview';
+            if (cvHost.isConnected) { cvHost.innerHTML = ''; cvHost.appendChild(cv); }
+          }).catch(function () { /* still */ });
+          wrap.appendChild(cvHost);
+        } else {
+          const im = el('img', { class: 'lit-item-img', alt: meta.title || '' });
+          im.src = meta.data;
+          wrap.appendChild(im);
+        }
         label = meta.caption || meta.title || '';
         /* Titel, Beschreibung und Quellenangabe direkt am Bild pflegen
            (runde 30) - im Bearbeiten-Modus als Felder, in der Vorschau
@@ -1454,6 +1465,9 @@
           const sIn = el('input', { class: 'lit-input lit-input--sm', value: meta.source || '', placeholder: t('img_source'), 'aria-label': t('img_source') });
           sIn.addEventListener('change', function () { meta.source = sIn.value; saveProject(); });
           fields.appendChild(sIn);
+          /* Runde 42: zuschneiden/drehen - nicht-destruktiv am Item */
+          fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openImgCrop(it, meta); } }));
+          if (it.crop) fields.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
           wrap.appendChild(fields);
         }
       } else {
@@ -1597,6 +1611,53 @@
     return box;
   }
 
+  /* ----------------- Ausschneiden-Editor (runde 42) ----------------- */
+
+  /** PDF-Seite (page_from) im Ausschneiden-Editor oeffnen. Ergebnis sind
+   *  Bruchteile + Drehung am Item; der Export rastert dann mit 300 dpi. */
+  function openDocCrop(it) {
+    const uuid = it && it.ref;
+    if (!uuid || !window.RMX || !window.RMX.api || !window.RMXLitCrop) return;
+    loadPdfview().then(function () {
+      if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
+      return docPreviewBlobs[uuid];
+    }).then(function (blob) {
+      const page = Math.max(1, Number(it.page_from) || 1);
+      return window.RMX.pdfview.pageCanvas(blob, page, 150);
+    }).then(function (cv) {
+      window.RMXLitCrop.open({
+        src: cv, title: t('crop_title'), hint: t('crop_hint'),
+        crop: it.crop || null, rotate: Number(it.rotate) || 0,
+        t: function (k) { return t(k); },
+        onDone: function (c) {
+          if (!c) return;
+          if (c.w >= 0.999 && c.h >= 0.999 && !c.rotate) { it.crop = null; }
+          else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.rotate = c.rotate; it.embed = 'image'; }
+          saveProject(); render();
+        }
+      });
+    }).catch(function () { /* still */ });
+  }
+
+  /** Hochgeladenes Bild im Editor oeffnen; das Original im Projekt bleibt
+   *  unangetastet, der Ausschnitt liegt nicht-destruktiv am Item. */
+  function openImgCrop(it, meta) {
+    if (!meta || !meta.data || !window.RMXLitCrop) return;
+    window.RMXLitCrop.applyCropFromUrl(meta.data, null, 0, null).then(function (cv) {
+      window.RMXLitCrop.open({
+        src: cv, title: t('crop_title'), hint: t('crop_hint'),
+        crop: it.crop || null, rotate: Number(it.rotate) || 0,
+        t: function (k) { return t(k); },
+        onDone: function (c) {
+          if (!c) return;
+          if (c.w >= 0.999 && c.h >= 0.999 && !c.rotate) { it.crop = null; it.rotate = 0; }
+          else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.rotate = c.rotate; }
+          saveProject(); render();
+        }
+      });
+    }).catch(function () { /* still */ });
+  }
+
   /** Einbettungs-Optionen fuer Dokument-Items (runde 35): ganze PDF-Seiten
    *  oder Raster-Bild (300 dpi), Drehung, Breite/Hoehe als Anteil der
    *  Dokumentbreite/-hoehe (1 = maximal, Proportionen bleiben erhalten). */
@@ -1639,12 +1700,33 @@
       box.appendChild(el('span', { class: 'lit-pagefields-dash', text: '\u00D7', 'aria-hidden': 'true' }));
       box.appendChild(hInp);
     }
+    /* Runde 42: Ausschneiden-Editor; ein aktiver Ausschnitt erzwingt den
+       Raster-Pfad im Export. */
+    box.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openDocCrop(it); } }));
+    if (it.crop) box.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
     return box;
   }
 
   function renderDocPreview(host, it) {
     const uuid = it && it.ref;
     if (!uuid || !window.RMX || !window.RMX.api) { host.innerHTML = ''; return; }
+    /* Runde 42: mit Ausschnitt wird die gewaehlte Seite gerastert, zuge-
+       schnitten und gedreht gezeigt (identisch zum Export). */
+    if (it.crop && window.RMXLitCrop) {
+      loadPdfview().then(function () {
+        if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
+        return docPreviewBlobs[uuid];
+      }).then(function (blob) {
+        const page = Math.max(1, Number(it.page_from) || 1);
+        return window.RMX.pdfview.pageCanvas(blob, page, 120);
+      }).then(function (cv) {
+        if (!host.isConnected) return;
+        host.innerHTML = '';
+        cv.className = 'lit-cropview';
+        host.appendChild(window.RMXLitCrop.applyCrop(cv, it.crop, Number(it.rotate) || 0, '#fff'));
+      }).catch(function () { if (host.isConnected) host.innerHTML = ''; });
+      return;
+    }
     loadPdfview().then(function () {
       if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
       return docPreviewBlobs[uuid];
