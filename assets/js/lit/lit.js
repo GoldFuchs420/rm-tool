@@ -1022,14 +1022,82 @@
     let chapters = 0;
     PR.allNodes(p).forEach(function (n) { if (n.id !== PR.ROOT_ID) chapters += 1; });
     chip(t('chap_add'), String(chapters));
-    hero.appendChild(chips);
+    /* Runde 46: Stift-Toggle rechts oben in der Titelbox ... */
+    const corner = el('div', { class: 'lit-hero-corner' });
+    corner.appendChild(el('button', {
+      class: 'lit-btn lit-btn--sm lit-btn--ico' + (state.view === 'edit' ? ' lit-btn--primary' : ''),
+      html: ico('edit'), title: state.view === 'edit' ? t('view_edit') : t('view_preview'),
+      'aria-label': state.view === 'edit' ? t('view_edit') : t('view_preview'),
+      'aria-pressed': state.view === 'edit' ? 'true' : 'false',
+      onclick: function () {
+        state.view = state.view === 'edit' ? 'preview' : 'edit';
+        try { window.localStorage.setItem('rmx.lit.pview', state.view); } catch (e) { /* private mode */ }
+        render();
+      }
+    }));
+    hero.appendChild(corner);
+    /* ... und Import/Upload rechts unten (bisher Export-Leiste unten). */
+    const foot = el('div', { class: 'lit-hero-foot' });
+    foot.appendChild(el('button', {
+      class: 'lit-btn', html: ico('file') + '<span class="lit-btn-lbl">' + t('export_md') + '</span>',
+      onclick: function () {
+        if (blockOnError()) return;
+        const md = EX.toMarkdown(p, state.sources, state.profile);
+        downloadBlob(new Blob([md], { type: 'text/markdown' }), safeName(p.title) + '.md');
+        toast(t('export_done'));
+      }
+    }));
+    foot.appendChild(el('button', {
+      class: 'lit-btn', html: ico('download') + '<span class="lit-btn-lbl">' + t('export_pdf') + '</span>',
+      onclick: async function () {
+        if (blockOnError()) return;
+        try {
+          const res = await withProgress('export_started', null, null, function () {
+            return EX.toPdf(p, state.sources, state.profile, {
+              consistency: state.consistency,
+              loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+            });
+          });
+          downloadBlob(res.blob, safeName(p.title) + '.pdf');
+          toast(t('export_done'));
+        } catch (e) {
+          toast(t('export_failed', { msg: (e && e.message) ? e.message : String(e) }));
+        }
+      }
+    }));
+    foot.appendChild(el('button', {
+      class: 'lit-btn', html: ico('upload') + '<span class="lit-btn-lbl">' + t('export_rm') + '</span>',
+      onclick: async function () {
+        if (blockOnError()) return;
+        if (document.body.classList.contains('rmx-nosrv')) { toast(t('lit_no_server')); return; }
+        try {
+          const res = await withProgress('export_started', null, null, function () {
+            return EX.toPdf(p, state.sources, state.profile, {
+              consistency: state.consistency,
+              loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+            });
+          });
+          const file = new File([res.blob], safeName(p.title) + '.pdf', { type: 'application/pdf' });
+          await window.RMX.api.upload(file, 'root', null);
+          toast(t('export_rm_ok'));
+        } catch (e) {
+          toast(t('export_failed', { msg: (e && e.message) ? e.message : String(e) }));
+        }
+      }
+    }));
+    hero.appendChild(foot);
     body.appendChild(hero);
 
+    /* Runde 46: Zurueck zu den Projekten ganz oben; Rueckgaengig und
+       Wiederholen als echte Buttons in der eigenen Zeile. */
+    const backRow = el('div', { class: 'lit-bar' });
+    backRow.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: '\u2190 ' + t('tab_projects'), onclick: function () { state.project = null; render(); } }));
+    body.appendChild(backRow);
+
     const head = el('div', { class: 'lit-bar' });
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost', text: '\u2190 ' + t('tab_projects'), onclick: function () { state.project = null; render(); } }));
     head.appendChild(el('span', { class: 'lit-flex' }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('undo') + '<span class="lit-btn-lbl">' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ghost lit-btn--ico', html: ico('redo') + '<span class="lit-btn-lbl">' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('undo') + '<span class="lit-btn-lbl">' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('redo') + '<span class="lit-btn-lbl">' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
     body.appendChild(head);
 
     /* Runde 45: Fehler und Hinweise leben in der Offene-Punkte-Box,
@@ -1046,7 +1114,6 @@
     body.appendChild(renderOutline());
     body.appendChild(renderLitList());
     if (state.view === 'preview') body.appendChild(renderBibliographyPreview(p));
-    body.appendChild(renderExportBar());
   }
 
   /* Papier-Ansichten der Vorschau (runde 31): weisser Grund als Kontrast,
@@ -1288,23 +1355,7 @@
     const box = el('div', { class: 'lit-outline' });
     const hint = ht('hint_outline');
     if (hint && !preview) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
-    const bar = el('div', { class: 'lit-bar' });
-    /* Runde 45: ein Stift-Button statt zweier Schalter - aktiv (braun)
-       bedeutet Bearbeiten, inaktiv Vorschau; gleicher Stil wie die
-       uebrigen Icon-Toggles (z. B. Seitenumbruch am Kapitel). */
-    bar.appendChild(el('button', {
-      class: 'lit-btn lit-btn--sm lit-btn--ico' + (state.view === 'edit' ? ' lit-btn--primary' : ''),
-      html: ico('edit'), title: state.view === 'edit' ? t('view_edit') : t('view_preview'),
-      'aria-label': state.view === 'edit' ? t('view_edit') : t('view_preview'),
-      'aria-pressed': state.view === 'edit' ? 'true' : 'false',
-      onclick: function () {
-        state.view = state.view === 'edit' ? 'preview' : 'edit';
-        try { window.localStorage.setItem('rmx.lit.pview', state.view); } catch (e) { /* private mode */ }
-        render();
-      }
-    }));
-    bar.appendChild(el('span', { class: 'lit-flex' }));
-    box.appendChild(bar);
+
     box.appendChild(renderNode(p, PR.ROOT_ID, []));
     return box;
   }
@@ -1327,7 +1378,9 @@
     /* Kapitel sind aus-/einklappbar (runde 29): <details> mit Summary-Kopf,
        der Zustand lebt in state.expanded und uebersteht Re-Renders. */
     const collapsed = state.expanded[nodeId] === false;
-    const box = el('details', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) });
+    /* Runde 46: die Wurzel ("Inhalt") nutzt dieselbe Optik wie die
+       uebrigen Expander (Rahmen, Pfeil, Hoehe). */
+    const box = el('details', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) + (nodeId === PR.ROOT_ID ? ' lit-issues' : '') });
     if (!collapsed) box.setAttribute('open', 'open');
     box.addEventListener('toggle', function () { state.expanded[nodeId] = box.open; });
 
@@ -1484,23 +1537,28 @@
           const sIn = el('input', { class: 'lit-input lit-input--sm', value: meta.source || '', placeholder: t('img_source'), 'aria-label': t('img_source') });
           sIn.addEventListener('change', function () { meta.source = sIn.value; saveProject(); });
           fields.appendChild(sIn);
-          /* Runde 43: Bildbreite skalieren (Prozent, wie im Export). */
-          const wPct = el('input', { class: 'lit-input lit-input--sm lit-pageinp', type: 'number', min: '5', max: '100', step: '5', value: String(Math.min(100, Math.max(5, Number(it.width_pct) || 100))), placeholder: t('img_width'), 'aria-label': t('img_width') });
-          wPct.addEventListener('change', function () {
-            const w = parseInt(wPct.value, 10);
-            it.width_pct = w && w > 0 ? Math.min(100, Math.max(5, w)) : 100;
-            wPct.value = String(it.width_pct);
+          /* Runde 46: Skalierung als Slider. */
+          const srow = el('div', { class: 'lit-bar' });
+          const wSl = el('input', { class: 'lit-slider', type: 'range', min: '5', max: '100', step: '5', value: String(Math.min(100, Math.max(5, Number(it.width_pct) || 100))), 'aria-label': t('img_width'), title: t('img_width') });
+          const wVal = el('span', { class: 'lit-slider-val', text: wSl.value + '%' });
+          wSl.addEventListener('input', function () { wVal.textContent = wSl.value + '%'; });
+          wSl.addEventListener('change', function () {
+            it.width_pct = parseInt(wSl.value, 10) || 100;
             saveProject(); render();
           });
-          fields.appendChild(wPct);
-          /* Runde 42/44: zuschneiden, drehen, zuruecksetzen - getrennte
-             Steuerung direkt am Item, nicht-destruktiv. */
-          fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { it.rotate = ((Number(it.rotate) || 0) + 270) % 360; saveProject(); render(); } }));
-          fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { it.rotate = ((Number(it.rotate) || 0) + 90) % 360; saveProject(); render(); } }));
-          fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openImgCrop(it, meta); } }));
+          srow.appendChild(wSl);
+          srow.appendChild(wVal);
+          fields.appendChild(srow);
+          /* Runde 46: Drehen und Ausschnitt waehlen - drei Buttons
+             nebeneinander, Zuruecksetzen nur solange aktiv. */
+          const brow = el('div', { class: 'lit-bar' });
+          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { it.rotate = ((Number(it.rotate) || 0) + 270) % 360; saveProject(); render(); } }));
+          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { it.rotate = ((Number(it.rotate) || 0) + 90) % 360; saveProject(); render(); } }));
+          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openImgCrop(it, meta); } }));
           if (it.crop || (Number(it.rotate) || 0)) {
-            fields.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { it.crop = null; it.rotate = 0; saveProject(); render(); } }));
+            brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { it.crop = null; it.rotate = 0; saveProject(); render(); } }));
           }
+          fields.appendChild(brow);
           if (it.crop) fields.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
           wrap.appendChild(fields);
         }
@@ -1657,11 +1715,17 @@
       return docPreviewBlobs[uuid];
     }).then(function (blob) {
       const page = Math.max(1, Number(it.page_from) || 1);
-      return window.RMX.pdfview.pageCanvas(blob, page, 150).then(function (cv) { return { cv: cv, page: page }; });
+      return window.RMX.pdfview.pageCanvas(blob, page, 150).then(function (cv) {
+        /* Runde 46: die Drehung des Elements steckt bereits in der
+           gezeigten Seite; der Rahmen bezieht sich auf das Gedrehte. */
+        const eff = window.RMXLitCrop.effective(it, page);
+        const src = window.RMXLitCrop.applyCrop(cv, null, eff.rotate, '#fff');
+        return { cv: src, page: page, crop: eff.crop };
+      });
     }).then(function (r) {
       window.RMXLitCrop.open({
         src: r.cv, title: t('crop_title'), hint: t('crop_hint'),
-        crop: it.crop || null, rotate: Number(it.rotate) || 0,
+        crop: r.crop,
         scope: { value: 'all', page: r.page },
         t: function (k) { return t(k); },
         onDone: function (c) {
@@ -1677,14 +1741,17 @@
    *  genau diese Seite in it.pages. */
   function applyDocCrop(it, c, page) {
     const full = c.w >= 0.999 && c.h >= 0.999;
+    /* Runde 46: der Editor aendert nur den Rahmen; die Drehung bleibt,
+       wie sie am Item bzw. an der Seite steht. */
+    const eff = window.RMXLitCrop.effective(it, page);
     if (c.scope === 'page') {
       it.pages = it.pages || {};
-      if (full && !c.rotate) delete it.pages[String(page)];
-      else it.pages[String(page)] = { crop: full ? null : { x: c.x, y: c.y, w: c.w, h: c.h }, rotate: c.rotate };
+      if (full) delete it.pages[String(page)];
+      else it.pages[String(page)] = { crop: { x: c.x, y: c.y, w: c.w, h: c.h }, rotate: eff.rotate };
       if (!Object.keys(it.pages).length) it.pages = null;
     } else {
-      if (full && !c.rotate) { it.crop = null; }
-      else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.rotate = c.rotate; it.embed = 'image'; }
+      if (full) { it.crop = null; }
+      else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.embed = 'image'; }
     }
     saveProject(); render();
   }
@@ -1693,15 +1760,16 @@
    *  unangetastet, der Ausschnitt liegt nicht-destruktiv am Item. */
   function openImgCrop(it, meta) {
     if (!meta || !meta.data || !window.RMXLitCrop) return;
-    window.RMXLitCrop.applyCropFromUrl(meta.data, null, 0, null).then(function (cv) {
+    /* Runde 46: die Drehung des Elements steckt bereits im gezeigten Bild. */
+    window.RMXLitCrop.applyCropFromUrl(meta.data, null, Number(it.rotate) || 0, null).then(function (cv) {
       window.RMXLitCrop.open({
         src: cv, title: t('crop_title'), hint: t('crop_hint'),
-        crop: it.crop || null, rotate: Number(it.rotate) || 0,
+        crop: it.crop || null,
         t: function (k) { return t(k); },
         onDone: function (c) {
           if (!c) return;
-          if (c.w >= 0.999 && c.h >= 0.999 && !c.rotate) { it.crop = null; it.rotate = 0; }
-          else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.rotate = c.rotate; }
+          if (c.w >= 0.999 && c.h >= 0.999) { it.crop = null; }
+          else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; }
           saveProject(); render();
         }
       });
@@ -1730,25 +1798,31 @@
     rotSel.addEventListener('change', function () { it.rotate = parseInt(rotSel.value, 10) || 0; saveProject(); });
     box.appendChild(rotSel);
     if ((it.embed || 'pdf') === 'image') {
-      const dim = function (key, val) {
-        return el('input', {
-          class: 'lit-input lit-input--sm lit-pageinp', type: 'number', min: '0.05', max: '1', step: '0.05',
-          value: val == null ? '1' : String(val), placeholder: t(key), 'aria-label': t(key), title: t('embed_dim_hint')
+      /* Runde 46: Skalierung als Slider (Breite/Hoehe in Prozent). */
+      const mkDim = function (key, val) {
+        const row = el('div', { class: 'lit-bar' });
+        const sl = el('input', {
+          class: 'lit-slider', type: 'range', min: '5', max: '100', step: '5',
+          value: String(Math.round(Math.min(1, Math.max(0.05, val == null ? 1 : Number(val))) * 100)),
+          'aria-label': t(key), title: t(key)
         });
+        const sval = el('span', { class: 'lit-slider-val', text: sl.value + '%' });
+        sl.addEventListener('input', function () { sval.textContent = sl.value + '%'; });
+        row.appendChild(sl);
+        row.appendChild(sval);
+        return { row: row, sl: sl };
       };
-      const wInp = dim('embed_width', it.img_w);
-      const hInp = dim('embed_height', it.img_h);
+      const wD = mkDim('embed_width', it.img_w);
+      const hD = mkDim('embed_height', it.img_h);
       const applyDim = function () {
-        const w = parseFloat(wInp.value), h = parseFloat(hInp.value);
-        it.img_w = w && w > 0 ? Math.min(1, w) : 1;
-        it.img_h = h && h > 0 ? Math.min(1, h) : 1;
+        it.img_w = (parseInt(wD.sl.value, 10) || 100) / 100;
+        it.img_h = (parseInt(hD.sl.value, 10) || 100) / 100;
         saveProject();
       };
-      wInp.addEventListener('change', applyDim);
-      hInp.addEventListener('change', applyDim);
-      box.appendChild(wInp);
-      box.appendChild(el('span', { class: 'lit-pagefields-dash', text: '\u00D7', 'aria-hidden': 'true' }));
-      box.appendChild(hInp);
+      wD.sl.addEventListener('change', applyDim);
+      hD.sl.addEventListener('change', applyDim);
+      box.appendChild(wD.row);
+      box.appendChild(hD.row);
     }
     /* Runde 42: Ausschneiden-Editor; ein aktiver Ausschnitt erzwingt den
        Raster-Pfad im Export. */
@@ -2129,8 +2203,10 @@
   function renderLitList() {
     const p = state.project;
     const byId = sourcesById();
-    const box = el('div', { class: 'lit-bib' });
-    box.appendChild(el('h3', { class: 'lit-h3', text: t('lit_list') }));
+    /* Runde 46: gleiche Optik wie "Offene Punkte" (Rahmen, Pfeil, Hoehe). */
+    const box = el('details', { class: 'lit-issues' });
+    box.appendChild(el('summary', { text: t('lit_list') }));
+    const inner = el('div', {});
     /* Bereits hinzugefuegte Literatur nicht erneut anbieten (runde 26):
        Das Verzeichnis listet jede Quelle genau einmal. */
     const bar = el('div', { class: 'lit-bar' });
@@ -2164,7 +2240,7 @@
       }
     });
     bar.appendChild(sortBtn);
-    box.appendChild(bar);
+    inner.appendChild(bar);
 
     const entries = F.bibliographyList(
       (p.literature_list.included_sources || []).map(function (id) { return byId[id]; }).filter(Boolean),
@@ -2199,73 +2275,19 @@
           saveProject(); render();
         }
       }));
+      /* Runde 46: Entfernen einheitlich als Papierkorb. */
       actions.appendChild(el('button', {
-        class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('lit_remove'),
+        class: 'lit-btn lit-btn--sm lit-btn--danger lit-btn--ico', title: t('lit_remove'), 'aria-label': t('lit_remove'), html: ico('trash'),
         onclick: function () { recordAndRender('lit_list_remove', { source_id: e.source.id }); }
       }));
       row.appendChild(actions);
-      box.appendChild(row);
+      inner.appendChild(row);
     });
+    box.appendChild(inner);
     return box;
   }
 
   /* ------------------------------ Export ------------------------------ */
-
-  function renderExportBar() {
-    const p = state.project;
-    const box = el('div', { class: 'lit-bar' });
-    box.appendChild(el('p', { class: 'lit-hint lit-hint--bar', text: ht('hint_export') }));
-    box.appendChild(el('button', {
-      class: 'lit-btn', html: ico('file') + '<span class="lit-btn-lbl">' + t('export_md') + '</span>',
-      onclick: function () {
-        if (blockOnError()) return;
-        const md = EX.toMarkdown(p, state.sources, state.profile);
-        downloadBlob(new Blob([md], { type: 'text/markdown' }), safeName(p.title) + '.md');
-        toast(t('export_done'));
-      }
-    }));
-    box.appendChild(el('button', {
-      class: 'lit-btn', html: ico('download') + '<span class="lit-btn-lbl">' + t('export_pdf') + '</span>',
-      onclick: async function () {
-        if (blockOnError()) return;
-        try {
-          const res = await withProgress('export_started', null, null, function () {
-            return EX.toPdf(p, state.sources, state.profile, {
-              consistency: state.consistency,
-              loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
-            });
-          });
-          downloadBlob(res.blob, safeName(p.title) + '.pdf');
-          toast(t('export_done'));
-        } catch (e) {
-          toast(t('export_failed', { msg: (e && e.message) ? e.message : String(e) }));
-        }
-      }
-    }));
-    /* PDF direkt auf das reMarkable uebertragen (dieselbe Erzeugung wie
-       export_pdf, nur Upload statt Download). */
-    box.appendChild(el('button', {
-      class: 'lit-btn', html: ico('upload') + '<span class="lit-btn-lbl">' + t('export_rm') + '</span>',
-      onclick: async function () {
-        if (blockOnError()) return;
-        if (document.body.classList.contains('rmx-nosrv')) { toast(t('lit_no_server')); return; }
-        try {
-          const res = await withProgress('export_started', null, null, function () {
-            return EX.toPdf(p, state.sources, state.profile, {
-              consistency: state.consistency,
-              loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
-            });
-          });
-          const file = new File([res.blob], safeName(p.title) + '.pdf', { type: 'application/pdf' });
-          await window.RMX.api.upload(file, 'root', null);
-          toast(t('export_rm_ok'));
-        } catch (e) {
-          toast(t('export_failed', { msg: (e && e.message) ? e.message : String(e) }));
-        }
-      }
-    }));
-    return box;
-  }
 
   function blockOnError() {
     runChecks();

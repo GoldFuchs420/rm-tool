@@ -435,7 +435,10 @@
               const eff = LC && typeof LC.effective === 'function' ? LC.effective(blk.item, pi + 1) : { crop: crop, rotate: rot };
               if ((emb === 'image' || eff.crop) && canRaster) {
                 const cv0 = await window.RMX.pdfview.pageCanvas(blob, pi + 1, 300);
-                const cv1 = rotateCanvas(eff.crop && LC && typeof LC.cropCanvas === 'function' ? LC.cropCanvas(cv0, eff.crop) : cv0, eff.rotate);
+                /* Runde 46: erst drehen, dann zuschneiden - der Editor zeigt
+                   die bereits gedrehte Seite, der Rahmen bezieht sich darauf. */
+                const cvr = rotateCanvas(cv0, eff.rotate);
+                const cv1 = eff.crop && LC && typeof LC.cropCanvas === 'function' ? LC.cropCanvas(cvr, eff.crop) : cvr;
                 const jpg = cv1.toDataURL('image/jpeg', 0.92);
                 const emb2 = await doc.embedJpg(jpg);
                 const sc2 = Math.min(PAGE_W * wu / emb2.width, PAGE_H * hu / emb2.height);
