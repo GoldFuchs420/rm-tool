@@ -61,21 +61,8 @@
       return name;
     };
 
-    /** Page size / font size options for text, Markdown and HTML conversions.
-     *  Runde 34: Schriftgröße als Slider (gleiche Vorgaben wie im Popup:
-     *  10-28, fontScale = size/16) plus Code-Schalter für Dateien, die sowohl
-     *  lesbar als auch als Quelltext sinnvoll sind. */
-    out.textOptionsHtml = function (vals) {
-      const fs = vals.fsize || 16;
-      return '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('textFormat')) + '</legend><div class="rmx-inline">' +
-        app.choice('radio', 'tfmt', 'remarkable', t('pageRmShort'), '', vals.tfmt === 'remarkable') +
-        app.choice('radio', 'tfmt', 'a4', t('pageA4'), '', vals.tfmt === 'a4') + '</div></fieldset>' +
-        '<div class="rmx-fontrow"><label for="im-font" class="responsive-body-sm rmx-muted">' + esc(t('fontSize')) + '</label>' +
-        '<input id="im-font" class="rmx-fontslider" type="range" min="10" max="28" step="1" value="' + fs + '">' +
-        '<span class="rmx-fontbadge">' + fs + '</span></div>' +
-        '<div class="rmx-switchrow"><span class="ark-switch"><input type="checkbox" role="switch" class="ark-switch--input" id="im-code"' + (vals.asCode ? ' checked' : '') + '><span class="ark-switch--track"><span class="ark-switch--thumb"></span></span></span>' +
-        '<label for="im-code" class="txt" style="cursor:pointer"><span class="responsive-body-md">' + esc(t('asCode')) + '</span></label></div>';
-    };
+    /** Liest das Textformat-Radio (remarkable/A4) nach vals.tfmt; Schriftgröße
+     *  und Code-Schalter liegen seit Runde 38 pro Datei (import.js). */
     out.readTextOptions = function (root, vals) {
       const tf = root.querySelector('input[name="tfmt"]:checked'); if (tf) vals.tfmt = tf.value;
       const fsEl = root.querySelector('#im-font'); if (fsEl) vals.fsize = parseInt(fsEl.value, 10) || 16;

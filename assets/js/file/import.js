@@ -81,14 +81,25 @@
           app.previewBlob(blob, it.file.name);
           return;
         }
-        /* Runde 34: Schriftgröße + Code-Schalter direkt in der Vorschau -
-           bei jeder Änderung wird neu konvertiert (Text/MD/HTML/Code). */
-        const src = { file: it.file, tfmt: vals.tfmt, fontSize: vals.fsize || 16, asCode: !!vals.asCode };
+        /* Runde 34/38: Schriftgröße + Code-Schalter in der Vorschau, mit den
+           Werten dieser Datei; Änderungen im Vorschaudialog werden über onOpts
+           zurückgeschrieben und als Vorgabe gesichert. */
+        const t3 = itemTextOpts(it);
+        const src = { file: it.file, tfmt: t3.page, fontSize: it.fsize || 16, asCode: !!it.asCode };
         const convertText = function (signal, to) {
           const o = to || src;
           return R.textpdf.convert(o.file, { page: o.tfmt, fontScale: Math.min(2.2, Math.max(0.6, (o.fontSize || 16) / 16)), asCode: !!o.asCode });
         };
-        app.previewBlob(await convertText(null, src), it.file.name, { textOpts: src, loader: convertText });
+        app.previewBlob(await convertText(null, src), it.file.name, {
+          textOpts: src,
+          loader: convertText,
+          onOpts: function (o) {
+            it.fsize = o.fontSize || 16;
+            it.asCode = !!o.asCode;
+            app.store('rmx.im.fsize', it.fsize);
+            app.store('rmx.im.code', it.asCode ? '1' : '0');
+          }
+        });
       } catch (e) { app.toast(t('importFailed', { msg: e.message }), true); }
     }
     const NOISE = /(^|\/)_(export-fehler|export-errors|errori-esportazione|errores-exportacion|erreurs-exportation)\.txt$/i;
@@ -192,19 +203,29 @@
 
       const list = '<ul class="rmx-files" id="im-files">' + items.map(function (it, idx) {
         const label = it.kind === 'native' ? '' : t('toPdf');
+        /* Runde 38: Text-Regler (Schriftgröße + Code) gehören zur einzelnen
+           Datei, nicht zur ganzen Liste - deshalb pro Text-Upload prüfen. */
+        if (it.kind === 'text' && it.fsize == null) { it.fsize = vals.fsize; it.asCode = !!vals.asCode; }
+        const iopts = it.kind === 'text'
+          ? '<div class="rmx-iopts"><input type="range" class="rmx-fontslider" data-ifont="' + it.id + '" min="10" max="28" step="1" value="' + (it.fsize || 16) + '" aria-label="' + esc(t('fontSize')) + '">' +
+            '<span class="rmx-fontbadge">' + (it.fsize || 16) + '</span>' +
+            '<span class="ark-switch"><input type="checkbox" role="switch" class="ark-switch--input" id="ic-' + it.id + '" data-icode="' + it.id + '"' + (it.asCode ? ' checked' : '') + '><span class="ark-switch--track"><span class="ark-switch--thumb"></span></span></span>' +
+            '<label for="ic-' + it.id + '" class="responsive-body-sm rmx-muted" style="cursor:pointer">' + esc(t('asCode')) + '</label></div>'
+          : '';
         return '<li data-id="' + it.id + '" data-state="idle">' + leadHtml(it) + '<span class="fname responsive-body-sm">' + (it.folderPath && it.folderPath.length ? '<span class="rmx-muted">' + esc(it.folderPath.join(' / ')) + ' / </span>' : '') + esc(it.file.name) + '</span>' +
           '<span class="state responsive-body-sm">' + esc(label) + '</span>' +
           (it.kind === 'image' && mergeable && vals.merge
             ? '<button type="button" class="rmx-iconbtn" data-im-up="' + it.id + '" aria-label="' + esc(t('moveUp')) + '" title="' + esc(t('moveUp')) + '"' + (idx === 0 ? ' disabled' : '') + '>' + icon('up', 20) + '</button>' +
               '<button type="button" class="rmx-iconbtn" data-im-down="' + it.id + '" aria-label="' + esc(t('moveDown')) + '" title="' + esc(t('moveDown')) + '"' + (idx === items.length - 1 ? ' disabled' : '') + '>' + icon('down', 20) + '</button>' : '') +
-          '<button type="button" class="rmx-iconbtn rmx-iconbtn--danger" data-im-rm="' + it.id + '" aria-label="' + esc(t('remove')) + '" title="' + esc(t('remove')) + '">' + icon('trash', 20) + '</button></li>';
+          '<button type="button" class="rmx-iconbtn rmx-iconbtn--danger" data-im-rm="' + it.id + '" aria-label="' + esc(t('remove')) + '" title="' + esc(t('remove')) + '">' + icon('trash', 20) + '</button>' + iopts + '</li>';
       }).join('') + '</ul>';
 
       const add = addRowHtml();
 
-      /* Optionen, die nur eine Art von Datei betreffen (Seitenformat für Bilder,
-         Text-Format für Texte), erscheinen nur, wenn die ganze Liste aus dieser
-         Art besteht – bei mehreren gemischten Dateien bleiben sie weg. */
+      /* Optionen, die nur eine Art von Datei betreffen (Seitenformat für
+         Bilder), erscheinen nur, wenn die ganze Liste aus dieser Art besteht -
+         bei mehreren gemischten Dateien bleiben sie weg. Schriftgröße und
+         Code-Schalter stehen seit Runde 38 an jeder Textdatei selbst. */
       let opts = '';
       if (images.length && images.length === items.length) {
         opts += '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('pageSize')) + '</legend>' +
@@ -216,8 +237,12 @@
             (vals.merge ? '<div class="ark-field"><label for="im-mergename" class="responsive-body-md" style="font-weight:600">' + esc(t('mergeName')) + '</label><input id="im-mergename" class="ark-input" type="text" value="' + esc(defName) + '" autocomplete="off"></div>' : '');
         }
       }
-      if (texts.length && texts.length === items.length) {
-        opts += app.outputs.textOptionsHtml(vals);
+      if (texts.length) {
+        /* Runde 38: global bleibt nur das Textformat (remarkable/A4);
+           Slider und Code-Schalter liegen direkt an den Dateien. */
+        opts += '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('textFormat')) + '</legend><div class="rmx-inline">' +
+          app.choice('radio', 'tfmt', 'remarkable', t('pageRmShort'), '', vals.tfmt === 'remarkable') +
+          app.choice('radio', 'tfmt', 'a4', t('pageA4'), '', vals.tfmt === 'a4') + '</div></fieldset>';
       }
       main.innerHTML = list + add + opts;
       paintLeads();
@@ -229,15 +254,27 @@
       renderFoot();
     }
 
-    /** Fuellstand + Badge des Schriftgroesse-Sliders (braune Linie bis zum
-     *  Daumen, gleiche Optik wie im Popup). */
+    /** Braune Fuelllinie eines Range-Sliders bis zum Daumen (Optik wie im Popup). */
+    function fillRange(el) {
+      const min = Number(el.min || 0), max = Number(el.max || 0);
+      el.style.setProperty('--fill', (max > min ? ((Number(el.value) - min) / (max - min)) * 100 : 0) + '%');
+    }
+    /** Fuellstand + Badge des globalen Schriftgroesse-Sliders. */
     function syncFontSlider() {
       const fs = $('#im-font');
       if (!fs) return;
       const badge = fs.parentElement.querySelector('.rmx-fontbadge');
       if (badge) badge.textContent = fs.value;
-      const min = Number(fs.min || 0), max = Number(fs.max || 0);
-      fs.style.setProperty('--fill', (max > min ? ((Number(fs.value) - min) / (max - min)) * 100 : 0) + '%');
+      fillRange(fs);
+    }
+    /** Optionen eines einzelnen Text-Uploads (Runde 38): jede Datei hat eigene
+     *  Werte, Unbekanntes wird aus den gespeicherten Vorgaben belegt. */
+    function itemTextOpts(it) {
+      if (it.fsize == null) { it.fsize = vals.fsize; it.asCode = !!vals.asCode; }
+      return { page: vals.tfmt, fontScale: Math.min(2.2, Math.max(0.6, (it.fsize || 16) / 16)), asCode: !!it.asCode };
+    }
+    function itemById(id) {
+      return items.filter(function (x) { return String(x.id) === String(id); })[0];
     }
 
     function addRowHtml() {
@@ -271,7 +308,7 @@
       const merge = images.length > 1 && vals.merge;
       let mergedDone = false;
       const page = vals.page;
-      const textOpts = app.outputs.readTextOptions(dlg, vals);
+      app.outputs.readTextOptions(dlg, vals); /* liest das Textformat-Radio -> vals.tfmt */
       for (let k = 0; k < list.length; k++) {
         const it = list[k];
         if (abort.signal.aborted) break;
@@ -289,7 +326,7 @@
             }
           } else {
             setItemState(it.id, 'working', t('converting'));
-            const pdf = it.kind === 'image' ? await R.convert.imageToPdf(it.file, { pageMode: page }) : await R.textpdf.convert(it.file, textOpts);
+            const pdf = it.kind === 'image' ? await R.convert.imageToPdf(it.file, { pageMode: page }) : await R.textpdf.convert(it.file, itemTextOpts(it));
             outs.push(Object.assign({ name: pdf.name, blob: pdf }, meta));
             setItemState(it.id, 'done', '', 'check');
           }
@@ -379,10 +416,17 @@
       if (cur) openItemPreview(cur);
     });
     dlg.addEventListener('input', function (e) {
-      if (e.target.id !== 'im-font') return;
-      readOptions();
-      syncFontSlider();
-      app.store('rmx.im.fsize', vals.fsize);
+      if (e.target.id === 'im-font') { readOptions(); syncFontSlider(); app.store('rmx.im.fsize', vals.fsize); return; }
+      /* Runde 38: Schriftgrößen-Slider direkt an der Datei */
+      if (e.target.hasAttribute && e.target.hasAttribute('data-ifont')) {
+        const it = itemById(e.target.getAttribute('data-ifont'));
+        if (!it) return;
+        it.fsize = parseInt(e.target.value, 10) || 16;
+        const badge = e.target.parentElement.querySelector('.rmx-fontbadge');
+        if (badge) badge.textContent = it.fsize;
+        fillRange(e.target);
+        app.store('rmx.im.fsize', it.fsize);
+      }
     });
     dlg.addEventListener('change', function (e) {
       if (e.target.id === 'im-date' || e.target.id === 'im-ascii') {
@@ -394,6 +438,14 @@
       if (e.target.id === 'im-code') {
         readOptions();
         app.store('rmx.im.code', vals.asCode ? '1' : '0');
+        return;
+      }
+      /* Runde 38: Code-Schalter direkt an der Datei */
+      if (e.target.hasAttribute && e.target.hasAttribute('data-icode')) {
+        const it = itemById(e.target.getAttribute('data-icode'));
+        if (!it) return;
+        it.asCode = e.target.checked;
+        app.store('rmx.im.code', it.asCode ? '1' : '0');
         return;
       }
       if (e.target.id === 'im-merge' || e.target.name === 'page') renderMain();
