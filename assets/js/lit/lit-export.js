@@ -100,6 +100,23 @@
     return String(text || '').split('\n').map(function (l) { return '> ' + l; }).join('\n');
   }
 
+  /** Canvas drehen (runde 35): 90/180/270 Grad im Uhrzeigersinn, weisser
+   *  Grund; bei 90/270 tauschen sich die Kanten. */
+  function rotateCanvas(cv, deg) {
+    const d = ((Number(deg) || 0) % 360 + 360) % 360;
+    if (!d) return cv;
+    const w = cv.width, h = cv.height;
+    const out = document.createElement('canvas');
+    out.width = (d === 90 || d === 270) ? h : w;
+    out.height = (d === 90 || d === 270) ? w : h;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.translate(out.width / 2, out.height / 2);
+    ctx.rotate(d * Math.PI / 180);
+    ctx.drawImage(cv, -w / 2, -h / 2);
+    return out;
+  }
+
   function toMarkdown(project, sources, profile) {
     const F = R.format;
     const tp = (project.titlepage && project.titlepage.fields) || {};
@@ -135,10 +152,17 @@
         out.push('#'.repeat(Math.min(6, (blk.level || 1) + 1)) + ' ' + blk.text);
         out.push('');
       } else if (blk.kind === 'quote') {
+        /* Runde 35: Darstellung folgen - inline laeuft im Absatz,
+           zentriert und Box bleiben Blockzitat. */
+        const qst = (blk.item && blk.item.quote_style) || 'box';
         out.push('');
-        out.push(mdQuote(blk.text));
-        out.push('');
-        out.push(blk.cite);
+        if (qst === 'inline') {
+          out.push(blk.text + (blk.cite ? ' (' + blk.cite + ')' : ''));
+        } else {
+          out.push(mdQuote(blk.text));
+          out.push('');
+          if (blk.cite) out.push('> ' + blk.cite);
+        }
         out.push('');
       } else if (blk.kind === 'image') {
         out.push('![Bild](img_' + (blk.item ? blk.item.ref : '') + ')');   /* Data-URL zu gross fuer Markdown */
@@ -282,16 +306,49 @@
           serifBold, blk.level <= 1 ? 15 : 13, MARGIN, 0);
         y -= 2;
       } else if (blk.kind === 'quote') {
-        const qLines = wrap(blk.text, serif, BODY, PAGE_W - MARGIN * 2 - 48);
-        ensure(qLines.length * LEAD + 8);
-        qLines.forEach(function (l) {
-          ensure(LEAD);
-          page.drawText(l, { x: MARGIN + 24, y: y - BODY, size: BODY, font: serif, color: PDFLib.rgb(0.25, 0.25, 0.25) });
-          y -= LEAD;
-        });
-        y -= 4;
-        drawLines(wrap(blk.cite, serifBold, BODY, PAGE_W - MARGIN * 2 - 24), serifBold, BODY, MARGIN + 24, 0);
-        y -= 6;
+        /* Runde 35: Zitat-Darstellung - inline (normaler Absatz, Verweis
+           in Klammern), zentriert oder Box (wie bisher plus Rahmen). */
+        const qst = (blk.item && blk.item.quote_style) || 'box';
+        if (qst === 'inline') {
+          drawLines(wrap(blk.text + (blk.cite ? ' (' + blk.cite + ')' : ''), serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
+          y -= 6;
+        } else if (qst === 'center') {
+          const qLines = wrap(blk.text, serif, BODY, PAGE_W - MARGIN * 2);
+          ensure(qLines.length * LEAD + 24);
+          qLines.forEach(function (l) {
+            const wq = serif.widthOfTextAtSize(l, BODY);
+            ensure(LEAD);
+            page.drawText(l, { x: (PAGE_W - wq) / 2, y: y - BODY, size: BODY, font: serif, color: PDFLib.rgb(0.25, 0.25, 0.25) });
+            y -= LEAD;
+          });
+          if (blk.cite) {
+            wrap('(' + blk.cite + ')', serifBold, BODY, PAGE_W - MARGIN * 2).forEach(function (l) {
+              const wq = serifBold.widthOfTextAtSize(l, BODY);
+              ensure(LEAD);
+              page.drawText(l, { x: (PAGE_W - wq) / 2, y: y - BODY, size: BODY, font: serifBold, color: PDFLib.rgb(0.25, 0.25, 0.25) });
+              y -= LEAD;
+            });
+          }
+          y -= 6;
+        } else {
+          const cLines = blk.cite ? wrap('(' + blk.cite + ')', serifBold, BODY, PAGE_W - MARGIN * 2 - 48) : [];
+          const qLines = wrap(blk.text, serif, BODY, PAGE_W - MARGIN * 2 - 48);
+          const boxH = qLines.length * LEAD + cLines.length * LEAD + 20;
+          ensure(boxH);
+          const boxTop = y + 4;
+          qLines.forEach(function (l) {
+            ensure(LEAD);
+            page.drawText(l, { x: MARGIN + 24, y: y - BODY, size: BODY, font: serif, color: PDFLib.rgb(0.25, 0.25, 0.25) });
+            y -= LEAD;
+          });
+          cLines.forEach(function (l) {
+            ensure(LEAD);
+            page.drawText(l, { x: MARGIN + 24, y: y - BODY, size: BODY, font: serifBold, color: PDFLib.rgb(0.25, 0.25, 0.25) });
+            y -= LEAD;
+          });
+          y -= 6;
+          page.drawRectangle({ x: MARGIN + 10, y: boxTop - boxH, width: PAGE_W - MARGIN * 2 - 20, height: boxH, borderWidth: 0.8, borderColor: PDFLib.rgb(0.6, 0.6, 0.6) });
+        }
       } else if (blk.kind === 'image') {
         /* Hochgeladenes Bild (Data-URL, runde 23): direkt einbetten. */
         try {
@@ -345,17 +402,38 @@
                das ganze Dokument. */
             const from = Math.max(1, Math.floor(Number(blk.item.page_from)) || 1);
             const to = Math.min(pages.length, Math.floor(Number(blk.item.page_to)) || pages.length);
+            /* Runde 35: 'pdf' = ganze Seiten randlos eingebettet (wie in
+               Vorschau und Editor), drehbar; 'image' = PDF als Bild mit
+               300 dpi und Breite/Hoehe (1 = Dokumentbreite/-hoehe
+               maximal, Proportionen bleiben erhalten). */
+            const emb = (blk.item && blk.item.embed) || 'pdf';
+            const rot = ((Number(blk.item && blk.item.rotate) || 0) % 360 + 360) % 360;
+            const wu = Math.min(1, Math.max(0.05, Number(blk.item && blk.item.img_w) || 1));
+            const hu = Math.min(1, Math.max(0.05, Number(blk.item && blk.item.img_h) || 1));
             for (let pi = from - 1; pi <= to - 1; pi++) {
               newPage();
-              const pw = pages[pi].width(), ph = pages[pi].height();
-              const scale = Math.min((PAGE_W - MARGIN * 2) / pw, (PAGE_H - MARGIN * 2 - 20) / ph);
-              const w = pw * scale * ((blk.item.width_pct || 100) / 100);
-              const h = ph * scale * ((blk.item.width_pct || 100) / 100);
-              let x = MARGIN + ((PAGE_W - MARGIN * 2) - w) / 2;
-              if (blk.item.align === 'left') x = MARGIN;
-              if (blk.item.align === 'right') x = PAGE_W - MARGIN - w;
-              page.drawPage(pages[pi], { x: x, y: y - h - 6, width: w, height: h });
-              y -= h + 24;
+              if (emb === 'image' && window.RMX && window.RMX.pdfview && typeof window.RMX.pdfview.pageCanvas === 'function') {
+                const cv0 = await window.RMX.pdfview.pageCanvas(blob, pi + 1, 300);
+                const cv1 = rotateCanvas(cv0, rot);
+                const jpg = cv1.toDataURL('image/jpeg', 0.92);
+                const emb2 = await doc.embedJpg(jpg);
+                const sc2 = Math.min(PAGE_W * wu / emb2.width, PAGE_H * hu / emb2.height);
+                const w2 = emb2.width * sc2, h2 = emb2.height * sc2;
+                page.drawImage(emb2, { x: (PAGE_W - w2) / 2, y: (PAGE_H - h2) / 2, width: w2, height: h2 });
+              } else {
+                /* pdf-lib dreht gegen den Uhrzeigersinn - rot ist im
+                   Uhrzeigersinn gemeint (wie die Bildrotation). */
+                const rr = (360 - rot) % 360;
+                if (rr === 90) {
+                  page.drawPage(pages[pi], { x: PAGE_W, y: 0, width: PAGE_H, height: PAGE_W, rotate: PDFLib.degrees(90) });
+                } else if (rr === 180) {
+                  page.drawPage(pages[pi], { x: PAGE_W, y: PAGE_H, width: PAGE_W, height: PAGE_H, rotate: PDFLib.degrees(180) });
+                } else if (rr === 270) {
+                  page.drawPage(pages[pi], { x: 0, y: PAGE_H, width: PAGE_H, height: PAGE_W, rotate: PDFLib.degrees(270) });
+                } else {
+                  page.drawPage(pages[pi], { x: 0, y: 0, width: PAGE_W, height: PAGE_H });
+                }
+              }
             }
           } catch (e) {
             drawLines(wrap('[Dokument konnte nicht eingebettet werden: ' + blk.text + ']', serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
@@ -393,7 +471,11 @@
           pg.drawText(tocTitle, { x: MARGIN, y: yy + 26, size: 16, font: serifBold, color: PDFLib.rgb(0.1, 0.1, 0.1) });
         }
         pg.drawText(line, { x: MARGIN, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.1, 0.1, 0.1) });
-        const num = chapterPages[line] === undefined ? '' : String(chapterPages[line]);
+        /* Runde 35: Fix - die Gliederungsseiten wurden NACH dem Aufzeichnen
+           der Kapitelseiten eingefuegt, also muessen die Zahlen um genau
+           diese Seiten korrigiert werden (stimmte vorher nicht mit dem
+           finalem PDF ueberein). */
+        const num = chapterPages[line] === undefined ? '' : String(Math.max(1, chapterPages[line] - tocPages));
         if (num) {
           const w = serif.widthOfTextAtSize(num, BODY);
           pg.drawText(num, { x: PAGE_W - MARGIN - w, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.35, 0.35, 0.35) });

@@ -91,7 +91,7 @@ body { margin: 0; background: var(--rmx-page); color: var(--ark-text-default); f
 
 .rmx-lang > select { height: 2.5rem; padding-left: .75rem; font-size: 1rem; }
 
-.rmx-main { min-height: calc(100vh - 128px); padding: 70px 100px 0; background: var(--rmx-page); }
+.rmx-main { min-height: calc(100vh - 128px); padding: 70px 50px 0; background: var(--rmx-page); }
 
 .rmx-container { max-width: 64rem; margin: 0 auto; padding: 12px 0 64px; display: flex; flex-direction: column; gap: 20px; }
 
@@ -191,7 +191,7 @@ body { margin: 0; background: var(--rmx-page); color: var(--ark-text-default); f
 /* toasts, drop zone */
 .rmx-toasts { position: fixed; z-index: 200; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: calc(100% - 32px); max-width: 560px; }
 @media (max-width: 960px)
- .rmx-main { padding-left: 32px; padding-right: 32px; }
+ .rmx-main { padding-left: 16px; padding-right: 16px; }
 
 @media (max-width: 640px)
 
@@ -199,7 +199,7 @@ body { margin: 0; background: var(--rmx-page); color: var(--ark-text-default); f
 
   .rmx-logo img { width: 96px; height: auto; }
 
-  .rmx-main { padding: 60px 5vw 0; min-height: calc(100vh - 100px); }
+  .rmx-main { padding: 60px 2.5vw 0; min-height: calc(100vh - 100px); }
  /* content = 90 % of the width */
   .rmx-srv-panel-wrap { margin-bottom: -7px; }
 

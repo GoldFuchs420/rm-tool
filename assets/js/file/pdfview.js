@@ -118,6 +118,24 @@
     } finally { doc.destroy(); }
   }
 
-  R.pdfview = { load: load, show: show, firstPageCanvas: firstPageCanvas };
+  /** Canvas einer beliebigen Seite in frei waehlbarer Aufloesung (runde
+   *  35): dpi skaliert den Viewport direkt - der Literatur-Export rastert
+   *  damit eingebettete PDF-Seiten fuer den 300-dpi-Druck. */
+  async function pageCanvas(blob, pageNo, dpi) {
+    const doc = await open(blob);
+    try {
+      const page = await doc.getPage(Math.max(1, pageNo));
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: (dpi || 150) / 72 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(vp.width)); canvas.height = Math.max(1, Math.floor(vp.height));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      return canvas;
+    } finally { doc.destroy(); }
+  }
+
+  R.pdfview = { load: load, show: show, firstPageCanvas: firstPageCanvas, pageCanvas: pageCanvas };
 })();
 
