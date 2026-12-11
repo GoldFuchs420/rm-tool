@@ -477,7 +477,10 @@
           const maxH = PAGE_H - MARGIN * 2 - 40;
           const sc = Math.min(maxW / emb.width, maxH / emb.height, 1);
           const w = emb.width * sc, h = emb.height * sc;
-          page.drawImage(emb, { x: MARGIN + ((PAGE_W - MARGIN * 2) - w) / 2, y: y - h, width: w, height: h });
+          /* Runde 59: Buendigkeit - links, zentriert (Standard), rechts. */
+          const al59 = blk.item && blk.item.align ? blk.item.align : 'center';
+          const xImg59 = al59 === 'left' ? MARGIN : al59 === 'right' ? PAGE_W - MARGIN - w : MARGIN + ((PAGE_W - MARGIN * 2) - w) / 2;
+          page.drawImage(emb, { x: xImg59, y: y - h, width: w, height: h });
           y -= h + 6;
           /* Bildunterschrift + Quellenangabe (runde 30): saubere Angaben
              auch fuer externe Bilder (Screenshot, Archivfoto ...). */
