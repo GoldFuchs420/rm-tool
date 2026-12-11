@@ -1130,7 +1130,14 @@
     }
     body.appendChild(renderOutline());
     body.appendChild(renderLitList());
-    if (state.view === 'preview') body.appendChild(renderBibliographyPreview(p));
+    if (state.view === 'preview') {
+      body.appendChild(renderBibliographyPreview(p));
+      /* Runde 49: Bildverweise als eigene Liste hinter dem Verzeichnis. */
+      body.appendChild(renderImgRefsPreview(p));
+    } else {
+      /* Runde 49: Bildverweise-Container in der Bearbeitung. */
+      body.appendChild(renderImgRefs());
+    }
   }
 
   /* Papier-Ansichten der Vorschau (runde 31): weisser Grund als Kontrast,
@@ -1260,6 +1267,24 @@
         items.push({ cls: 'warn', text: t(st === 'moved' ? 'issue_doc_moved' : 'issue_doc_missing', { doc: meta.label || it.ref }) });
       }
     });
+    /* Runde 49: Bildverweise - eigene Regeln, unabhaengig vom Quellen-Check:
+       jedes Bild braucht einen Verweis, der Dokument-Fall muss in der
+       Literaturliste stehen, der eigene Fall braucht Autor/Jahr/Titel. */
+    let nNoRef = 0, nIncomplete = 0, nNotListed = 0;
+    PR.walkItems(p, function (it) {
+      if (it.type !== 'image') return;
+      const ir = it.imgref && p.imgrefs ? p.imgrefs[it.imgref] : null;
+      if (!ir) { nNoRef += 1; return; }
+      if (ir.kind === 'doc') {
+        const inc = (p.literature_list && p.literature_list.included_sources) || [];
+        if (!ir.src || inc.indexOf(ir.src) < 0) nNotListed += 1;
+      } else if (!ir.title || !ir.authors || !ir.year) {
+        nIncomplete += 1;
+      }
+    });
+    if (nNoRef) items.push({ cls: 'warn', text: t('imgref_no_ref', { n: nNoRef }) });
+    if (nIncomplete) items.push({ cls: 'warn', text: t('imgref_incomplete', { n: nIncomplete }) });
+    if (nNotListed) items.push({ cls: 'warn', text: t('imgref_doc_not_listed', { n: nNotListed }) });
     const box = el('details', { class: 'lit-issues' + (items.length ? ' lit-issues--open' : '') });
     box.appendChild(el('summary', { text: t('issues_title') + ' (' + items.length + ')' }));
     if (!items.length) {
@@ -1540,18 +1565,26 @@
          referenziert werden. */
       if (!preview) { wrap.appendChild(pageRangeFields(it)); wrap.appendChild(docEmbedFields(it)); }
     } else if (it.type === 'image') {
+      /* Runde 49: Bildverweise - Bild und Quelle leben in project.imgrefs
+         (it.imgref); alte Items weiterhin unter project.images. */
       const meta = project.images[it.ref] || {};
-      if (meta.data) {
+      const ir = it.imgref && project.imgrefs ? project.imgrefs[it.imgref] : null;
+      const imgData = (ir && ir.data) || meta.data || '';
+      const imgCrop = ir ? (ir.crop || null) : (it.crop || null);
+      const imgRot = ir ? (Number(ir.rotate) || 0) : (Number(it.rotate) || 0);
+      if (imgData) {
         /* Hochgeladenes Bild: direkt anzeigen (nicht auf dem Geraet). */
         wrap.classList.add('lit-item--img');
         /* Runde 45: Titel fett UEBER dem Bild (im Bearbeiten-Modus direkt
            als Feld), Beschreibung und Quelle darunter - damit der Titel
            nicht doppelt erscheint, entfaellt der Untertitel am Item. */
         if (preview) {
-          if (meta.title) wrap.appendChild(el('div', { class: 'lit-imgtitle', text: meta.title }));
+          const tShow = ir ? ir.title : meta.title;
+          if (tShow) wrap.appendChild(el('div', { class: 'lit-imgtitle', text: tShow }));
         } else {
-          const tIn = el('input', { class: 'lit-input lit-input--sm lit-imgtitle', value: meta.title || '', placeholder: t('img_title'), 'aria-label': t('img_title') });
-          tIn.addEventListener('change', function () { meta.title = tIn.value; saveProject(); render(); });
+          const tObj = ir || meta;
+          const tIn = el('input', { class: 'lit-input lit-input--sm lit-imgtitle', value: (ir ? ir.title : meta.title) || '', placeholder: t('img_title'), 'aria-label': t('img_title') });
+          tIn.addEventListener('change', function () { tObj.title = tIn.value; saveProject(); render(); });
           wrap.appendChild(tIn);
         }
         /* Runde 42: mit Ausschnitt/Drehung wird das Ergebnis als Canvas
@@ -1559,17 +1592,17 @@
         /* Runde 43: Bildbreite in Prozent (wie im Export) auch in der
            Anzeige beruecksichtigen. */
         const pct = Math.min(100, Math.max(5, Number(it.width_pct) || 100));
-        if ((it.crop || (Number(it.rotate) || 0)) && window.RMXLitCrop) {
+        if ((imgCrop || imgRot) && window.RMXLitCrop) {
           const cvHost = el('div', { class: 'lit-item-img' });
           cvHost.style.width = pct + '%';
-          window.RMXLitCrop.applyCropFromUrl(meta.data, it.crop, Number(it.rotate) || 0, null).then(function (cv) {
+          window.RMXLitCrop.applyCropFromUrl(imgData, imgCrop, imgRot, null).then(function (cv) {
             cv.className = 'lit-item-img lit-cropview';
             if (cvHost.isConnected) { cvHost.innerHTML = ''; cvHost.appendChild(cv); }
           }).catch(function () { /* still */ });
           wrap.appendChild(cvHost);
         } else {
-          const im = el('img', { class: 'lit-item-img', alt: meta.title || '' });
-          im.src = meta.data;
+          const im = el('img', { class: 'lit-item-img', alt: (ir ? ir.title : meta.title) || '' });
+          im.src = imgData;
           im.style.width = pct + '%';
           wrap.appendChild(im);
         }
@@ -1578,16 +1611,27 @@
            - im Bearbeiten-Modus als Felder, in der Vorschau als saubere
            Bildunterschrift mit Quellenzeile. Der Titel steht oben. */
         if (preview) {
-          if (meta.caption) wrap.appendChild(el('p', { class: 'lit-imgcap', text: meta.caption }));
-          if (meta.source) wrap.appendChild(el('p', { class: 'lit-imgsrc', text: t('img_src_line', { src: meta.source }) }));
+          const capShow = ir ? ir.caption : meta.caption;
+          if (capShow) wrap.appendChild(el('p', { class: 'lit-imgcap', text: capShow }));
+          const srcShow = ir ? imgrefLabel(ir) : meta.source;
+          if (srcShow) wrap.appendChild(el('p', { class: 'lit-imgsrc', text: t('img_src_line', { src: srcShow }) }));
         } else {
           const fields = el('div', { class: 'lit-imgfields' });
-          const cIn = el('input', { class: 'lit-input lit-input--sm', value: meta.caption || '', placeholder: t('img_desc'), 'aria-label': t('img_desc') });
-          cIn.addEventListener('change', function () { meta.caption = cIn.value; saveProject(); });
+          const capObj = ir || meta;
+          const cIn = el('input', { class: 'lit-input lit-input--sm', value: (ir ? ir.caption : meta.caption) || '', placeholder: t('img_desc'), 'aria-label': t('img_desc') });
+          cIn.addEventListener('change', function () { capObj.caption = cIn.value; saveProject(); });
           fields.appendChild(cIn);
-          const sIn = el('input', { class: 'lit-input lit-input--sm', value: meta.source || '', placeholder: t('img_source'), 'aria-label': t('img_source') });
-          sIn.addEventListener('change', function () { meta.source = sIn.value; saveProject(); });
-          fields.appendChild(sIn);
+          /* Runde 49: Verweis statt Freitext - jedes Bild braucht einen
+             Bildverweis (der Check warnt, solange keiner gewaehlt ist). */
+          const refSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('imgrefs_title'), title: t('imgrefs_title') });
+          refSel.appendChild(el('option', { value: '', text: t('imgref_none') }));
+          Object.keys(project.imgrefs || {}).forEach(function (rid) {
+            const opt = el('option', { value: rid, text: imgrefLabel(project.imgrefs[rid]) });
+            if (it.imgref === rid) opt.selected = true;
+            refSel.appendChild(opt);
+          });
+          refSel.addEventListener('change', function () { it.imgref = refSel.value || null; saveProject(); render(); });
+          fields.appendChild(refSel);
           /* Runde 46: Skalierung als Slider. */
           const srow = el('div', { class: 'lit-bar' });
           const wSl = el('input', { class: 'lit-slider', type: 'range', min: '5', max: '100', step: '5', value: String(Math.min(100, Math.max(5, Number(it.width_pct) || 100))), 'aria-label': t('img_width'), title: t('img_width') });
@@ -1603,11 +1647,13 @@
           /* Runde 46: Drehen und Ausschnitt waehlen - drei Buttons
              nebeneinander, Zuruecksetzen nur solange aktiv. */
           const brow = el('div', { class: 'lit-bar' });
-          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { it.rotate = ((Number(it.rotate) || 0) + 270) % 360; saveProject(); render(); } }));
-          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { it.rotate = ((Number(it.rotate) || 0) + 90) % 360; saveProject(); render(); } }));
-          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openImgCrop(it, meta); } }));
-          if (it.crop || (Number(it.rotate) || 0)) {
-            brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { it.crop = null; it.rotate = 0; saveProject(); render(); } }));
+          /* Runde 49: Drehung wirkt auf den Bildverweis (bzw. das alte
+             Item); der Editor vereint Rahmen und Angaben. */
+          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { if (ir) { ir.rotate = ((Number(ir.rotate) || 0) + 270) % 360; } else { it.rotate = ((Number(it.rotate) || 0) + 270) % 360; } saveProject(); render(); } }));
+          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { if (ir) { ir.rotate = ((Number(ir.rotate) || 0) + 90) % 360; } else { it.rotate = ((Number(it.rotate) || 0) + 90) % 360; } saveProject(); render(); } }));
+          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('imgref_editor'), title: t('imgref_editor'), 'aria-label': t('imgref_editor'), onclick: function () { openImageEditor(ir, { fromItem: it, dataUrl: meta.data }); } }));
+          if (imgCrop || imgRot) {
+            brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { if (ir) { ir.crop = null; ir.rotate = 0; } else { it.crop = null; it.rotate = 0; } saveProject(); render(); } }));
           }
           fields.appendChild(brow);
           if (it.crop) fields.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
@@ -1809,24 +1855,6 @@
 
   /** Hochgeladenes Bild im Editor oeffnen; das Original im Projekt bleibt
    *  unangetastet, der Ausschnitt liegt nicht-destruktiv am Item. */
-  function openImgCrop(it, meta) {
-    if (!meta || !meta.data || !window.RMXLitCrop) return;
-    /* Runde 46: die Drehung des Elements steckt bereits im gezeigten Bild. */
-    window.RMXLitCrop.applyCropFromUrl(meta.data, null, Number(it.rotate) || 0, null).then(function (cv) {
-      window.RMXLitCrop.open({
-        src: cv, title: t('crop_title'), hint: t('crop_hint'),
-        crop: it.crop || null,
-        t: function (k) { return t(k); },
-        onDone: function (c) {
-          if (!c) return;
-          if (c.w >= 0.999 && c.h >= 0.999) { it.crop = null; }
-          else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; }
-          saveProject(); render();
-        }
-      });
-    }).catch(function () { /* still */ });
-  }
-
   /** Einbettungs-Optionen fuer Dokument-Items (runde 35): ganze PDF-Seiten
    *  oder Raster-Bild (300 dpi), Drehung, Breite/Hoehe als Anteil der
    *  Dokumentbreite/-hoehe (1 = maximal, Proportionen bleiben erhalten). */
@@ -2062,15 +2090,19 @@
     pickImageFile(function (file) {
       shrinkImage(file, function (dataUrl) {
         if (!dataUrl) { toast(t('img_up_fail')); return; }
-        const ref = 'img_' + PR.uuid().slice(0, 8);
-        if (!state.project.images) state.project.images = {};
-        /* Bilder leben NUR im Projekt (runde 30) - mit Titel, Beschreibung
-           und Quellenangabe (z. B. Screenshot einer Webseite, Archivfoto). */
-        state.project.images[ref] = {
+        /* Runde 49: Bilder leben als Bildverweis im Projekt - jedes Bild
+           hat damit von Anfang an einen Verweis (Angaben pflegt man im
+           Bild-Editor, Titel zunaechst vom Dateinamen). */
+        const irId = 'ir_' + PR.uuid().slice(0, 8);
+        if (!state.project.imgrefs) state.project.imgrefs = {};
+        state.project.imgrefs[irId] = {
+          id: irId, kind: 'own',
           title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''),
-          caption: '', source: '', data: dataUrl
+          caption: '', data: dataUrl, src: '', page: null, authors: '', year: '', rotate: 0, crop: null
         };
-        recordAndRender('add_item', { node_id: node.id, item: PR.newItem('image', ref), order: order });
+        const newIt = PR.newItem('image', null);
+        newIt.imgref = irId;
+        recordAndRender('add_item', { node_id: node.id, item: newIt, order: order });
         toast(t('img_up_ok'));
       });
     });
