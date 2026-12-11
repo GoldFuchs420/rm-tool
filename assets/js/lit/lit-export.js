@@ -6,9 +6,9 @@
  * Beschriftung, Zitat-Karten als Blockzitat), Literaturliste.
  *
  * PDF: vollstaendiges, formatiertes Dokument mit pdf-lib: Titelseite (zaehlt
- * als Seite, Seitenzahl standardmaessig unsichtbar, titlepage_visible),
- * Gliederung/Inhaltsverzeichnis roemisch (i, ii, ...), Fließtext ab Kapitel 1
- * arabisch ab 1, Seitenzahl zentriert in der Fusszeile, keine Kopfzeile.
+ * als Seite 1, Zahl standardmaessig unsichtbar, titlepage_visible),
+ * durchgehende arabische Nummerierung ab der Gliederung (Seite 2), Fusszeile
+ * unten rechts im Format Seite/Gesamt, keine Kopfzeile (runde 48).
  * Handgeschriebene Dokumente werden als gerenderte PDF-Seiten vom Geraet
  * geladen und eingebettet (live, 4.1); ist das Dokument missing, erscheint
  * ein Warnhinweis.
@@ -254,7 +254,6 @@
     const BODY = 11, LEAD = 15.5;
 
     const pn = project.page_numbering || {};
-    let frontStart = -1, bodyStart = -1;
     let page = null, y = 0;
     /* Fix (runde 30): MUSS vor dem ersten newPage()-Aufruf deklariert sein
        (Titelseite) - sonst ReferenceError "pageHasContent before
@@ -278,15 +277,31 @@
       pageHasContent = true;
     }
 
-    /* Titelseite: zaehlt als Seite, Seitenzahl default unsichtbar (15) */
+    /* Runde 48: Deckblatt - Titel mittig mit viel Raum, darunter unter
+       einem Trennstrich die Angaben als Untertitel-Block (Anmutung wie
+       bei wissenschaftlichen Papers). Zaehlt als Seite, Zahl unsichtbar (15). */
     newPage();
     const titlepageIdx = 0;
-    y = PAGE_H * 0.62;
-    b.titlepage.forEach(function (blk) {
-      const isTitle = blk.kind === 'h';
-      drawLines(wrap(blk.text, isTitle ? serifBold : serif, isTitle ? 22 : BODY, PAGE_W - MARGIN * 2),
-        isTitle ? serifBold : serif, isTitle ? 22 : BODY, MARGIN, 0);
-      y -= isTitle ? 10 : 6;
+    const tpTitle = b.titlepage.filter(function (x) { return x.kind === 'h'; })[0] || { text: '' };
+    const tpInfos = b.titlepage.filter(function (x) { return x.kind !== 'h'; });
+    y = PAGE_H * 0.68;
+    wrap(tpTitle.text, serifBold, 26, PAGE_W - MARGIN * 2).forEach(function (l) {
+      const w = serifBold.widthOfTextAtSize(l, 26);
+      page.drawText(l, { x: (PAGE_W - w) / 2, y: y - 26, size: 26, font: serifBold, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+      y -= 36;
+    });
+    y -= 6;
+    const ruleW = 180;
+    page.drawLine({ start: { x: (PAGE_W - ruleW) / 2, y: y }, end: { x: (PAGE_W + ruleW) / 2, y: y }, thickness: 1, color: PDFLib.rgb(0.45, 0.45, 0.45) });
+    y -= 36;
+    tpInfos.forEach(function (blk, ii) {
+      const size = ii === 0 ? 14 : 12;
+      wrap(blk.text, serif, size, PAGE_W - MARGIN * 2).forEach(function (l) {
+        const w = serif.widthOfTextAtSize(l, size);
+        page.drawText(l, { x: (PAGE_W - w) / 2, y: y - size, size: size, font: serif, color: PDFLib.rgb(0.25, 0.25, 0.25) });
+        y -= size + 9;
+      });
+      y -= 3;
     });
 
     /* Fließtext ab Kapitel 1: arabisch ab 1 (15). Die Gliederung wird
@@ -294,7 +309,6 @@
        Seitenzahl fuer die automatische Gliederung (15). */
     const titlePages = 1; // Titelseite
     const chapterPages = {};
-    bodyStart = doc.getPageCount();
     newPage();
     for (let i = 0; i < b.body.length; i++) {
       const blk = b.body[i];
@@ -484,7 +498,8 @@
     /* Gliederung mit automatischen Seitenzahlen einfuegen (nach dem
        Fließtext, vor der Literaturliste) (15). */
     if (b.toc.length) {
-      const tocCap = Math.max(1, Math.floor((PAGE_H - 2 * MARGIN - 40) / 24));
+      /* Runde 48: mehr Zeilen pro Gliederungsseite (engere Zeilenhoehe). */
+      const tocCap = Math.max(1, Math.floor((PAGE_H - 2 * MARGIN - 60) / 20));
       const tocPages = Math.max(1, Math.ceil(b.toc.length / tocCap));
       let tocTitle = 'Gliederung';
       try {
@@ -496,26 +511,34 @@
       b.toc.forEach(function (line, li) {
         const pg = allPages[1 + Math.floor(li / tocCap)];
         if (!pg) return;
-        const yy = PAGE_H - MARGIN - (li % tocCap) * 24 - 40;
+        const yy = PAGE_H - MARGIN - (li % tocCap) * 20 - 46;
         if (li % tocCap === 0) {
-          pg.drawText(tocTitle, { x: MARGIN, y: yy + 26, size: 16, font: serifBold, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+          pg.drawText(tocTitle, { x: MARGIN, y: yy + 30, size: 16, font: serifBold, color: PDFLib.rgb(0.1, 0.1, 0.1) });
         }
-        pg.drawText(line, { x: MARGIN, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.1, 0.1, 0.1) });
-        /* Runde 35: Fix - die Gliederungsseiten wurden NACH dem Aufzeichnen
-           der Kapitelseiten eingefuegt, also muessen die Zahlen um genau
-           diese Seiten korrigiert werden (stimmte vorher nicht mit dem
-           finalem PDF ueberein). */
-        const num = chapterPages[line] === undefined ? '' : String(Math.max(1, chapterPages[line] - tocPages));
+        /* Runde 48: Einrueckung nach Gliederungsebene (Tiefe der Nummer),
+           Punktfuellung zur Seitenzahl - Anmutung wie in Papers. */
+        const m = /^((?:\d+\.)+\d*|\d+)\s+/.exec(line);
+        const depth = m ? m[1].split('.').filter(Boolean).length : 1;
+        const indent = Math.max(0, depth - 1) * 16;
+        pg.drawText(line, { x: MARGIN + indent, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+        /* Runde 48: durchgehende Nummerierung - die Gliederungsseiten werden
+           NACH dem Aufzeichnen der Kapitelseiten eingefuegt, also zaehlt die
+           finale Seitenzahl Titelseite (1) plus Gliederungsseiten dazu. */
+        const num = chapterPages[line] === undefined ? '' : String(chapterPages[line] + tocPages + 1);
         if (num) {
           const w = serif.widthOfTextAtSize(num, BODY);
-          pg.drawText(num, { x: PAGE_W - MARGIN - w, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.35, 0.35, 0.35) });
+          const rightX = PAGE_W - MARGIN - w;
+          const startX = MARGIN + indent + serif.widthOfTextAtSize(line, BODY) + 6;
+          if (rightX - startX > 14) {
+            const dotW = serif.widthOfTextAtSize('.', BODY);
+            const nDots = Math.floor((rightX - startX - 6) / dotW);
+            if (nDots > 0) {
+              pg.drawText(new Array(nDots + 1).join('.'), { x: startX, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.55, 0.55, 0.55) });
+            }
+          }
+          pg.drawText(num, { x: rightX, y: yy, size: BODY, font: serif, color: PDFLib.rgb(0.35, 0.35, 0.35) });
         }
       });
-      frontStart = 1 + tocPages;
-      bodyStart = frontStart;
-    } else {
-      frontStart = 1;
-      bodyStart = 1;
     }
 
     /* Literaturliste: immer am Ende (4.5) */
@@ -536,24 +559,22 @@
       });
     }
 
-    /* Fusszeile: Seitenzahl zentriert, roemisch im Frontmatter, arabisch im
-       Fließtext, Titelseite unsichtbar solange titlepage_visible false (15). */
+    /* Runde 48: Fusszeile unten rechts im Format Seite/Gesamt - durchgehend
+       arabisch: Titelseite zaehlt als 1 (Zahl unsichtbar ausser
+       titlepage_visible), die Gliederung beginnt bei 2. */
     const pages = doc.getPages();
-    let bodyCounter = 0;
+    const totalPages = pages.length;
     for (let i = 0; i < pages.length; i++) {
       let label = null;
-      if (i > titlepageIdx && i < frontStart) {
-        label = pn.front_matter_style === 'roman' ? F.roman(i - titlepageIdx) : String(i - titlepageIdx);
-      } else if (i >= bodyStart) {
-        bodyCounter += 1;
-        label = pn.body_style === 'roman' ? F.roman(bodyCounter) : String(bodyCounter);
-      } else if (i === titlepageIdx && pn.titlepage_visible) {
-        label = '1';
+      if (i === titlepageIdx) {
+        if (pn.titlepage_visible) label = '1/' + totalPages;
+      } else {
+        label = (i + 1) + '/' + totalPages;
       }
       if (label) {
         const size = 9;
         const w = serif.widthOfTextAtSize(label, size);
-        pages[i].drawText(label, { x: (PAGE_W - w) / 2, y: 32, size: size, font: serif, color: PDFLib.rgb(0.35, 0.35, 0.35) });
+        pages[i].drawText(label, { x: PAGE_W - MARGIN - w, y: 32, size: size, font: serif, color: PDFLib.rgb(0.35, 0.35, 0.35) });
       }
     }
 
