@@ -176,6 +176,14 @@
       stage.addEventListener(evn, function () { mode = null; });
     });
 
+    /* Runde 49: optionale Felder - der eigene Bild-Editor kombiniert
+       Rahmen und Angaben in einem Dialog. */
+    if (typeof o.buildFields === 'function') {
+      const host = mk('div', 'lit-imgfields');
+      o.buildFields(host);
+      dlg.appendChild(host);
+    }
+
     /* Runde 46: nur Abbrechen und Uebernehmen. */
     const bar = mk('div', 'lit-bar');
     const cancel = mk('button', 'lit-btn lit-btn--ghost', t('src_cancel'));
@@ -185,6 +193,9 @@
     apply.type = 'button';
     apply.addEventListener('click', function () {
       const res = { x: crop.x, y: crop.y, w: crop.w, h: crop.h, scope: scope };
+      if (typeof o.collect === 'function') {
+        try { Object.assign(res, o.collect() || {}); } catch (e) { /* Felder nicht auswerten */ }
+      }
       dlg.close();
       o.onDone(res);
     });
