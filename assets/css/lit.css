@@ -76,14 +76,16 @@
 .lit-node-num { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 48px; }
 .lit-items { display: flex; flex-direction: column; }
 .lit-item {
-  display: flex; flex-direction: column; gap: 4px; padding: 6px 5px; margin: 2px 0 2px 2px;
-  border: 1px solid rgba(0, 0, 0, .1); border-radius: 8px; cursor: grab;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 2px; margin: 0;
+  border: none; border-radius: 0; cursor: grab;
 }
-.lit-item--subchapter { border-style: dashed; cursor: default; }
-.lit-item--missing { border-color: rgba(180, 30, 30, .5); }
-.lit-item--moved { border-style: dotted; }
+/* Runde 53: nur Kapitel sind Container; Elemente mit Trennlinie. */
+.lit-items > .lit-item + .lit-item { border-top: 1px solid rgba(0, 0, 0, .08); }
+.lit-item--subchapter { cursor: default; }
+.lit-item--missing { box-shadow: inset 3px 0 0 rgba(180, 30, 30, .55); }
+.lit-item--moved { box-shadow: inset 3px 0 0 rgba(180, 130, 30, .6); }
 .lit-item-main { flex: 1 1 auto; font-size: 14px; }
-.lit-item--citation { border-left: 3px solid rgba(0, 0, 0, .35); }
+.lit-item--citation { box-shadow: inset 3px 0 0 rgba(0, 0, 0, .35); }
 .lit-cite { display: flex; flex-direction: column; gap: 6px; }
 
 /* ---------- Dropfelder (Einfuegepunkte, Abschnitt 5) ---------- */
@@ -553,7 +555,7 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 .lit-pages .lit-row-main { font-weight: 600; overflow-wrap: anywhere; }
 
 /* ===================== Runde 42: Ausschneiden-Editor ===================== */
-.lit-cropstage { position: relative; display: inline-block; max-width: 100%; touch-action: none; }
+.lit-cropstage { position: relative; display: inline-block; max-width: 100%; touch-action: none; overflow: hidden; border-radius: 4px; }
 .lit-cropstage canvas { display: block; max-width: 100%; height: auto; }
 .lit-croprect { position: absolute; box-sizing: border-box; border: 2px solid #6b4f3a; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .35); touch-action: none; cursor: move; }
 .lit-croprect span { position: absolute; width: 14px; height: 14px; box-sizing: border-box; background: #6b4f3a; border: 2px solid #fff; border-radius: 50%; }
