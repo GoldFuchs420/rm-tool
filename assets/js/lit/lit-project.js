@@ -290,6 +290,9 @@
       /* Runde 51: Zitatverweise - deren Quelle zaehlt ebenfalls als zitiert. */
       const qr = it.type === 'citation' && it.quoteref && project.quoterefs ? project.quoterefs[it.quoteref] : null;
       if (qr && qr.src && used.indexOf(qr.src) < 0) used.push(qr.src);
+      /* Runde 56: Bild-Zitate erben die Dokument-Quelle ihres Bildverweises. */
+      const irQ = qr && !qr.src && qr.kind === 'image' && qr.imgref && project.imgrefs ? project.imgrefs[qr.imgref] : null;
+      if (irQ && irQ.kind === 'doc' && irQ.src && used.indexOf(irQ.src) < 0) used.push(irQ.src);
     });
     return used;
   }

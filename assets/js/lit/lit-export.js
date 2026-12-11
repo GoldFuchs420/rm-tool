@@ -47,20 +47,41 @@
 
   /** Quellzeile eines Zitatverweises (runde 51): Literaturquelle ueber
    *  F.inText, eigener Fall aus den gepflegten Angaben. */
-  function quoteRefText(qr, byId, profile) {
+  /* Runde 56: Vererbung - Bild-Zitate uebernehmen Quelle (Dokument-Fall)
+     bzw. Autor/Jahr/Titel (eigener Fall) aus ihrem Bildverweis, solange
+     sie keine eigenen Angaben haben. */
+  function quoteInheritedImgref(qr, project) {
+    if (!qr || qr.kind !== 'image' || !qr.imgref || !project || !project.imgrefs) return null;
+    return project.imgrefs[qr.imgref] || null;
+  }
+
+  function quoteRefText(qr, byId, profile, project) {
     if (!qr) return '';
-    if (qr.src) {
-      const s = byId ? byId[qr.src] : null;
-      if (s) return R.format.inText(s, profile, qr.page || '');
+    let srcId = qr.src || '', page = qr.page || '';
+    let authors = qr.authors || '', year = qr.year || '', title = qr.title || '';
+    const irQ = quoteInheritedImgref(qr, project);
+    if (irQ) {
+      if (!srcId && irQ.kind === 'doc') {
+        srcId = irQ.src || '';
+        if (!page && irQ.page) page = String(irQ.page);
+      } else if (!srcId && !authors && !title) {
+        authors = irQ.authors || '';
+        year = irQ.year || '';
+        title = irQ.title || '';
+      }
     }
-    let txt = (qr.authors ? qr.authors + ' ' : '') + (qr.year ? '(' + qr.year + ') ' : '') + (qr.title || '');
-    if (qr.page) {
+    if (srcId) {
+      const s = byId ? byId[srcId] : null;
+      if (s) return R.format.inText(s, profile, page);
+    }
+    let txt = (authors ? authors + ' ' : '') + (year ? '(' + year + ') ' : '') + (title || '');
+    if (page) {
       let pageTxt = 'S.';
       try {
         const ps = window.RMXLitT.t('imgref_page_short', null, (profile && profile.language) || null);
         if (ps && ps !== 'imgref_page_short') pageTxt = ps;
       } catch (e) { /* Fallback oben */ }
-      txt += ', ' + pageTxt + ' ' + qr.page;
+      txt += ', ' + pageTxt + ' ' + page;
     }
     return txt;
   }
@@ -121,14 +142,14 @@
             blocks.body.push({
               kind: 'image', data: irQ.data,
               item: { crop: irQ.crop || null, rotate: Number(irQ.rotate) || 0 },
-              caption: qr.title || '',
-              source: quoteRefText(qr, byId, profile)
+              caption: qr.title || (irQ ? (irQ.title || '') : ''),
+              source: quoteRefText(qr, byId, profile, project)
             });
           }
           return;
         }
         if (qr) {
-          blocks.body.push({ kind: 'quote', text: qr.text || '', item: it, cite: quoteRefText(qr, byId, profile) });
+          blocks.body.push({ kind: 'quote', text: qr.text || '', item: it, cite: quoteRefText(qr, byId, profile, project) });
           return;
         }
         const source = sourcesById[it.source_id];
@@ -675,9 +696,9 @@
       } catch (errQ) { /* Fallback oben */ }
       drawLines([qTitle], serifBold, 16, MARGIN, 0);
       y -= 10;
-      usedQuotes.sort(function (a3, b3) { return quoteRefText(a3, byId, profile).localeCompare(quoteRefText(b3, byId, profile)); });
+      usedQuotes.sort(function (a3, b3) { return quoteRefText(a3, byId, profile, project).localeCompare(quoteRefText(b3, byId, profile, project)); });
       usedQuotes.forEach(function (qr3) {
-        drawLines(wrap(quoteRefText(qr3, byId, profile), serif, BODY - 0.5, PAGE_W - MARGIN * 2), serif, BODY - 0.5, MARGIN, 12);
+        drawLines(wrap(quoteRefText(qr3, byId, profile, project), serif, BODY - 0.5, PAGE_W - MARGIN * 2), serif, BODY - 0.5, MARGIN, 12);
         y -= 3;
       });
     }
