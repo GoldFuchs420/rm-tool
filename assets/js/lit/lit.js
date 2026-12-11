@@ -2325,11 +2325,6 @@
   }
 
 
-  function addAfterCitation(node, index, src) {
-    const item = PR.newItem('citation', src.id);
-    recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
-  }
-
   /** Lokales Bild hochladen (runde 23): Datei waehlen, verkleinern und als
    *  Data-URL im Projekt speichern (Bilder gibt es auf dem reMarkable
    *  selbst nicht - darum wird das Bild direkt in der Ansicht gezeigt und
