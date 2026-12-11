@@ -1377,9 +1377,11 @@
         items.push({ cls: 'warn', text: t(key, { ids: w.source_id }) });
       });
     }
-    /* Zitaus Quellen einsammeln (Zitat-Items + Literaturliste). */
+    /* Zitierte Quellen einsammeln (Runde 56: ueber collectCitations, damit
+       auch Quellen aus Zitatverweisen und die aus Bildverweisen geerbten
+       Dokument-Quellen geprueft werden) + Literaturliste. */
     const cited = {};
-    PR.walkItems(p, function (it) { if (it.type === 'citation' && it.source_id) cited[it.source_id] = true; });
+    PR.collectCitations(p).forEach(function (sid) { cited[sid] = true; });
     ((p.literature_list && p.literature_list.included_sources) || []).forEach(function (e2) {
       if (e2.source && e2.source.id) cited[e2.source.id] = true;
     });
@@ -1426,7 +1428,12 @@
       const qr = p.quoterefs ? p.quoterefs[it.quoteref] : null;
       if (!qr) { qMissing += 1; return; }
       if (qr.kind === 'image') {
-        if (!qr.imgref || !(p.imgrefs || {})[qr.imgref]) qNoImg += 1;
+        const irQ = qr.imgref && p.imgrefs ? p.imgrefs[qr.imgref] : null;
+        if (!irQ) { qNoImg += 1; return; }
+        /* Runde 56: geerbte Angaben (Dokument-Quelle bzw. Autor/Jahr/Titel
+           des Bildverweises) zaehlen als vollstaendig. */
+        const hasData = qr.src || qr.authors || qr.title || irQ.src || irQ.authors || irQ.title;
+        if (!hasData) qIncomplete += 1;
       } else if (!qr.text || !(qr.src || (qr.authors && qr.year))) {
         qIncomplete += 1;
       }
@@ -2940,10 +2947,11 @@
   /** Anzeigetext eines Zitatverweises: Textkuerzel bzw. Bild + Quelle. */
   function quoteRefLabel(qr) {
     if (!qr) return '';
-    const src = qr.src ? sourcesById()[qr.src] : null;
+    const d = quoteCiteData(qr);
+    const src = d.src ? sourcesById()[d.src] : null;
     const srcTxt = src
       ? F.shortTitle(src) + (src.year ? ' (' + src.year + ')' : '')
-      : ((qr.authors ? qr.authors + ' ' : '') + (qr.year ? '(' + qr.year + ') ' : '') + (qr.title || ''));
+      : ((d.authors ? d.authors + ' ' : '') + (d.year ? '(' + d.year + ') ' : '') + (d.title || ''));
     if (qr.kind === 'image') {
       const ir = qr.imgref && state.project.imgrefs ? state.project.imgrefs[qr.imgref] : null;
       return t('quote_kind_image') + (ir ? ' - ' + (ir.title || t('imgref_editor')) : '') + (srcTxt ? ' - ' + srcTxt : '');
@@ -2954,11 +2962,39 @@
   }
 
   /** Quellzeile eines Zitatverweises fuer Vorschau und PDF. */
+  /* Runde 56: effektive Angaben eines Zitatverweises - fehlen Quelle oder
+     eigene Angaben, werden sie vom Bildverweis geerbt (Dokument-Verweis:
+     Quelle + Seite, eigener Fall: Autor/Jahr/Titel). So zieht ein Zitat
+     nachtraeglich nach, wenn dem Bildverweis spaeter erst eine Quelle
+     zugeordnet wird; von Hand gesetzte Angaben im Zitat gewinnen. */
+  function quoteCiteData(qr) {
+    const d = {
+      src: (qr && qr.src) || '',
+      page: (qr && qr.page) || '',
+      authors: (qr && qr.authors) || '',
+      year: (qr && qr.year) || '',
+      title: (qr && qr.title) || ''
+    };
+    const ir = qr && qr.kind === 'image' && qr.imgref && state.project.imgrefs ? state.project.imgrefs[qr.imgref] : null;
+    if (ir) {
+      if (!d.src && ir.kind === 'doc') {
+        d.src = ir.src || '';
+        if (!d.page && ir.page) d.page = String(ir.page);
+      } else if (!d.src && !d.authors && !d.title) {
+        d.authors = ir.authors || '';
+        d.year = ir.year || '';
+        d.title = ir.title || '';
+      }
+    }
+    return d;
+  }
+
   function quoteCiteLine(qr, prof) {
     if (!qr) return '';
-    const src = qr.src ? sourcesById()[qr.src] : null;
-    if (src) return F.inText(src, prof || state.profile || defaultProfile(), qr.page || '');
-    return (qr.authors ? qr.authors + ' ' : '') + (qr.year ? '(' + qr.year + ') ' : '') + (qr.title || '') + (qr.page ? ', ' + t('imgref_page_short') + ' ' + qr.page : '');
+    const d = quoteCiteData(qr);
+    const src = d.src ? sourcesById()[d.src] : null;
+    if (src) return F.inText(src, prof || state.profile || defaultProfile(), d.page);
+    return (d.authors ? d.authors + ' ' : '') + (d.year ? '(' + d.year + ') ' : '') + (d.title || '') + (d.page ? ', ' + t('imgref_page_short') + ' ' + d.page : '');
   }
 
   /** Zitat-Editor (runde 51): Art (Freitext/Bild), Inhalt und Quelle in
@@ -3000,19 +3036,34 @@
       if (draft.imgref === rid) opt.selected = true;
       imgSel.appendChild(opt);
     });
+    /* Runde 56: Vererbung aus dem Bildverweis - Quelle (Dokument-Fall) bzw.
+       Autor/Jahr/Titel (eigener Fall) werden uebernommen und bei jedem
+       Bildwechsel neu angezogen; gemerkte geerbte Werte werden dabei frei-
+       gegeben, von Hand gesetzte Angaben bleiben erhalten. */
+    let inh = { src: null, page: null, authors: null, year: null, title: null };
+    const inheritFromImgref = function () {
+      const ir = draft.imgref && state.project.imgrefs ? state.project.imgrefs[draft.imgref] : null;
+      if (inh.src !== null && draft.src === inh.src) draft.src = '';
+      if (inh.page !== null && (draft.page || '') === inh.page) draft.page = '';
+      if (inh.authors !== null && (draft.authors || '') === inh.authors) draft.authors = '';
+      if (inh.year !== null && (draft.year || '') === inh.year) draft.year = '';
+      if (inh.title !== null && (draft.title || '') === inh.title) draft.title = '';
+      inh = { src: null, page: null, authors: null, year: null, title: null };
+      if (!ir) return;
+      if (ir.kind === 'doc' && ir.src && !draft.src) {
+        draft.src = ir.src;
+        inh.src = ir.src;
+        if (ir.page) { draft.page = String(ir.page); inh.page = draft.page; }
+      } else if (!(ir.kind === 'doc' && ir.src) && !draft.authors && !draft.title) {
+        draft.authors = ir.authors || '';
+        draft.year = ir.year || '';
+        draft.title = ir.title || '';
+        inh.authors = draft.authors; inh.year = draft.year; inh.title = draft.title;
+      }
+    };
     imgSel.addEventListener('change', function () {
       draft.imgref = imgSel.value || null;
-      const ir = draft.imgref && state.project.imgrefs ? state.project.imgrefs[draft.imgref] : null;
-      if (ir) {
-        if (ir.kind === 'doc' && !draft.src) {
-          draft.src = ir.src || '';
-          draft.page = ir.page ? String(ir.page) : (draft.page || '');
-        } else if (!draft.authors && !draft.title) {
-          draft.authors = ir.authors || '';
-          draft.year = ir.year || '';
-          draft.title = ir.title || '';
-        }
-      }
+      inheritFromImgref();
       draw2();
     });
     imgBox.appendChild(imgSel);
@@ -3076,6 +3127,12 @@
       imgBox.hidden = draft.kind !== 'image';
       textBox.hidden = draft.kind !== 'text';
       own.hidden = !!draft.src;
+      /* Runde 56: Felder mit den (geerbten) Angaben synchron halten. */
+      srcSel.value = draft.src || '';
+      pageIn.value = draft.page || '';
+      aIn.value = draft.authors || '';
+      yIn.value = draft.year || '';
+      tiIn.value = draft.title || '';
       drawPrevQ();
     };
     kindSel.addEventListener('change', draw2);
