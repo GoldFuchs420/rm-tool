@@ -97,6 +97,26 @@
     dlg.appendChild(mk('h3', 'lit-hero-head', o.title || t('crop_title')));
     if (o.hint) dlg.appendChild(mk('p', 'lit-hint', o.hint));
 
+    /* Runde 54: optionale Tabs Bearbeiten/Vorschau - o.previewBuild(box,
+       crop) baut die Vorschau frisch bei jedem Tab-Wechsel. */
+    const editWrap = mk('div', 'lit-tabedit');
+    const prevWrap = mk('div', 'lit-tabprev');
+    prevWrap.hidden = true;
+    if (typeof o.previewBuild === 'function') {
+      const tbar = mk('div', 'lit-bar lit-edittabs');
+      const bE = mk('button', 'lit-btn lit-btn--sm lit-tab--active', t('tab_edit') || 'Bearbeiten');
+      const bP = mk('button', 'lit-btn lit-btn--sm', t('tab_preview') || 'Vorschau');
+      bE.type = 'button';
+      bP.type = 'button';
+      bE.addEventListener('click', function () { prevWrap.hidden = true; editWrap.hidden = false; bE.classList.add('lit-tab--active'); bP.classList.remove('lit-tab--active'); });
+      bP.addEventListener('click', function () { editWrap.hidden = true; prevWrap.hidden = false; bP.classList.add('lit-tab--active'); bE.classList.remove('lit-tab--active'); try { o.previewBuild(prevWrap, crop); } catch (e) { /* still */ } });
+      tbar.appendChild(bE);
+      tbar.appendChild(bP);
+      dlg.appendChild(tbar);
+    }
+    dlg.appendChild(editWrap);
+    dlg.appendChild(prevWrap);
+
     /* Quell-Canvas 1:1 uebernehmen (Rotation steckt bereits darin). */
     const base = document.createElement('canvas');
     base.width = o.src.width; base.height = o.src.height;
@@ -111,7 +131,7 @@
       rect.appendChild(hd);
     });
     stage.appendChild(rect);
-    dlg.appendChild(stage);
+    editWrap.appendChild(stage);
 
     let scope = (o.scope && o.scope.value === 'page') ? 'page' : 'all';
     let crop = o.crop
@@ -141,7 +161,7 @@
       });
       scopeSel.addEventListener('change', function () { scope = scopeSel.value; });
       tools.appendChild(scopeSel);
-      dlg.appendChild(tools);
+      editWrap.appendChild(tools);
     }
 
     /* Zeiger: Rahmen verschieben oder an Ecken/Kanten ziehen */
@@ -181,7 +201,7 @@
     if (typeof o.buildFields === 'function') {
       const host = mk('div', 'lit-imgfields');
       o.buildFields(host);
-      dlg.appendChild(host);
+      editWrap.appendChild(host);
     }
 
     /* Runde 46: nur Abbrechen und Uebernehmen. */
@@ -200,7 +220,7 @@
       o.onDone(res);
     });
     bar.appendChild(cancel); bar.appendChild(apply);
-    dlg.appendChild(bar);
+    editWrap.appendChild(bar);
 
     if (!dlg._litBackdrop) {
       dlg._litBackdrop = true;

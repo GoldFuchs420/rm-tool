@@ -1957,6 +1957,21 @@
     saveProject(); render();
   }
 
+  /* ------------------- Editor-Tabs (runde 54) ------------------- */
+
+  /** Tab-Leiste fuer Editoren (runde 54): Bearbeiten/Vorschau umschalten.
+   *  onPrev wird beim Wechsel auf Vorschau aufgerufen (Inhalt frisch bauen). */
+  function litEditorTabs(dlg, editBox, prevBox, onPrev) {
+    const bar = el('div', { class: 'lit-bar lit-edittabs' });
+    const bE = el('button', { class: 'lit-btn lit-btn--sm lit-tab--active', html: ico('edit') + '<span class="lit-btn-lbl">' + t('tab_edit') + '</span>' });
+    const bP = el('button', { class: 'lit-btn lit-btn--sm', html: ico('eye') + '<span class="lit-btn-lbl">' + t('tab_preview') + '</span>' });
+    bE.addEventListener('click', function () { prevBox.hidden = true; editBox.hidden = false; bE.classList.add('lit-tab--active'); bP.classList.remove('lit-tab--active'); });
+    bP.addEventListener('click', function () { editBox.hidden = true; prevBox.hidden = false; bP.classList.add('lit-tab--active'); bE.classList.remove('lit-tab--active'); if (onPrev) onPrev(); });
+    bar.appendChild(bE);
+    bar.appendChild(bP);
+    dlg.appendChild(bar);
+  }
+
   /* ------------------- PDF-Editor (runde 50) ------------------- */
 
   /** PDF-Editor: alles, was die DARSTELLUNG eines Dokuments im Projekt
@@ -1981,6 +1996,34 @@
       const meta = state.project.documents[it.ref] || {};
       dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('pdf_editor_title') }));
       dlg.appendChild(el('p', { class: 'lit-hint', text: meta.label || it.ref || '' }));
+      /* Runde 54: Tabs - Bearbeiten (Felder/Aktionen) vs. Vorschau
+         (Ergebnis, wie es ins Projekt kommt). */
+      const editBoxP = el('div', { class: 'lit-tabedit' });
+      const prevBoxP = el('div', { class: 'lit-tabprev' });
+      prevBoxP.hidden = true;
+      dlg.appendChild(editBoxP);
+      dlg.appendChild(prevBoxP);
+      var drawPrevP = function () {
+        clear(prevBoxP);
+        const fromP = Math.max(1, Math.floor(Number(it.page_from)) || 1);
+        const toP = Math.min(r.n, Math.max(fromP, Math.floor(Number(it.page_to)) || r.n));
+        let chainP = Promise.resolve();
+        for (let pp = fromP; pp <= toP; pp++) {
+          chainP = chainP.then(function () {
+            if (!dlg.isConnected) return null;
+            return window.RMX.pdfview.pageCanvas(r.blob, pp, 120);
+          }).then(function (cvP) {
+            if (!cvP || !dlg.isConnected) return;
+            const effP = window.RMXLitCrop.effective(it, pp);
+            const shownP = window.RMXLitCrop.applyCrop(cvP, effP.crop, effP.rotate, '#fff');
+            shownP.style.maxWidth = '100%';
+            shownP.style.maxHeight = '320px';
+            prevBoxP.appendChild(shownP);
+            prevBoxP.appendChild(el('span', { class: 'lit-pdfpage-num', text: t('imgref_page_q') + ' ' + pp }));
+          });
+        }
+      };
+      litEditorTabs(dlg, editBoxP, prevBoxP, function () { drawPrevP(); });
 
       /* Seitenbereich (leer = ganzes Dokument). */
       const rangeBar = el('div', { class: 'lit-bar' });
@@ -2004,12 +2047,12 @@
       rangeBar.appendChild(fromInp);
       rangeBar.appendChild(el('span', { class: 'lit-pagefields-dash', text: '\u2013', 'aria-hidden': 'true' }));
       rangeBar.appendChild(toInp);
-      dlg.appendChild(rangeBar);
+      editBoxP.appendChild(rangeBar);
 
       /* Miniaturansichten: jede Seite mit Drehen, Zuschneiden, Zurueck-
          setzen und Uebernahme als Bildverweis. */
       const rows = el('div', { class: 'lit-pdfrows' });
-      dlg.appendChild(rows);
+      editBoxP.appendChild(rows);
       const from = Math.max(1, Math.floor(Number(it.page_from)) || 1);
       const to = Math.min(r.n, Math.max(from, Math.floor(Number(it.page_to)) || r.n));
       let chain = Promise.resolve();
@@ -2091,7 +2134,7 @@
         tail.appendChild(wD.row);
         tail.appendChild(hD.row);
       }
-      dlg.appendChild(tail);
+      editBoxP.appendChild(tail);
 
       const doneBar = el('div', { class: 'lit-bar' });
       doneBar.appendChild(el('button', { class: 'lit-btn', text: t('crop_done'), onclick: function () { dlg.close(); saveProject(); render(); } }));
@@ -2573,6 +2616,17 @@
       window.RMXLitCrop.open({
         src: cv, title: t('imgref_editor'), hint: '',
         crop: draft.crop || null,
+        /* Runde 54: Vorschau-Tab im Ausschneiden-Editor. */
+        previewBuild: function (boxP, cropP) {
+          clear(boxP);
+          const cvP2 = window.RMXLitCrop.applyCrop(cv, cropP || null, 0, null);
+          cvP2.style.maxWidth = '100%';
+          cvP2.style.maxHeight = '320px';
+          boxP.appendChild(cvP2);
+          if (draft.title) boxP.appendChild(el('div', { class: 'lit-imgtitle', text: draft.title }));
+          if (draft.caption) boxP.appendChild(el('p', { class: 'lit-hint', text: draft.caption }));
+          boxP.appendChild(el('p', { class: 'lit-citeview-c', text: imgrefLabel({ kind: draft.kind === 'doc' ? 'doc' : 'own', src: draft.src, page: draft.page, authors: draft.authors, year: draft.year, title: draft.title }) }));
+        },
         t: function (k) { return t(k); },
         buildFields: function (host) {
           const tIn = el('input', { class: 'lit-input', value: draft.title || '', placeholder: t('img_title'), 'aria-label': t('img_title') });
@@ -2833,13 +2887,20 @@
     dlg.className = 'lit-dialog';
     clear(dlg);
     dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('quote_editor_title') }));
+    /* Runde 54: Tabs - Bearbeiten vs. Vorschau des Zitatverweises. */
+    const editBoxQ = el('div', { class: 'lit-tabedit' });
+    const prevBoxQ = el('div', { class: 'lit-tabprev' });
+    prevBoxQ.hidden = true;
+    dlg.appendChild(editBoxQ);
+    dlg.appendChild(prevBoxQ);
+    litEditorTabs(dlg, editBoxQ, prevBoxQ, function () { drawPrevQ(); });
     const kindSel = el('select', { class: 'lit-input', 'aria-label': t('quote_kind'), title: t('quote_kind') });
     [['text', 'quote_kind_text'], ['image', 'quote_kind_image']].forEach(function (pair) {
       const op = el('option', { value: pair[0], text: t(pair[1]) });
       if (draft.kind === pair[0]) op.selected = true;
       kindSel.appendChild(op);
     });
-    dlg.appendChild(kindSel);
+    editBoxQ.appendChild(kindSel);
     /* Bild-Fall: Bildverweis waehlen, Quelle daraus uebernehmen. */
     const imgBox = el('div', {});
     const imgSel = el('select', { class: 'lit-input', 'aria-label': t('quote_pick_imgref'), title: t('quote_pick_imgref') });
@@ -2865,16 +2926,16 @@
       draw2();
     });
     imgBox.appendChild(imgSel);
-    dlg.appendChild(imgBox);
+    editBoxQ.appendChild(imgBox);
     /* Text-Fall: Freitext-Zitat. */
     const textBox = el('div', {});
     const tIn = el('textarea', { class: 'lit-input lit-input--area', rows: '4', placeholder: t('quote_ph'), 'aria-label': t('quote_ph') });
     tIn.value = draft.text || '';
     tIn.addEventListener('input', function () { draft.text = tIn.value; });
     textBox.appendChild(tIn);
-    dlg.appendChild(textBox);
+    editBoxQ.appendChild(textBox);
     /* Quelle: aus der Literaturliste oder eigene Angaben. */
-    dlg.appendChild(el('p', { class: 'lit-hint', text: t('quote_src_hint') }));
+    editBoxQ.appendChild(el('p', { class: 'lit-hint', text: t('quote_src_hint') }));
     const p = state.project;
     const srcSel = el('select', { class: 'lit-input', 'aria-label': t('quote_src_from_list'), title: t('quote_src_from_list') });
     srcSel.appendChild(el('option', { value: '', text: t('quote_src_manual') }));
@@ -2886,10 +2947,10 @@
       srcSel.appendChild(op);
     });
     srcSel.addEventListener('change', function () { draft.src = srcSel.value; draw2(); });
-    dlg.appendChild(srcSel);
+    editBoxQ.appendChild(srcSel);
     const pageIn = el('input', { class: 'lit-input lit-input--sm', placeholder: t('page_ref_ph'), value: draft.page || '', 'aria-label': t('page_ref_ph') });
     pageIn.addEventListener('input', function () { draft.page = pageIn.value; });
-    dlg.appendChild(pageIn);
+    editBoxQ.appendChild(pageIn);
     const own = el('div', {});
     const aIn = el('input', { class: 'lit-input', value: draft.authors || '', placeholder: t('src_authors'), 'aria-label': t('src_authors') });
     aIn.addEventListener('input', function () { draft.authors = aIn.value; });
@@ -2900,12 +2961,32 @@
     own.appendChild(aIn);
     own.appendChild(yIn);
     own.appendChild(tiIn);
-    dlg.appendChild(own);
+    editBoxQ.appendChild(own);
+    var drawPrevQ = function () {
+      if (prevBoxQ.hidden) return;
+      clear(prevBoxQ);
+      if (draft.kind === 'image') {
+        const irQ = draft.imgref && state.project.imgrefs ? state.project.imgrefs[draft.imgref] : null;
+        if (irQ && irQ.data) {
+          window.RMXLitCrop.applyCropFromUrl(irQ.data, irQ.crop || null, Number(irQ.rotate) || 0, null).then(function (cvQ2) {
+            cvQ2.style.maxWidth = '100%';
+            cvQ2.style.maxHeight = '320px';
+            prevBoxQ.appendChild(cvQ2);
+          }).catch(function () { /* still */ });
+        } else {
+          prevBoxQ.appendChild(el('p', { class: 'lit-hint', text: t('quote_ref_none') }));
+        }
+      } else {
+        prevBoxQ.appendChild(el('p', { class: 'lit-citeview-q', text: '\u201E' + (draft.text || '') + '\u201C' }));
+      }
+      prevBoxQ.appendChild(el('p', { class: 'lit-citeview-c', text: quoteCiteLine(draft) }));
+    };
     var draw2 = function () {
       draft.kind = kindSel.value;
       imgBox.hidden = draft.kind !== 'image';
       textBox.hidden = draft.kind !== 'text';
       own.hidden = !!draft.src;
+      drawPrevQ();
     };
     kindSel.addEventListener('change', draw2);
     const doneBar = el('div', { class: 'lit-bar' });
