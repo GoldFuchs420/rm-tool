@@ -31,3 +31,45 @@ body:not(.hints-on) .lit-addbar { gap: 4px; }
   .lit-hero { padding: 18px 14px; }
   .lit-item { padding: 10px 2px; }
 }
+
+/* ---------- Runde 58 ---------- */
+
+/* Runde Icon-Buttons (Pfeile, Plus, Papierkorb): Kreise - auch im
+   Icons-only-Modus und auf Mobil (die min-height der Basis greift nicht). */
+.lit-btn.lit-btn--round {
+  width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+}
+body:not(.hints-on) .lit-btn.lit-btn--round { padding: 0; }
+.lit-btn.lit-btn--round:disabled { opacity: .35; }
+.lit-btn.lit-btn--round:disabled:hover { background: transparent; }
+.lit-btn.lit-btn--round.lit-btn--danger:hover { background: rgba(180, 30, 30, .12); }
+
+/* Plus-Expander als Trennlinie: im Ruhezustand nur die Haarlinie mit
+   kleinem Plus-Knopf; Beruehren oder Oeffnen faerbt braun und klapt die
+   Button-Leiste aus (Maus: schon beim Ueberfahren, Touch: per Tipp). */
+details.lit-dd--line { display: block; position: relative; flex: 1 1 auto; margin: 2px 0 4px; }
+details.lit-dd--line > summary {
+  display: flex; align-items: center; justify-content: center;
+  height: 20px; padding: 0; border: none; background: none; border-radius: 0;
+}
+details.lit-dd--line[open] > summary { background: none; }
+body:not(.hints-on) details.lit-dd--line > summary { padding: 0; }
+details.lit-dd--line > summary > * { display: none; }
+details.lit-dd--line > summary::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%;
+  border-top: 1px solid rgba(0, 0, 0, .18);
+}
+details.lit-dd--line > summary::after {
+  content: '+'; width: 18px; height: 18px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font: inherit; font-size: 14px; line-height: 1;
+  color: rgba(0, 0, 0, .5); background: #fff; border: 1px solid rgba(0, 0, 0, .18);
+}
+details.lit-dd--line:hover > summary::after,
+details.lit-dd--line[open] > summary::after {
+  background: #8a5a00; border-color: #6f4800; color: #fff;
+}
+details.lit-dd--line:hover > summary::before,
+details.lit-dd--line[open] > summary::before { border-top-color: #8a5a00; }
+details.lit-dd--line .lit-dd-box { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 240px; }

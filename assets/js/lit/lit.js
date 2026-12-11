@@ -1705,8 +1705,12 @@
       };
       /* Runde 53: Dropdown-Expander statt Button-Reihe; Bild aus den
          Bildverweisen, Upload nur beim manuellen Anlegen von Verweisen. */
-      const ddN = el('details', { class: 'lit-dd' });
+      /* Runde 58: als Trennlinie - im Ruhezustand nur die Haarlinie mit
+         kleinem Plus; Beruehren/Oeffnen klappt die Button-Leiste aus. */
+      const ddN = el('details', { class: 'lit-dd lit-dd--line' });
       ddN.appendChild(el('summary', { class: 'lit-btn lit-btn--sm', title: t('dd_add'), 'aria-label': t('dd_add'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('dd_add') + '</span>' }));
+      ddN.addEventListener('mouseenter', function () { ddN.open = true; });
+      ddN.addEventListener('mouseleave', function () { ddN.open = false; });
       const ddNBox = el('span', { class: 'lit-dd-box' });
       const ddNBtn = function (titleKey, iconName, fn) {
         ddNBox.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t(titleKey), 'aria-label': t(titleKey), html: ico(iconName) + '<span class="lit-btn-lbl">' + t(titleKey) + '</span>', onclick: function () { ddN.open = false; fn(); } }));
@@ -1739,7 +1743,7 @@
       wrap.classList.add(st === 'missing' ? 'lit-item--missing' : st === 'moved' ? 'lit-item--moved' : 'lit-item--ok');
       /* Inline-Vorschau (runde 29/32): nur die gewaehlten Seiten des
          Dokuments, wie die PDF-Vorschau im Dateimanager. */
-      const prev = el('div', { class: 'lit-docprev' });
+      const prev = el('div', { class: 'lit-docprev lit-gallery' });
       prev.appendChild(el('span', { class: 'rmx-spinner' }));
       wrap.appendChild(prev);
       renderDocPreview(prev, it);
@@ -2290,52 +2294,44 @@
   function renderDocPreview(host, it) {
     const uuid = it && it.ref;
     if (!uuid || !window.RMX || !window.RMX.api) { host.innerHTML = ''; return; }
-    /* Runde 42/43: mit Ausschnitt oder Drehung werden ALLE Seiten des
-       Bereichs gerastert, zugeschnitten und gedreht gezeigt - so zeigt
-       die Vorschau dasselbe wie der Export. */
-    if ((it.crop || (Number(it.rotate) || 0) || (it.pages && Object.keys(it.pages).length)) && window.RMXLitCrop) {
-      loadPdfview().then(function () {
-        if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
-        return docPreviewBlobs[uuid];
-      }).then(function (blob) {
-        return window.RMX.load.pdfLib().then(function () { return blob.arrayBuffer(); })
-          .then(function (ab) { return PDFLib.PDFDocument.load(ab); })
-          .then(function (inner) { return { blob: blob, n: inner.getPageCount() }; });
-      }).then(function (r) {
-        if (!host.isConnected) return;
-        host.innerHTML = '';
-        const from = Math.max(1, Math.floor(Number(it.page_from)) || 1);
-        const to = Math.min(r.n, Math.max(from, Math.floor(Number(it.page_to)) || r.n));
-        let chain = Promise.resolve();
-        for (let pi = from; pi <= to; pi++) {
-          chain = chain.then(function () {
-            if (!host.isConnected) return null;
-            return window.RMX.pdfview.pageCanvas(r.blob, pi, 120);
-          }).then(function (cv) {
-            if (!cv || !host.isConnected) return;
-            cv.className = 'lit-cropview';
-            /* Runde 44: pro Seite wirksame Werte (Ueberschreibung oder Item). */
-            const eff = window.RMXLitCrop.effective(it, pi);
-            host.appendChild(window.RMXLitCrop.applyCrop(cv, eff.crop, eff.rotate, '#fff'));
-          });
-        }
-        return chain;
-      }).catch(function () { if (host.isConnected) host.innerHTML = ''; });
-      return;
-    }
+    /* Runde 58: Seiten immer als Bildergalerie - bis zu drei nebeneinander,
+       zentriert, horizontal scrollbar, sobald der Container zu schmal ist.
+       PDF-Seiten werden einfach als Bilder gerastert; Zuschnitt/Drehung
+       gelten pro Seite wie im Export (wirksame Werte, Runde 44). */
     loadPdfview().then(function () {
       if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
       return docPreviewBlobs[uuid];
     }).then(function (blob) {
-      if (!host.isConnected) return null;
+      return window.RMX.load.pdfLib().then(function () { return blob.arrayBuffer(); })
+        .then(function (ab) { return PDFLib.PDFDocument.load(ab); })
+        .then(function (inner) { return { blob: blob, n: inner.getPageCount() }; });
+    }).then(function (r) {
+      if (!host.isConnected) return;
       host.innerHTML = '';
-      /* Seitenbereich (runde 32): nur die gewaehlten Seiten rendern. */
-      return window.RMX.pdfview.show(host, blob, { from: it.page_from, to: it.page_to });
-    }).then(function (view) {
-      if (view) docPreviewViews[uuid] = view;
-    }).catch(function () {
-      if (host.isConnected) host.innerHTML = '';   /* offline/fehlt: still */
-    });
+      const from = Math.max(1, Math.floor(Number(it.page_from)) || 1);
+      const to = Math.min(r.n, Math.max(from, Math.floor(Number(it.page_to)) || r.n));
+      let chain = Promise.resolve();
+      for (let pi = from; pi <= to; pi++) {
+        chain = chain.then(function () {
+          if (!host.isConnected) return null;
+          return window.RMX.pdfview.pageCanvas(r.blob, pi, 120);
+        }).then(function (cv) {
+          if (!cv || !host.isConnected) return;
+          const cell = el('div', { class: 'lit-gallery-cell' });
+          const eff = window.RMXLitCrop && typeof window.RMXLitCrop.effective === 'function'
+            ? window.RMXLitCrop.effective(it, pi)
+            : { crop: it.crop || null, rotate: Number(it.rotate) || 0 };
+          let shown = cv;
+          if (window.RMXLitCrop && (eff.crop || (Number(eff.rotate) || 0))) {
+            shown = window.RMXLitCrop.applyCrop(cv, eff.crop, eff.rotate, '#fff');
+          }
+          shown.className = 'lit-gallery-img';
+          cell.appendChild(shown);
+          host.appendChild(cell);
+        });
+      }
+      return chain;
+    }).catch(function () { if (host.isConnected) host.innerHTML = ''; });
   }
 
   function appendItemButtons(wrap, node, it, index) {
@@ -2347,7 +2343,7 @@
       const up = dir < 0;
       const atEdge = up ? index <= 0 : index >= node.items.length - 1;
       const b = el('button', {
-        class: 'lit-btn lit-btn--sm lit-btn--ico', html: ico(up ? 'up' : 'down'),
+        class: 'lit-btn lit-btn--sm lit-btn--ico lit-btn--round', html: ico(up ? 'up' : 'down'),
         title: t(up ? 'item_move_up' : 'item_move_down'), 'aria-label': t(up ? 'item_move_up' : 'item_move_down'),
         onclick: function () {
           /* Runde 55: Index erst beim Klick aus der DOM-Anordnung lesen. */
@@ -2376,7 +2372,7 @@
       });
     }
     const dd = el('details', { class: 'lit-dd' });
-    dd.appendChild(el('summary', { class: 'lit-btn lit-btn--sm', title: t('dd_add'), 'aria-label': t('dd_add'), html: ico('plus') }));
+    dd.appendChild(el('summary', { class: 'lit-btn lit-btn--sm lit-btn--round', title: t('dd_add'), 'aria-label': t('dd_add'), html: ico('plus') }));
     const ddBox = el('span', { class: 'lit-dd-box' });
     const ddBtn = function (titleKey, iconName, fn) {
       ddBox.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t(titleKey), 'aria-label': t(titleKey), html: ico(iconName) + '<span class="lit-btn-lbl">' + t(titleKey) + '</span>', onclick: function () { dd.open = false; fn(); } }));
@@ -2392,7 +2388,7 @@
     dd.appendChild(ddBox);
     actions.appendChild(dd);
     actions.appendChild(el('button', {
-      class: 'lit-btn lit-btn--sm lit-btn--danger', title: t('item_delete'), text: '\u00D7',
+      class: 'lit-btn lit-btn--sm lit-btn--ico lit-btn--danger lit-btn--round', title: t('item_delete'), 'aria-label': t('item_delete'), html: ico('trash'),
       onclick: function () {
         if (!window.confirm(t('confirm_delete'))) return;
         recordAndRender('remove_item', { node_id: node.id, item_id: it.id, order: domItemIndex(wrap) });
