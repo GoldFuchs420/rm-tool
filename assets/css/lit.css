@@ -633,3 +633,33 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
   background: #fff; border: 1px solid rgba(0, 0, 0, .15); border-radius: 4px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, .08);
 }
+
+/* ---------- Runde 59: Elementkoepfe, Rahmen, kompakte Abstaende ---------- */
+
+/* Kapitel: Rahmen wie bisher, aber ohne Aussenabstand und Polster -
+   die Verschachtelung zeigt sich ueber die ineinanderliegenden Rahmen. */
+.lit-node {
+  border: 1px solid rgba(154, 106, 0, .35); border-radius: 8px;
+  margin: 0; padding: 0;
+}
+.lit-node--level-1, .lit-node--level-2, .lit-node--level-3, .lit-node--level-4 { margin-left: 0; }
+.lit-node-head { margin: 0; padding: 3px 5px; gap: 4px; }
+.lit-node-head .lit-node-title, .lit-node-head .lit-input--inline { flex: 1 1 auto; }
+
+/* Elemente: Kopfzeile, Inhalt in Vorschau-Optik, Trennung per
+   border-bottom, kompakte Abstaende (2px Aussen, 5px oben/unten,
+   2px links/rechts). */
+.lit-item {
+  margin: 2px 0; padding: 5px 2px; cursor: default;
+  border-bottom: 1px solid rgba(0, 0, 0, .12);
+}
+.lit-items > .lit-item + .lit-item { border-top: none; }
+.lit-item--subchapter { margin: 2px 0; padding: 0; border-bottom: none; }
+.lit-item-head { display: flex; gap: 4px; align-items: center; }
+.lit-item-head .lit-btn--round { flex: none; }
+.lit-item-head-title { flex: 1 1 auto; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; opacity: .85; }
+
+/* Bild-Editor: Breite und Buendigkeit ueber die volle Breite. */
+.lit-input--full { width: 100%; box-sizing: border-box; }
+.lit-imgfields-row { display: flex; gap: 8px; align-items: center; }
+.lit-imgfields-row .lit-slider { flex: 1 1 auto; width: auto; }

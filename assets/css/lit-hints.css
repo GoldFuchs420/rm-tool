@@ -73,3 +73,10 @@ details.lit-dd--line[open] > summary::after {
 details.lit-dd--line:hover > summary::before,
 details.lit-dd--line[open] > summary::before { border-top-color: #8a5a00; }
 details.lit-dd--line .lit-dd-box { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 240px; }
+
+/* ---------- Runde 59 ---------- */
+
+/* Trennlinien-Plus: so hoch wie die runden Buttons (30px), Plus-Kreis
+   20px - die Linie liegt visuell in der Reihe der Kopfzeilen. */
+details.lit-dd--line > summary { height: 30px; }
+details.lit-dd--line > summary::after { width: 20px; height: 20px; font-size: 15px; }
