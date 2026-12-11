@@ -45,6 +45,26 @@
     return (ir.authors ? ir.authors + ' ' : '') + (ir.year ? '(' + ir.year + ') ' : '') + (ir.title || '');
   }
 
+  /** Quellzeile eines Zitatverweises (runde 51): Literaturquelle ueber
+   *  F.inText, eigener Fall aus den gepflegten Angaben. */
+  function quoteRefText(qr, byId, profile) {
+    if (!qr) return '';
+    if (qr.src) {
+      const s = byId ? byId[qr.src] : null;
+      if (s) return R.format.inText(s, profile, qr.page || '');
+    }
+    let txt = (qr.authors ? qr.authors + ' ' : '') + (qr.year ? '(' + qr.year + ') ' : '') + (qr.title || '');
+    if (qr.page) {
+      let pageTxt = 'S.';
+      try {
+        const ps = window.RMXLitT.t('imgref_page_short', null, (profile && profile.language) || null);
+        if (ps && ps !== 'imgref_page_short') pageTxt = ps;
+      } catch (e) { /* Fallback oben */ }
+      txt += ', ' + pageTxt + ' ' + qr.page;
+    }
+    return txt;
+  }
+
   function collectBlocks(project, sourcesById, profile, opts) {
     const o = opts || {};
     const F = R.format;
@@ -92,6 +112,25 @@
           source: srcText
         });
       } else if (it.type === 'citation') {
+        /* Runde 51: Zitatverweis - Textzitat oder Bild aus der eigenen
+           Zitatliste; ohne Verweis faellt das Item auf Freitext zurueck. */
+        const qr = it.quoteref && project.quoterefs ? project.quoterefs[it.quoteref] : null;
+        if (qr && qr.kind === 'image') {
+          const irQ = qr.imgref && project.imgrefs ? project.imgrefs[qr.imgref] : null;
+          if (irQ && irQ.data) {
+            blocks.body.push({
+              kind: 'image', data: irQ.data,
+              item: { crop: irQ.crop || null, rotate: Number(irQ.rotate) || 0 },
+              caption: qr.title || '',
+              source: quoteRefText(qr, byId, profile)
+            });
+          }
+          return;
+        }
+        if (qr) {
+          blocks.body.push({ kind: 'quote', text: qr.text || '', item: it, cite: quoteRefText(qr, byId, profile) });
+          return;
+        }
         const source = sourcesById[it.source_id];
         if (!source) {
           blocks.errors.push({ kind: 'source_missing', source_id: it.source_id });
@@ -612,6 +651,33 @@
       usedRefs.sort(function (a, b2) { return imgRefText(a, byId, project.language).localeCompare(imgRefText(b2, byId, project.language)); });
       usedRefs.forEach(function (ir2) {
         drawLines(wrap(imgRefText(ir2, byId, project.language), serif, BODY - 0.5, PAGE_W - MARGIN * 2), serif, BODY - 0.5, MARGIN, 12);
+        y -= 3;
+      });
+    }
+
+    /* Runde 51: Zitatverweise - verwendete Eintraege als eigene Liste
+       hinter den Bildverweisen (dieselben Regeln). */
+    const usedQuotes = [];
+    const qSeen = {};
+    R.project.walkItems(project, function (it3) {
+      if (it3.type !== 'citation' || !it3.quoteref) return;
+      const qr3 = (project.quoterefs || {})[it3.quoteref];
+      if (!qr3 || qSeen[qr3.id]) return;
+      qSeen[qr3.id] = true;
+      usedQuotes.push(qr3);
+    });
+    if (usedQuotes.length) {
+      newPage();
+      let qTitle = 'Zitate';
+      try {
+        const rvQ = window.RMXLitT.t('quote_refs_title', null, project.language);
+        if (rvQ && rvQ !== 'quote_refs_title') qTitle = rvQ;
+      } catch (errQ) { /* Fallback oben */ }
+      drawLines([qTitle], serifBold, 16, MARGIN, 0);
+      y -= 10;
+      usedQuotes.sort(function (a3, b3) { return quoteRefText(a3, byId, profile).localeCompare(quoteRefText(b3, byId, profile)); });
+      usedQuotes.forEach(function (qr3) {
+        drawLines(wrap(quoteRefText(qr3, byId, profile), serif, BODY - 0.5, PAGE_W - MARGIN * 2), serif, BODY - 0.5, MARGIN, 12);
         y -= 3;
       });
     }

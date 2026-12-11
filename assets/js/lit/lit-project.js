@@ -287,6 +287,9 @@
     const used = [];
     walkItems(project, function (it) {
       if (it.type === 'citation' && it.source_id && used.indexOf(it.source_id) < 0) used.push(it.source_id);
+      /* Runde 51: Zitatverweise - deren Quelle zaehlt ebenfalls als zitiert. */
+      const qr = it.type === 'citation' && it.quoteref && project.quoterefs ? project.quoterefs[it.quoteref] : null;
+      if (qr && qr.src && used.indexOf(qr.src) < 0) used.push(qr.src);
     });
     return used;
   }
