@@ -15,7 +15,7 @@
   'use strict';
   const R = (window.RMXLit = window.RMXLit || {});
   const S = R.store, F = R.format, DT = R.detect, ST = R.styles,
-    PR = R.project, HI = R.history, CK = R.check, EX = R.export;
+    PR = R.project, HI = R.history, CK = R.check, EX = R.export, VH = R.versions;
   const LT = window.RMXLitT;
   const t = function (key, vars, langOverride) { return LT.t(key, vars, langOverride); };
   /** Hinweis: erscheint nur, wenn der Hinweis-Schalter aktiv ist (Abschnitt 16). */
@@ -323,6 +323,9 @@
   async function saveProject() {
     try {
       await S.writeFile(S.projectPath(state.project.id), state.project);
+      /* Runde 52: jede gespeicherte Aenderung wird zur Version (v1, v2, ...),
+         sofern sich der Inhalt gegenueber der letzten Version geaendert hat. */
+      if (VH && typeof VH.capture === 'function') await VH.capture(state.project);
     } catch (e) {
       /* Projekte tragen eingebettete Bilder; bei vollem Storage-Kontingent
          (Resource::kQuotaBytes) wenigstens eine Klartext-Meldung (runde 28). */
@@ -1141,6 +1144,8 @@
       body.appendChild(renderImgRefs());
       /* Runde 51: Zitatverweise-Container in der Bearbeitung. */
       body.appendChild(renderQuoteRefs());
+      /* Runde 52: Versionshistorie in der Bearbeitung. */
+      body.appendChild(renderVersions());
     }
   }
 
@@ -1372,6 +1377,13 @@
     grid.appendChild(visWrap);
 
     grid.appendChild(styleSelect());
+    /* Runde 52: Versionslimit pro Projekt (0 = unbegrenzt). */
+    const vlWrap = el('label', { class: 'lit-field' });
+    vlWrap.appendChild(el('span', { class: 'lit-field-label', text: t('version_limit') }));
+    const vlInp = el('input', { class: 'lit-input', type: 'number', min: '0', step: '1', value: String(Math.max(0, Number(p.version_limit) || 0)) });
+    vlInp.addEventListener('change', function () { p.version_limit = Math.max(0, parseInt(vlInp.value, 10) || 0); saveProject(); });
+    vlWrap.appendChild(vlInp);
+    grid.appendChild(vlWrap);
     box.appendChild(grid);
 
     /* Titelseite (14) */
@@ -2905,6 +2917,86 @@
       page.appendChild(el('p', { class: 'lit-bib-row', text: quoteRefLabel(qr) }));
     });
     return page;
+  }
+
+  /* ------------------------- Versionen (runde 52) ------------------------- */
+
+  /** Versionsliste laden (Metadaten: Zaehler + Eintraege). */
+  async function versionsMeta() {
+    const p = state.project;
+    return VH && typeof VH.list === 'function' ? VH.list(p.id) : { seq: 0, list: [] };
+  }
+
+  function versionTs(ts) {
+    return String(ts || '').slice(0, 16).replace('T', ' ');
+  }
+
+  /** Alte Version wiederherstellen: Inhalt ersetzen, speichern; die
+   *  naechste Aenderung wird als neue Version (Zaehler laeuft weiter)
+   *  abgelegt - nichts geht verloren. */
+  async function restoreVersion(v) {
+    const p = state.project;
+    if (!window.confirm(t('version_restore_warn', { n: v }))) return;
+    const snap = VH && typeof VH.readSnapshot === 'function' ? await VH.readSnapshot(p.id, v) : null;
+    if (!snap) { toast(t('version_none_short')); return; }
+    state.project = snap;
+    state.profile = profileOf(state.project);
+    await saveProject();
+    runChecks();
+    render();
+    toast(t('version_restored', { n: v }));
+  }
+
+  /** Eine Version zurueck: die vorherige Version wiederherstellen. */
+  async function backOneVersion() {
+    const meta = await versionsMeta();
+    if (meta.list.length < 2) { toast(t('version_none')); return; }
+    await restoreVersion(meta.list[meta.list.length - 2].v);
+  }
+
+  /** Aktuellste Version als JSON-Datei exportieren. */
+  async function exportLatestVersion() {
+    const p = state.project;
+    const meta = await versionsMeta();
+    if (!meta.list.length) { toast(t('version_none')); return; }
+    const top = meta.list[meta.list.length - 1];
+    const snap = await VH.readSnapshot(p.id, top.v);
+    if (!snap) { toast(t('version_none_short')); return; }
+    const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+    downloadBlob(blob, safeName((p.title || 'projekt') + '-v' + top.v) + '.json');
+  }
+
+  /** Verwaltung der Versionen (runde 52): Liste mit Zeitstempel,
+   *  Zurueck-Button, Export, Wiederherstellen je Eintrag. */
+  async function renderVersions() {
+    const box = el('details', { class: 'lit-issues' });
+    let meta = { seq: 0, list: [] };
+    try { meta = await versionsMeta(); } catch (e) { /* leer */ }
+    const ids = meta.list || [];
+    box.appendChild(el('summary', { text: t('versions_title') + ' (' + ids.length + ')' }));
+    const inner = el('div', {});
+    if (boxesState().versions) box.setAttribute('open', 'open');
+    box.addEventListener('toggle', function () { setBoxState('versions', box.open); });
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', { class: 'lit-btn', text: t('version_back'), title: t('version_back'), 'aria-label': t('version_back'), onclick: function () { backOneVersion(); } }));
+    bar.appendChild(el('button', { class: 'lit-btn', text: t('version_export'), title: t('version_export'), 'aria-label': t('version_export'), onclick: function () { exportLatestVersion(); } }));
+    inner.appendChild(bar);
+    if (!ids.length) inner.appendChild(el('p', { class: 'lit-empty', text: t('version_none') }));
+    ids.slice().reverse().forEach(function (en) {
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', {
+        class: 'lit-row-main',
+        text: 'v' + en.v + ' \u00b7 ' + versionTs(en.ts) + (en.v === meta.seq ? ' \u00b7 ' + t('version_current') : '')
+      }));
+      const actions = el('span', { class: 'lit-row-actions' });
+      if (en.v !== meta.seq) {
+        actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('version_restore'), title: t('version_restore'), 'aria-label': t('version_restore'), onclick: function () { restoreVersion(en.v); } }));
+      }
+      row.appendChild(actions);
+      inner.appendChild(row);
+    });
+    box.appendChild(inner);
+    return box;
   }
 
   /* --------------------------- Literaturliste --------------------------- */
