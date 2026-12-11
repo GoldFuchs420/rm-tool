@@ -348,7 +348,69 @@
     await HI.record(state.project, op, fields);
     await saveProject();
     runChecks();
-    render();
+    /* Runde 55: inkrementelles Rendering - Struktur-Aenderungen bauen nur
+       die Elementliste des betroffenen Kapitels neu statt des ganzen Tabs
+       (der bisherige Neuaufbau liess die Seite beim Hinzufuegen von
+       Kapiteln nach oben springen). Umbenennen braucht gar kein
+       Neuzeichnen, alles andere faellt auf den ganzen Tab mit gehaltener
+       Scrollposition zurueck. */
+    let patched = false;
+    if (op === 'add_item' || op === 'remove_item' || op === 'move_item') {
+      patched = patchNodeList(fields.node_id);
+    } else if (op === 'add_node' || op === 'delete_node') {
+      patched = patchNodeList(fields.parent_id || PR.ROOT_ID);
+    } else if (op === 'rename_chapter') {
+      patched = true;   /* der neue Titel steckt bereits im Eingabefeld */
+    }
+    if (!patched) renderKeepScroll();
+    refreshHeadBoxes();
+  }
+
+  /* Runde 55: Helfer fuer inkrementelles Rendering. Der DOM wird zur
+     Quelle der Reihenfolge: Indizes werden erst zur Klick-/Drop-Zeit aus
+     der Elementanordnung gelesen, nicht mehr beim Aufbau eingeschlossen -
+     damit koennen einzelne Listen und Elemente neu gebaut werden, ohne
+     dass Nachbar-Elemente veraltete Indizes behalten. */
+
+  /** Index eines Elements innerhalb seiner Liste aus dem DOM lesen. */
+  function domItemIndex(wrap) {
+    let n = 0, sib = wrap.previousElementSibling;
+    while (sib) { if (sib.classList && sib.classList.contains('lit-item')) n++; sib = sib.previousElementSibling; }
+    return n;
+  }
+
+  /** Nur die Elementliste eines Kapitels neu aufbauen (true = gelungen). */
+  function patchNodeList(nodeId) {
+    const q = '[data-lit-node="' + String(nodeId == null ? '' : nodeId).replace(/"/g, '') + '"]';
+    const box = document.querySelector(q);
+    const node = PR.findNode(state.project, nodeId);
+    if (!box || !node) return false;
+    let list = null;
+    for (let i = 0; i < box.children.length; i++) {
+      if (box.children[i].classList && box.children[i].classList.contains('lit-items')) { list = box.children[i]; break; }
+    }
+    if (!list) return false;
+    const preview = state.view === 'preview';
+    clear(list);
+    if (!preview) list.appendChild(dropZone(node));
+    node.items.forEach(function (it, i) {
+      list.appendChild(renderItem(state.project, node, it, i));
+      if (!preview) list.appendChild(dropZone(node));
+    });
+    return true;
+  }
+
+  /** Ein einzelnes Element im Baum ersetzen (true = gelungen); Checks und
+   *  die Kopf-Boxen laufen fuer kleine Aenderungen gleich mit. */
+  function patchItem(node, it) {
+    const q = '[data-lit-item="' + String(it.id == null ? '' : it.id).replace(/"/g, '') + '"]';
+    const old = document.querySelector(q);
+    if (!old || !old.parentNode) return false;
+    const fresh = renderItem(state.project, node, it, domItemIndex(old));
+    old.parentNode.replaceChild(fresh, old);
+    runChecks();
+    refreshHeadBoxes();
+    return true;
   }
 
   /* ----------------------------- Tabs ----------------------------- */
@@ -380,6 +442,25 @@
     if (state.tab === 'sources') renderSources(body);
     else if (state.tab === 'projects') renderProjects(body);
     else renderStyles(body);
+  }
+
+  /* Runde 55: ganzer Tab-Neuaufbau, aber mit gehaltener Scrollposition
+     (Fallback, wenn keine gezielte Teil-Aktualisierung moeglich ist). */
+  function renderKeepScroll() {
+    const y = window.pageYOffset || 0;
+    render();
+    requestAnimationFrame(function () { window.scrollTo(0, y); });
+  }
+
+  /* Runde 55: Offene-Punkte- und Einstellungen-Box auffrischen, ohne den
+     Gliederungsbaum anzufassen; der Auf-/Zuklapp-Zustand der Boxen bleibt
+     gespeichert und setzt sich beim Neuaufbau wieder zusammen. */
+  function refreshHeadBoxes() {
+    const host = document.getElementById('lit-headboxes');
+    if (!host) return;
+    clear(host);
+    host.appendChild(renderIssues());
+    host.appendChild(renderSettings());
   }
 
   /* ============================= Quellen ============================= */
@@ -1155,14 +1236,18 @@
 
     const head = el('div', { class: 'lit-bar' });
     head.appendChild(el('span', { class: 'lit-flex' }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('undo') + '<span class="lit-btn-lbl">' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); render(); } }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('redo') + '<span class="lit-btn-lbl">' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); render(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('undo') + '<span class="lit-btn-lbl">' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); renderKeepScroll(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('redo') + '<span class="lit-btn-lbl">' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); renderKeepScroll(); } }));
     body.appendChild(head);
 
     /* Runde 45: Fehler und Hinweise leben in der Offene-Punkte-Box,
      Projekteinstellungen sind ein gleich aussehender Expander daneben. */
-    body.appendChild(renderIssues());
-    body.appendChild(renderSettings());
+    /* Runde 55: eigener Host, damit Punkte und Einstellungen inkrementell
+       aufgefrischt werden koennen, ohne den Gliederungsbaum neu zu bauen. */
+    const headBoxes = el('div', { id: 'lit-headboxes' });
+    headBoxes.appendChild(renderIssues());
+    headBoxes.appendChild(renderSettings());
+    body.appendChild(headBoxes);
     /* Vorschau (runde 31): Titelblatt und Gliederung stehen vor dem Text,
        das fertige Quellenverzeichnis hinter der Literaturliste - wie im
        spaeteren Export. */
@@ -1467,13 +1552,15 @@
   /* --------------------------- Gliederung --------------------------- */
 
   /** Dropfeld: Einfuegepunkt am Rand derselben Liste (4.2). */
-  function dropZone(node, index) {
+  function dropZone(node) {
     const z = el('div', { class: 'lit-dropzone', 'data-drop': '1', text: t('drop_here') });
     z.addEventListener('dragover', function (e) { e.preventDefault(); z.classList.add('lit-dropzone--over'); });
     z.addEventListener('dragleave', function () { z.classList.remove('lit-dropzone--over'); });
     z.addEventListener('drop', function (e) {
       e.preventDefault();
       z.classList.remove('lit-dropzone--over');
+      /* Runde 55: Zielindex erst beim Drop aus der DOM-Anordnung lesen. */
+      const index = domItemIndex(z);
       const itemId = e.dataTransfer.getData('text/lit-item');
       const docId = e.dataTransfer.getData('text/lit-doc');
       if (itemId) {
@@ -1524,7 +1611,7 @@
     const collapsed = isRoot ? !rootOpen : (state.expanded[nodeId] === false);
     /* Runde 46: die Wurzel ("Inhalt") nutzt dieselbe Optik wie die
        uebrigen Expander (Rahmen, Pfeil, Hoehe). */
-    const box = el('details', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) + (isRoot ? ' lit-issues' : '') });
+    const box = el('details', { class: 'lit-node lit-node--level-' + Math.min(4, node.level) + (isRoot ? ' lit-issues' : ''), 'data-lit-node': nodeId });
     if (!collapsed) box.setAttribute('open', 'open');
     box.addEventListener('toggle', function () {
       if (isRoot) setBoxState('root', box.open);
@@ -1562,7 +1649,7 @@
           class: 'lit-btn lit-btn--sm lit-btn--ico' + (node.page_break ? ' lit-btn--primary' : ''),
           html: ico('pagebreak'), title: t('chap_page_break'), 'aria-label': t('chap_page_break'),
           'aria-pressed': node.page_break ? 'true' : 'false',
-          onclick: function () { node.page_break = !node.page_break; saveProject(); render(); }
+          onclick: function () { node.page_break = !node.page_break; saveProject(); /* Runde 55: nur den Button selbst umlegen. */ this.classList.toggle('lit-btn--primary', node.page_break); this.setAttribute('aria-pressed', node.page_break ? 'true' : 'false'); }
         }));
         head.appendChild(el('button', {
           class: 'lit-btn lit-btn--sm lit-btn--danger lit-btn--ico', html: ico('trash'), title: t('chap_delete'), 'aria-label': t('chap_delete'),
@@ -1581,10 +1668,10 @@
     }
 
     const list = el('div', { class: 'lit-items' });
-    if (!preview) list.appendChild(dropZone(node, 0));
+    if (!preview) list.appendChild(dropZone(node));
     node.items.forEach(function (it, i) {
       list.appendChild(renderItem(project, node, it, i));
-      if (!preview) list.appendChild(dropZone(node, i + 1));
+      if (!preview) list.appendChild(dropZone(node));
     });
     box.appendChild(list);
     /* Runde 45: die Hinzufuegen-Leiste haengt immer unten dran - so kann
@@ -1623,7 +1710,7 @@
 
   function renderItem(project, node, it, index) {
     const preview = state.view === 'preview';
-    const wrap = el('div', Object.assign({ class: 'lit-item lit-item--' + it.type }, preview ? {} : { draggable: 'true' }));
+    const wrap = el('div', Object.assign({ class: 'lit-item lit-item--' + it.type, 'data-lit-item': it.id }, preview ? {} : { draggable: 'true' }));
     wrap.addEventListener('dragstart', function (e) {
       e.dataTransfer.setData('text/lit-item', it.id);
       e.dataTransfer.effectAllowed = 'move';
@@ -1669,7 +1756,7 @@
         } else {
           const tObj = ir || meta;
           const tIn = el('input', { class: 'lit-input lit-input--sm lit-imgtitle', value: (ir ? ir.title : meta.title) || '', placeholder: t('img_title'), 'aria-label': t('img_title') });
-          tIn.addEventListener('change', function () { tObj.title = tIn.value; saveProject(); render(); });
+          tIn.addEventListener('change', function () { tObj.title = tIn.value; saveProject(); patchItem(node, it); });
           wrap.appendChild(tIn);
         }
         /* Runde 42: mit Ausschnitt/Drehung wird das Ergebnis als Canvas
@@ -1715,7 +1802,7 @@
             if (it.imgref === rid) opt.selected = true;
             refSel.appendChild(opt);
           });
-          refSel.addEventListener('change', function () { it.imgref = refSel.value || null; saveProject(); render(); });
+          refSel.addEventListener('change', function () { it.imgref = refSel.value || null; saveProject(); patchItem(node, it); });
           fields.appendChild(refSel);
           /* Runde 46: Skalierung als Slider. */
           const srow = el('div', { class: 'lit-bar' });
@@ -1724,7 +1811,7 @@
           wSl.addEventListener('input', function () { wVal.textContent = wSl.value + '%'; });
           wSl.addEventListener('change', function () {
             it.width_pct = parseInt(wSl.value, 10) || 100;
-            saveProject(); render();
+            saveProject(); patchItem(node, it);
           });
           srow.appendChild(wSl);
           srow.appendChild(wVal);
@@ -1734,11 +1821,11 @@
           const brow = el('div', { class: 'lit-bar' });
           /* Runde 49: Drehung wirkt auf den Bildverweis (bzw. das alte
              Item); der Editor vereint Rahmen und Angaben. */
-          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { if (ir) { ir.rotate = ((Number(ir.rotate) || 0) + 270) % 360; } else { it.rotate = ((Number(it.rotate) || 0) + 270) % 360; } saveProject(); render(); } }));
-          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { if (ir) { ir.rotate = ((Number(ir.rotate) || 0) + 90) % 360; } else { it.rotate = ((Number(it.rotate) || 0) + 90) % 360; } saveProject(); render(); } }));
+          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { if (ir) { ir.rotate = ((Number(ir.rotate) || 0) + 270) % 360; } else { it.rotate = ((Number(it.rotate) || 0) + 270) % 360; } saveProject(); patchItem(node, it); } }));
+          brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { if (ir) { ir.rotate = ((Number(ir.rotate) || 0) + 90) % 360; } else { it.rotate = ((Number(it.rotate) || 0) + 90) % 360; } saveProject(); patchItem(node, it); } }));
           brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('imgref_editor'), title: t('imgref_editor'), 'aria-label': t('imgref_editor'), onclick: function () { openImageEditor(ir, { fromItem: it, dataUrl: meta.data }); } }));
           if (imgCrop || imgRot) {
-            brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { if (ir) { ir.crop = null; ir.rotate = 0; } else { it.crop = null; it.rotate = 0; } saveProject(); render(); } }));
+            brow.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { if (ir) { ir.crop = null; ir.rotate = 0; } else { it.crop = null; it.rotate = 0; } saveProject(); patchItem(node, it); } }));
           }
           fields.appendChild(brow);
           if (it.crop) fields.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
@@ -1820,7 +1907,7 @@
         if (it.quoteref === rid) opt.selected = true;
         refSel.appendChild(opt);
       });
-      refSel.addEventListener('change', function () { it.quoteref = refSel.value || null; saveProject(); render(); });
+      refSel.addEventListener('change', function () { it.quoteref = refSel.value || null; saveProject(); patchItem(node, it); });
       citeBox.appendChild(refSel);
       const qr = it.quoteref && project.quoterefs ? project.quoterefs[it.quoteref] : null;
       if (qr) {
@@ -1830,10 +1917,10 @@
       } else {
       const q = el('textarea', { class: 'lit-input lit-input--area', placeholder: t('quote_ph'), rows: '2' });
       q.value = it.quote_text || '';
-      q.addEventListener('change', function () { it.quote_text = q.value; saveProject(); render(); });
+      q.addEventListener('change', function () { it.quote_text = q.value; saveProject(); patchItem(node, it); });
       citeBox.appendChild(q);
       const page = el('input', { class: 'lit-input lit-input--sm', placeholder: t('page_ref_ph'), value: it.page_ref || '' });
-      page.addEventListener('change', function () { it.page_ref = page.value; saveProject(); runChecks(); render(); });
+      page.addEventListener('change', function () { it.page_ref = page.value; saveProject(); patchItem(node, it); });
       citeBox.appendChild(page);
       /* Runde 35: Darstellung des Zitats - inline, zentriert oder Box. */
       const styleSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('cite_style') });
@@ -1842,7 +1929,7 @@
         if ((it.quote_style || 'box') === o[0]) opt.selected = true;
         styleSel.appendChild(opt);
       });
-      styleSel.addEventListener('change', function () { it.quote_style = styleSel.value; saveProject(); render(); });
+      styleSel.addEventListener('change', function () { it.quote_style = styleSel.value; saveProject(); patchItem(node, it); });
       citeBox.appendChild(styleSel);
       /* Runde 51: vorhandenes Freitext-Zitat in einen Verweis ueberfuehren. */
       const rowT = el('div', { class: 'lit-bar' });
@@ -1850,7 +1937,7 @@
         const draftQ = { id: 'qr_' + PR.uuid().slice(0, 8), kind: 'text', text: it.quote_text || '', imgref: null, src: it.source_id || '', page: it.page_ref || '', authors: '', year: '', title: '' };
         quoteList()[draftQ.id] = draftQ;
         it.quoteref = draftQ.id;
-        saveProject(); render();
+        saveProject(); patchItem(node, it);
       } }));
       citeBox.appendChild(rowT);
       }
@@ -2247,7 +2334,10 @@
         class: 'lit-btn lit-btn--sm lit-btn--ico', html: ico(up ? 'up' : 'down'),
         title: t(up ? 'item_move_up' : 'item_move_down'), 'aria-label': t(up ? 'item_move_up' : 'item_move_down'),
         onclick: function () {
-          recordAndRender('move_item', { item_id: it.id, node_id: node.id, from_order: index, to_order: up ? index - 1 : index + 2 });
+          /* Runde 55: Index erst beim Klick aus der DOM-Anordnung lesen. */
+          const idx = domItemIndex(wrap);
+          if (up ? idx <= 0 : idx >= node.items.length - 1) return;
+          recordAndRender('move_item', { item_id: it.id, node_id: node.id, from_order: idx, to_order: up ? idx - 1 : idx + 2 });
         }
       });
       if (atEdge) b.disabled = true;
@@ -2258,7 +2348,7 @@
     if (it.type === 'subchapter') { wrap.appendChild(actions); return; }
     const addAfter = function (type, ref, extra) {
       const item = PR.newItem(type, ref, extra);
-      recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
+      recordAndRender('add_item', { node_id: node.id, item: item, order: domItemIndex(wrap) + 1 });
     };
     /* Runde 53: Element-Buttons im Dropdown-Expander - kompakt und mobil-
        freundlich. Bild kommt aus den Bildverweisen; Upload nur beim
@@ -2278,7 +2368,7 @@
     ddBtn('item_add_text', 'text', function () { addAfter('text'); });
     ddBtn('item_add_doc', 'file', function () { pickDocument(function (doc) { addAfter('document', doc.id, pageExtra(doc)); }); });
     ddBtn('item_add_imgref', 'image', function () { pickImgref(function (rid) { addAfter('image', rid); }); });
-    ddBtn('item_add_citation', 'quotes', function () { pickCitation(function (src) { addAfterCitation(node, index, src); }); });
+    ddBtn('item_add_citation', 'quotes', function () { pickCitation(function (src) { addAfterCitation(node, domItemIndex(wrap), src); }); });
     ddBtn('item_add_sub', 'plus', function () {
       const newNodeId = 'node_' + PR.uuid().slice(0, 8);
       recordAndRender('add_node', { node_id: newNodeId, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length });
@@ -2289,7 +2379,7 @@
       class: 'lit-btn lit-btn--sm lit-btn--danger', title: t('item_delete'), text: '\u00D7',
       onclick: function () {
         if (!window.confirm(t('confirm_delete'))) return;
-        recordAndRender('remove_item', { node_id: node.id, item_id: it.id, order: index });
+        recordAndRender('remove_item', { node_id: node.id, item_id: it.id, order: domItemIndex(wrap) });
       }
     }));
     wrap.appendChild(actions);
