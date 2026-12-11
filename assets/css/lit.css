@@ -498,8 +498,13 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
   font-family: Georgia, 'Times New Roman', serif;
   line-height: 1.5;
 }
-.lit-paper--title { text-align: center; padding: 48px 32px; }
-.lit-paper-title { font-size: 22px; font-weight: 600; margin-bottom: 18px; }
+/* Runde 48: Deckblatt - Titel mittig mit viel Raum, Angaben unter
+   einem Trennstrich als Untertitel-Block. */
+.lit-paper--title { text-align: center; padding: 96px 32px 64px; }
+.lit-paper-title { font-size: 26px; font-weight: 600; line-height: 1.35; margin: 0 auto; max-width: 30em; }
+.lit-paper-rule { width: 180px; border: 0; border-top: 1px solid rgba(0, 0, 0, .45); margin: 26px auto; }
+.lit-paper-sub { margin-top: 4px; }
+.lit-paper-line--lead { font-size: 15px; color: rgba(0, 0, 0, .85); margin: 10px 0 6px; }
 .lit-paper-line { margin: 4px 0; color: rgba(0, 0, 0, .75); }
 .lit-toc-row { margin: 3px 0; overflow-wrap: anywhere; }
 .lit-bib-row { margin: 6px 0; padding-left: 18px; text-indent: -18px; overflow-wrap: anywhere; }
@@ -516,7 +521,7 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 
 @media (max-width: 640px) {
   .lit-paper { padding: 18px 14px; }
-  .lit-paper--title { padding: 30px 14px; }
+  .lit-paper--title { padding: 56px 14px 40px; }
   .lit-docprev { max-height: 55vh; }
 }
 

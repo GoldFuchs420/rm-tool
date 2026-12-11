@@ -1139,12 +1139,16 @@
   function renderTitlePagePreview(p) {
     const tp = p.titlepage && p.titlepage.fields ? p.titlepage.fields : {};
     const page = el('div', { class: 'lit-paper lit-paper--title' });
-    if (tp.title) page.appendChild(el('div', { class: 'lit-paper-title', text: tp.title }));
-    else page.appendChild(el('div', { class: 'lit-paper-title', text: p.title }));
-    if (tp.author) page.appendChild(el('p', { class: 'lit-paper-line', text: tp.author }));
-    if (tp.course) page.appendChild(el('p', { class: 'lit-paper-line', text: tp.course }));
-    if (tp.advisor) page.appendChild(el('p', { class: 'lit-paper-line', text: tp.advisor }));
-    if (tp.date) page.appendChild(el('p', { class: 'lit-paper-line', text: tp.date }));
+    /* Runde 48: Titel mittig mit viel Raum, darunter unter einem
+       Trennstrich die Angaben als Untertitel-Block (wie im Export). */
+    page.appendChild(el('div', { class: 'lit-paper-title', text: tp.title || p.title }));
+    page.appendChild(el('div', { class: 'lit-paper-rule', 'aria-hidden': 'true' }));
+    const sub = el('div', { class: 'lit-paper-sub' });
+    if (tp.author) sub.appendChild(el('p', { class: 'lit-paper-line lit-paper-line--lead', text: tp.author }));
+    ['course', 'advisor', 'date'].forEach(function (k) {
+      if (tp[k]) sub.appendChild(el('p', { class: 'lit-paper-line', text: tp[k] }));
+    });
+    page.appendChild(sub);
     return page;
   }
   /** Kapitel in Baum-Reihenfolge (ueber die subchapter-Verweise). */
@@ -1310,12 +1314,9 @@
     ], function (v) { p.font = v; }));
 
     const pn = p.page_numbering || {};
-    grid.appendChild(select('num_front', pn.front_matter_style, [
-      { value: 'roman', label: t('num_roman') }, { value: 'arabic', label: t('num_arabic') }
-    ], function (v) { p.page_numbering.front_matter_style = v; }));
-    grid.appendChild(select('num_body', pn.body_style, [
-      { value: 'arabic', label: t('num_arabic') }, { value: 'roman', label: t('num_roman') }
-    ], function (v) { p.page_numbering.body_style = v; }));
+    /* Runde 48: durchgehende Seitennummerierung im Export (Titelseite = 1,
+       Gliederung ab 2, Fusszeile unten rechts Seite/Gesamt) - die alten
+       Stil-Wahlen (roemisch/arabisch je Bereich) sind entfallen. */
 
     const visWrap = el('label', { class: 'lit-field lit-field--check' });
     const vis = el('input', { type: 'checkbox' });
