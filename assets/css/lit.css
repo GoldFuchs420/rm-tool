@@ -592,3 +592,6 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 .lit-pdfrow canvas, .lit-pdfrow img { max-width: 220px; max-height: 300px; border: 1px solid rgba(0, 0, 0, .15); background: #fff; }
 .lit-pdfrow-actions { display: flex; flex-direction: column; gap: 6px; }
 .lit-pdfpage-num { font-size: 12px; color: rgba(0, 0, 0, .55); }
+
+/* Runde 51: Zitatverweise */
+.lit-citeview-img { max-width: 60%; max-height: 240px; display: block; margin: 0 auto 6px; border: 1px solid rgba(0, 0, 0, .15); }

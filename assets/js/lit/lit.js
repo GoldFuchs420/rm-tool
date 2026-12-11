@@ -1134,9 +1134,13 @@
       body.appendChild(renderBibliographyPreview(p));
       /* Runde 49: Bildverweise als eigene Liste hinter dem Verzeichnis. */
       body.appendChild(renderImgRefsPreview(p));
+      /* Runde 51: Zitatverweise als eigene Liste hinter den Bildverweisen. */
+      body.appendChild(renderQuoteRefsPreview(p));
     } else {
       /* Runde 49: Bildverweise-Container in der Bearbeitung. */
       body.appendChild(renderImgRefs());
+      /* Runde 51: Zitatverweise-Container in der Bearbeitung. */
+      body.appendChild(renderQuoteRefs());
     }
   }
 
@@ -1285,6 +1289,22 @@
     if (nNoRef) items.push({ cls: 'warn', text: t('imgref_no_ref', { n: nNoRef }) });
     if (nIncomplete) items.push({ cls: 'warn', text: t('imgref_incomplete', { n: nIncomplete }) });
     if (nNotListed) items.push({ cls: 'warn', text: t('imgref_doc_not_listed', { n: nNotListed }) });
+    /* Runde 51: Zitatverweise - Verweis muss existieren, der Text-Fall
+       braucht Text + Quelle, der Bild-Fall einen Bildverweis. */
+    let qMissing = 0, qIncomplete = 0, qNoImg = 0;
+    PR.walkItems(p, function (it) {
+      if (it.type !== 'citation' || !it.quoteref) return;
+      const qr = p.quoterefs ? p.quoterefs[it.quoteref] : null;
+      if (!qr) { qMissing += 1; return; }
+      if (qr.kind === 'image') {
+        if (!qr.imgref || !(p.imgrefs || {})[qr.imgref]) qNoImg += 1;
+      } else if (!qr.text || !(qr.src || (qr.authors && qr.year))) {
+        qIncomplete += 1;
+      }
+    });
+    if (qMissing) items.push({ cls: 'warn', text: t('quote_no_ref', { n: qMissing }) });
+    if (qIncomplete) items.push({ cls: 'warn', text: t('quote_incomplete', { n: qIncomplete }) });
+    if (qNoImg) items.push({ cls: 'warn', text: t('quote_no_img', { n: qNoImg }) });
     const box = el('details', { class: 'lit-issues' + (items.length ? ' lit-issues--open' : '') });
     box.appendChild(el('summary', { text: t('issues_title') + ' (' + items.length + ')' }));
     if (!items.length) {
@@ -1667,15 +1687,40 @@
         label = meta.title || it.ref || '';
       }
     } else if (it.type === 'citation') {
-      const src = sourcesById()[it.source_id];
       const prof = state.profile;
-      label = src ? F.inText(src, prof, it.page_ref) : '?';
-      if (it.quote_text) label += ' \u201E' + it.quote_text.slice(0, 60) + (it.quote_text.length > 60 ? '\u2026' : '') + '\u201C';
+      /* Runde 51: Zitatverweis - Text oder Bild aus der eigenen Liste;
+         die Vorschau verbindet das Element mit dem Eintrag. */
+      const qr = it.quoteref && project.quoterefs ? project.quoterefs[it.quoteref] : null;
+      if (preview && qr) {
+        const qv = el('div', { class: 'lit-citeview lit-citeview--' + (it.quote_style || 'box') });
+        if (qr.kind === 'image') {
+          const ir = qr.imgref && project.imgrefs ? project.imgrefs[qr.imgref] : null;
+          if (ir && ir.data) {
+            const isPng = /^data:image\/png/i.test(ir.data);
+            const imgQ = el('img', { class: 'lit-citeview-img', alt: qr.title || '' });
+            window.RMXLitCrop.applyCropFromUrl(ir.data, ir.crop || null, Number(ir.rotate) || 0, isPng ? null : '#fff').then(function (cvQ) {
+              imgQ.src = cvQ.toDataURL(isPng ? 'image/png' : 'image/jpeg', 0.92);
+            }).catch(function () { /* still */ });
+            qv.appendChild(imgQ);
+          }
+          qv.appendChild(el('p', { class: 'lit-citeview-c', text: quoteCiteLine(qr, prof) }));
+        } else {
+          qv.appendChild(el('p', { class: 'lit-citeview-q', text: '\u201E' + (qr.text || '') + '\u201C' }));
+          qv.appendChild(el('p', { class: 'lit-citeview-c', text: quoteCiteLine(qr, prof) }));
+        }
+        wrap.appendChild(qv);
+        wrap.appendChild(el('span', { class: 'lit-item-main', text: quoteCiteLine(qr, prof) }));
+        return wrap;
+      }
+      const src = sourcesById()[qr ? qr.src : it.source_id];
+      label = src ? F.inText(src, prof, qr ? (qr.page || '') : it.page_ref) : '?';
+      const qtext = qr ? (qr.kind === 'text' ? (qr.text || '') : '') : (it.quote_text || '');
+      if (qtext) label += ' \u201E' + qtext.slice(0, 60) + (qtext.length > 60 ? '\u2026' : '') + '\u201C';
       /* Runde 35: Zitat-Darstellung (inline/zentriert/Box) auch in der
          Papier-Vorschau sichtbar. */
-      if (preview && it.quote_text) {
+      if (preview && qtext) {
         const qv = el('div', { class: 'lit-citeview lit-citeview--' + (it.quote_style || 'box') });
-        qv.appendChild(el('p', { class: 'lit-citeview-q', text: '\u201E' + it.quote_text + '\u201C' }));
+        qv.appendChild(el('p', { class: 'lit-citeview-q', text: '\u201E' + qtext + '\u201C' }));
         if (src) qv.appendChild(el('p', { class: 'lit-citeview-c', text: F.inText(src, prof, it.page_ref) }));
         wrap.appendChild(qv);
         wrap.appendChild(el('span', { class: 'lit-item-main', text: label }));
@@ -1705,6 +1750,23 @@
     wrap.appendChild(el('span', { class: 'lit-item-main', text: label }));
     if (it.type === 'citation' && !preview) {
       const citeBox = el('div', { class: 'lit-cite' });
+      /* Runde 51: Verweis-Auswahl - Zitate leben als Eintraege in der
+         eigenen Zitatliste (wie die Bildverweise, runde 49). */
+      const refSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('quote_refs_title'), title: t('quote_refs_title') });
+      refSel.appendChild(el('option', { value: '', text: t('quote_ref_none') }));
+      Object.keys(project.quoterefs || {}).forEach(function (rid) {
+        const opt = el('option', { value: rid, text: quoteRefLabel(project.quoterefs[rid]) });
+        if (it.quoteref === rid) opt.selected = true;
+        refSel.appendChild(opt);
+      });
+      refSel.addEventListener('change', function () { it.quoteref = refSel.value || null; saveProject(); render(); });
+      citeBox.appendChild(refSel);
+      const qr = it.quoteref && project.quoterefs ? project.quoterefs[it.quoteref] : null;
+      if (qr) {
+        const rowQ = el('div', { class: 'lit-bar' });
+        rowQ.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('edit'), title: t('quote_editor_title'), 'aria-label': t('quote_editor_title'), onclick: function () { openQuoteEditor(qr); } }));
+        citeBox.appendChild(rowQ);
+      } else {
       const q = el('textarea', { class: 'lit-input lit-input--area', placeholder: t('quote_ph'), rows: '2' });
       q.value = it.quote_text || '';
       q.addEventListener('change', function () { it.quote_text = q.value; saveProject(); render(); });
@@ -1721,6 +1783,16 @@
       });
       styleSel.addEventListener('change', function () { it.quote_style = styleSel.value; saveProject(); render(); });
       citeBox.appendChild(styleSel);
+      /* Runde 51: vorhandenes Freitext-Zitat in einen Verweis ueberfuehren. */
+      const rowT = el('div', { class: 'lit-bar' });
+      rowT.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('quote_take_over'), title: t('quote_take_over'), 'aria-label': t('quote_take_over'), onclick: function () {
+        const draftQ = { id: 'qr_' + PR.uuid().slice(0, 8), kind: 'text', text: it.quote_text || '', imgref: null, src: it.source_id || '', page: it.page_ref || '', authors: '', year: '', title: '' };
+        quoteList()[draftQ.id] = draftQ;
+        it.quoteref = draftQ.id;
+        saveProject(); render();
+      } }));
+      citeBox.appendChild(rowT);
+      }
       wrap.appendChild(citeBox);
     }
     appendItemButtons(wrap, node, it, index);
@@ -2626,6 +2698,211 @@
     used.sort(function (a, b) { return imgrefLabel(a).localeCompare(imgrefLabel(b)); });
     used.forEach(function (ir) {
       page.appendChild(el('p', { class: 'lit-bib-row', text: imgrefLabel(ir) }));
+    });
+    return page;
+  }
+
+  /* ------------------------- Zitatverweise (runde 51) ------------------------- */
+
+  function quoteList() {
+    const p = state.project;
+    if (!p.quoterefs) p.quoterefs = {};
+    return p.quoterefs;
+  }
+
+  /** Anzeigetext eines Zitatverweises: Textkuerzel bzw. Bild + Quelle. */
+  function quoteRefLabel(qr) {
+    if (!qr) return '';
+    const src = qr.src ? sourcesById()[qr.src] : null;
+    const srcTxt = src
+      ? F.shortTitle(src) + (src.year ? ' (' + src.year + ')' : '')
+      : ((qr.authors ? qr.authors + ' ' : '') + (qr.year ? '(' + qr.year + ') ' : '') + (qr.title || ''));
+    if (qr.kind === 'image') {
+      const ir = qr.imgref && state.project.imgrefs ? state.project.imgrefs[qr.imgref] : null;
+      return t('quote_kind_image') + (ir ? ' - ' + (ir.title || t('imgref_editor')) : '') + (srcTxt ? ' - ' + srcTxt : '');
+    }
+    const tx = (qr.text || '').trim();
+    const excerpt = tx.slice(0, 60) + (tx.length > 60 ? '\u2026' : '');
+    return (excerpt ? '\u201E' + excerpt + '\u201C - ' : '') + srcTxt;
+  }
+
+  /** Quellzeile eines Zitatverweises fuer Vorschau und PDF. */
+  function quoteCiteLine(qr, prof) {
+    if (!qr) return '';
+    const src = qr.src ? sourcesById()[qr.src] : null;
+    if (src) return F.inText(src, prof || state.profile || defaultProfile(), qr.page || '');
+    return (qr.authors ? qr.authors + ' ' : '') + (qr.year ? '(' + qr.year + ') ' : '') + (qr.title || '') + (qr.page ? ', ' + t('imgref_page_short') + ' ' + qr.page : '');
+  }
+
+  /** Zitat-Editor (runde 51): Art (Freitext/Bild), Inhalt und Quelle in
+   *  EINEM Dialog. Neue Eintraege landen beim Uebernehmen in der Liste. */
+  function openQuoteEditor(entry, o) {
+    const opts = o || {};
+    const draft = entry
+      ? JSON.parse(JSON.stringify(entry))
+      : {
+          id: 'qr_' + PR.uuid().slice(0, 8), kind: 'text',
+          text: '', imgref: null, src: opts.src || '', page: opts.page || '',
+          authors: '', year: '', title: ''
+        };
+    const dlg = document.getElementById('lit-dialog');
+    if (!dlg) return;
+    dlg.className = 'lit-dialog';
+    clear(dlg);
+    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('quote_editor_title') }));
+    const kindSel = el('select', { class: 'lit-input', 'aria-label': t('quote_kind'), title: t('quote_kind') });
+    [['text', 'quote_kind_text'], ['image', 'quote_kind_image']].forEach(function (pair) {
+      const op = el('option', { value: pair[0], text: t(pair[1]) });
+      if (draft.kind === pair[0]) op.selected = true;
+      kindSel.appendChild(op);
+    });
+    dlg.appendChild(kindSel);
+    /* Bild-Fall: Bildverweis waehlen, Quelle daraus uebernehmen. */
+    const imgBox = el('div', {});
+    const imgSel = el('select', { class: 'lit-input', 'aria-label': t('quote_pick_imgref'), title: t('quote_pick_imgref') });
+    imgSel.appendChild(el('option', { value: '', text: t('quote_ref_none') }));
+    Object.keys(state.project.imgrefs || {}).forEach(function (rid) {
+      const opt = el('option', { value: rid, text: imgrefLabel(state.project.imgrefs[rid]) });
+      if (draft.imgref === rid) opt.selected = true;
+      imgSel.appendChild(opt);
+    });
+    imgSel.addEventListener('change', function () {
+      draft.imgref = imgSel.value || null;
+      const ir = draft.imgref && state.project.imgrefs ? state.project.imgrefs[draft.imgref] : null;
+      if (ir) {
+        if (ir.kind === 'doc' && !draft.src) {
+          draft.src = ir.src || '';
+          draft.page = ir.page ? String(ir.page) : (draft.page || '');
+        } else if (!draft.authors && !draft.title) {
+          draft.authors = ir.authors || '';
+          draft.year = ir.year || '';
+          draft.title = ir.title || '';
+        }
+      }
+      draw2();
+    });
+    imgBox.appendChild(imgSel);
+    dlg.appendChild(imgBox);
+    /* Text-Fall: Freitext-Zitat. */
+    const textBox = el('div', {});
+    const tIn = el('textarea', { class: 'lit-input lit-input--area', rows: '4', placeholder: t('quote_ph'), 'aria-label': t('quote_ph') });
+    tIn.value = draft.text || '';
+    tIn.addEventListener('input', function () { draft.text = tIn.value; });
+    textBox.appendChild(tIn);
+    dlg.appendChild(textBox);
+    /* Quelle: aus der Literaturliste oder eigene Angaben. */
+    dlg.appendChild(el('p', { class: 'lit-hint', text: t('quote_src_hint') }));
+    const p = state.project;
+    const srcSel = el('select', { class: 'lit-input', 'aria-label': t('quote_src_from_list'), title: t('quote_src_from_list') });
+    srcSel.appendChild(el('option', { value: '', text: t('quote_src_manual') }));
+    ((p.literature_list && p.literature_list.included_sources) || []).forEach(function (sid) {
+      const s = sourcesById()[sid];
+      if (!s) return;
+      const op = el('option', { value: sid, text: F.shortTitle(s) + (s.year ? ' (' + s.year + ')' : '') });
+      if (draft.src === sid) op.selected = true;
+      srcSel.appendChild(op);
+    });
+    srcSel.addEventListener('change', function () { draft.src = srcSel.value; draw2(); });
+    dlg.appendChild(srcSel);
+    const pageIn = el('input', { class: 'lit-input lit-input--sm', placeholder: t('page_ref_ph'), value: draft.page || '', 'aria-label': t('page_ref_ph') });
+    pageIn.addEventListener('input', function () { draft.page = pageIn.value; });
+    dlg.appendChild(pageIn);
+    const own = el('div', {});
+    const aIn = el('input', { class: 'lit-input', value: draft.authors || '', placeholder: t('src_authors'), 'aria-label': t('src_authors') });
+    aIn.addEventListener('input', function () { draft.authors = aIn.value; });
+    const yIn = el('input', { class: 'lit-input', value: draft.year || '', placeholder: t('src_year'), 'aria-label': t('src_year') });
+    yIn.addEventListener('input', function () { draft.year = yIn.value; });
+    const tiIn = el('input', { class: 'lit-input', value: draft.title || '', placeholder: t('img_title'), 'aria-label': t('img_title') });
+    tiIn.addEventListener('input', function () { draft.title = tiIn.value; });
+    own.appendChild(aIn);
+    own.appendChild(yIn);
+    own.appendChild(tiIn);
+    dlg.appendChild(own);
+    var draw2 = function () {
+      draft.kind = kindSel.value;
+      imgBox.hidden = draft.kind !== 'image';
+      textBox.hidden = draft.kind !== 'text';
+      own.hidden = !!draft.src;
+    };
+    kindSel.addEventListener('change', draw2);
+    const doneBar = el('div', { class: 'lit-bar' });
+    doneBar.appendChild(el('button', { class: 'lit-btn', text: t('crop_done'), onclick: function () {
+      quoteList()[draft.id] = draft;
+      dlg.close();
+      saveProject();
+      if (opts.onSaved) opts.onSaved(draft);
+      render();
+    } }));
+    dlg.appendChild(doneBar);
+    if (!dlg._litBackdrop) {
+      dlg._litBackdrop = true;
+      dlg.addEventListener('click', function (ev) { if (ev.target === dlg) dlg.close(); });
+    }
+    if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal();
+    draw2();
+  }
+
+  /** Verwaltung der Zitatverweise (runde 51): manuelle Eintraege,
+   *  Bearbeiten, Loeschen mit Warnung bei Verwendung. */
+  function renderQuoteRefs() {
+    const p = state.project;
+    const refs = p.quoterefs || {};
+    const ids = Object.keys(refs);
+    const box = el('details', { class: 'lit-issues' });
+    box.appendChild(el('summary', { text: t('quote_refs_title') + ' (' + ids.length + ')' }));
+    const inner = el('div', {});
+    if (boxesState().quoterefs) box.setAttribute('open', 'open');
+    box.addEventListener('toggle', function () { setBoxState('quoterefs', box.open); });
+    const bar = el('div', { class: 'lit-bar' });
+    bar.appendChild(el('button', { class: 'lit-btn', text: t('quote_add_manual'), onclick: function () { openQuoteEditor(null); } }));
+    inner.appendChild(bar);
+    /* Nutzung zaehlen: wie viele Zitat-Items diesen Verweis verwenden. */
+    const useCount = {};
+    PR.walkItems(p, function (it) { if (it.type === 'citation' && it.quoteref) useCount[it.quoteref] = (useCount[it.quoteref] || 0) + 1; });
+    if (!ids.length) inner.appendChild(el('p', { class: 'lit-empty', text: t('no_results') }));
+    ids.forEach(function (rid) {
+      const qr = refs[rid];
+      const row = el('div', { class: 'lit-row' });
+      row.appendChild(el('span', { class: 'lit-row-main', text: quoteRefLabel(qr) + (useCount[rid] ? ' (' + useCount[rid] + 'x)' : '') }));
+      const actions = el('span', { class: 'lit-row-actions' });
+      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('edit'), title: t('edit'), 'aria-label': t('edit'), onclick: function () { openQuoteEditor(qr); } }));
+      actions.appendChild(el('button', {
+        class: 'lit-btn lit-btn--sm lit-btn--danger lit-btn--ico', title: t('lit_remove'), 'aria-label': t('lit_remove'), html: ico('trash'),
+        onclick: function () {
+          const n = useCount[rid] || 0;
+          if (n && !window.confirm(t('quoteref_used_warn', { n: n }))) return;
+          delete p.quoterefs[rid];
+          /* Verweise im Text bleiben - ohne Referenz (der Check warnt). */
+          PR.walkItems(p, function (it) { if (it.type === 'citation' && it.quoteref === rid) it.quoteref = null; });
+          saveProject(); render();
+        }
+      }));
+      row.appendChild(actions);
+      inner.appendChild(row);
+    });
+    box.appendChild(inner);
+    return box;
+  }
+
+  /** Zitatverweise in der Vorschau: papierartige Liste - nur die im
+   *  Dokument verwendeten Verweise (verbindet die Zitate im Text mit
+   *  ihrer Quelle). */
+  function renderQuoteRefsPreview(p) {
+    const used = [];
+    const seen = {};
+    PR.walkItems(p, function (it) {
+      if (it.type !== 'citation' || !it.quoteref) return;
+      const qr = (p.quoterefs || {})[it.quoteref];
+      if (!qr || seen[qr.id]) return;
+      seen[qr.id] = true;
+      used.push(qr);
+    });
+    if (!used.length) return el('div', {});
+    const page = el('div', { class: 'lit-paper' });
+    page.appendChild(el('h3', { class: 'lit-h3', text: t('quote_refs_title') }));
+    used.sort(function (a, b) { return quoteCiteLine(a).localeCompare(quoteCiteLine(b)); });
+    used.forEach(function (qr) {
+      page.appendChild(el('p', { class: 'lit-bib-row', text: quoteRefLabel(qr) }));
     });
     return page;
   }
