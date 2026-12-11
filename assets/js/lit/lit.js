@@ -413,6 +413,14 @@
     return true;
   }
 
+  /** Element anhand seiner ID ersetzen - der Kapitel-Ort wird gesucht. */
+  function patchItemById(it) {
+    if (!it || !it.id) return false;
+    const loc = PR.findItemLocation(state.project, it.id);
+    if (!loc) return false;
+    return patchItem(loc.node, it);
+  }
+
   /* ----------------------------- Tabs ----------------------------- */
 
   function render() {
@@ -1550,7 +1558,7 @@
       p.literature_list.style_profile = sel.value;
       state.profile = profileOf(p);
       saveProject();
-      render();
+      renderKeepScroll();
     });
     wrap.appendChild(sel);
     return wrap;
@@ -2048,7 +2056,8 @@
       if (full) { it.crop = null; }
       else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.embed = 'image'; }
     }
-    saveProject(); render();
+    /* Runde 57: nur dieses Element neu zeichnen, Scrollposition bleibt. */
+    saveProject(); if (!patchItemById(it)) renderKeepScroll();
   }
 
   /* ------------------- Editor-Tabs (runde 54) ------------------- */
@@ -2057,8 +2066,8 @@
    *  onPrev wird beim Wechsel auf Vorschau aufgerufen (Inhalt frisch bauen). */
   function litEditorTabs(dlg, editBox, prevBox, onPrev) {
     const bar = el('div', { class: 'lit-bar lit-edittabs' });
-    const bE = el('button', { class: 'lit-btn lit-btn--sm lit-tab--active', html: ico('edit') + '<span class="lit-btn-lbl">' + t('tab_edit') + '</span>' });
-    const bP = el('button', { class: 'lit-btn lit-btn--sm', html: ico('eye') + '<span class="lit-btn-lbl">' + t('tab_preview') + '</span>' });
+    const bE = el('button', { type: 'button', class: 'lit-btn lit-btn--sm lit-tab--active', html: ico('edit') + '<span class="lit-btn-lbl">' + t('tab_edit') + '</span>' });
+    const bP = el('button', { type: 'button', class: 'lit-btn lit-btn--sm', html: ico('eye') + '<span class="lit-btn-lbl">' + t('tab_preview') + '</span>' });
     bE.addEventListener('click', function () { prevBox.hidden = true; editBox.hidden = false; bE.classList.add('lit-tab--active'); bP.classList.remove('lit-tab--active'); });
     bP.addEventListener('click', function () { editBox.hidden = true; prevBox.hidden = false; bP.classList.add('lit-tab--active'); bE.classList.remove('lit-tab--active'); if (onPrev) onPrev(); });
     bar.appendChild(bE);
@@ -2231,7 +2240,7 @@
       editBoxP.appendChild(tail);
 
       const doneBar = el('div', { class: 'lit-bar' });
-      doneBar.appendChild(el('button', { class: 'lit-btn', text: t('crop_done'), onclick: function () { dlg.close(); saveProject(); render(); } }));
+      doneBar.appendChild(el('button', { class: 'lit-btn', text: t('crop_done'), onclick: function () { dlg.close(); saveProject(); if (!patchItemById(it)) renderKeepScroll(); } }));
       dlg.appendChild(doneBar);
 
       if (!dlg._litBackdrop) {
@@ -2710,6 +2719,22 @@
       draft.rotate = Number(opts.fromItem.rotate) || 0;
     }
     const start = function (cv) {
+      /* Runde 57: aus einer PDF-Seite gezogene Bildverweise merken sich das
+         gerenderte Bild als Data-URL (wie Uploads, laengste Kante 2000) -
+         so erscheinen sie in der Ansicht und im Export, nicht nur hier. */
+      if (!draft.data && cv && typeof cv.toDataURL === 'function') {
+        const MAXC = 2000;
+        let outC = cv;
+        if (Math.max(cv.width, cv.height) > MAXC) {
+          const scC = MAXC / Math.max(cv.width, cv.height);
+          const cv2C = document.createElement('canvas');
+          cv2C.width = Math.max(1, Math.round(cv.width * scC));
+          cv2C.height = Math.max(1, Math.round(cv.height * scC));
+          cv2C.getContext('2d').drawImage(cv, 0, 0, cv2C.width, cv2C.height);
+          outC = cv2C;
+        }
+        draft.data = outC.toDataURL('image/jpeg', 0.92);
+      }
       window.RMXLitCrop.open({
         src: cv, title: t('imgref_editor'), hint: '',
         crop: draft.crop || null,
@@ -2757,8 +2782,39 @@
           srcSel.addEventListener('change', function () { draft.src = srcSel.value; });
           const pIn = el('input', { class: 'lit-input', type: 'number', min: '1', step: '1', value: draft.page ? String(draft.page) : '1', placeholder: t('imgref_page_q'), 'aria-label': t('imgref_page_q') });
           pIn.addEventListener('input', function () { draft.page = parseInt(pIn.value, 10) || 1; });
+          /* Runde 57: Bild aus der gewaehlten Seite neu rendern - der
+             Verweis bleibt, Dokument/Seite lassen sich nachtraeglich
+             aendern und das Bild zieht nach. */
+          const reload = el('button', { class: 'lit-btn lit-btn--sm', text: t('imgref_reload_page'), title: t('imgref_reload_page'), 'aria-label': t('imgref_reload_page'), onclick: async function () {
+            const sR = state.sources.filter(function (x) { return x.id === draft.src; })[0];
+            if (!sR || !sR.pdf_doc_id) { toast(t('imgref_no_docs')); return; }
+            try {
+              await loadPdfview();
+              const pageR = Math.max(1, parseInt(pIn.value, 10) || 1);
+              const blobR = await window.RMX.api.download(sR.pdf_doc_id, 'pdf');
+              const cvR = await window.RMX.pdfview.pageCanvas(blobR, pageR, 300);
+              const MAXR = 2000;
+              let outR = cvR;
+              if (Math.max(cvR.width, cvR.height) > MAXR) {
+                const scR = MAXR / Math.max(cvR.width, cvR.height);
+                const cv2R = document.createElement('canvas');
+                cv2R.width = Math.max(1, Math.round(cvR.width * scR));
+                cv2R.height = Math.max(1, Math.round(cvR.height * scR));
+                cv2R.getContext('2d').drawImage(cvR, 0, 0, cv2R.width, cv2R.height);
+                outR = cv2R;
+              }
+              draft.page = pageR;
+              draft.data = outR.toDataURL('image/jpeg', 0.92);
+              draft.crop = null;
+              draft.rotate = 0;
+              const dlgR = document.getElementById('lit-dialog');
+              if (dlgR && dlgR.open) dlgR.close();
+              start(outR);
+            } catch (e) { toast(t('img_up_fail')); }
+          } });
           docBox.appendChild(srcSel);
           docBox.appendChild(pIn);
+          docBox.appendChild(reload);
           host.appendChild(own);
           host.appendChild(docBox);
           var draw2 = function () {
@@ -2781,7 +2837,7 @@
             opts.fromItem.crop = null;
             opts.fromItem.rotate = 0;
           }
-          saveProject(); render();
+          saveProject(); renderKeepScroll();
           if (opts.onSaved) opts.onSaved(draft);
         }
       });
@@ -2893,8 +2949,8 @@
       const row = el('div', { class: 'lit-row' });
       row.appendChild(el('span', { class: 'lit-row-main', text: (ir.title || t('imgref_editor')) + ' - ' + imgrefLabel(ir) + (useCount[rid] ? ' (' + useCount[rid] + 'x)' : '') }));
       const actions = el('span', { class: 'lit-row-actions' });
-      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { ir.rotate = ((Number(ir.rotate) || 0) + 270) % 360; saveProject(); render(); } }));
-      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { ir.rotate = ((Number(ir.rotate) || 0) + 90) % 360; saveProject(); render(); } }));
+      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA ' + t('crop_rotate'), title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () { ir.rotate = ((Number(ir.rotate) || 0) + 270) % 360; saveProject(); renderKeepScroll(); } }));
+      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB ' + t('crop_rotate'), title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () { ir.rotate = ((Number(ir.rotate) || 0) + 90) % 360; saveProject(); renderKeepScroll(); } }));
       actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('edit'), title: t('edit'), 'aria-label': t('edit'), onclick: function () { openImageEditor(ir); } }));
       actions.appendChild(el('button', {
         class: 'lit-btn lit-btn--sm lit-btn--danger lit-btn--ico', title: t('lit_remove'), 'aria-label': t('lit_remove'), html: ico('trash'),
@@ -2904,7 +2960,7 @@
           delete p.imgrefs[rid];
           /* Verweise im Text bleiben - ohne Referenz (der Check warnt). */
           PR.walkItems(p, function (it) { if (it.type === 'image' && it.imgref === rid) it.imgref = null; });
-          saveProject(); render();
+          saveProject(); renderKeepScroll();
         }
       }));
       row.appendChild(actions);
@@ -3142,7 +3198,7 @@
       dlg.close();
       saveProject();
       if (opts.onSaved) opts.onSaved(draft);
-      render();
+      renderKeepScroll();
     } }));
     dlg.appendChild(doneBar);
     if (!dlg._litBackdrop) {
@@ -3185,7 +3241,7 @@
           delete p.quoterefs[rid];
           /* Verweise im Text bleiben - ohne Referenz (der Check warnt). */
           PR.walkItems(p, function (it) { if (it.type === 'citation' && it.quoteref === rid) it.quoteref = null; });
-          saveProject(); render();
+          saveProject(); renderKeepScroll();
         }
       }));
       row.appendChild(actions);
@@ -3242,7 +3298,7 @@
     state.profile = profileOf(state.project);
     await saveProject();
     runChecks();
-    render();
+    renderKeepScroll();
     toast(t('version_restored', { n: v }));
   }
 
@@ -3339,7 +3395,7 @@
         const included = p.literature_list.included_sources.slice();
         p.literature_list.manual_order = p.literature_list.manual_order ? null : included;
         saveProject();
-        render();
+        renderKeepScroll();
       }
     });
     bar.appendChild(sortBtn);
@@ -3365,7 +3421,7 @@
           if (i <= 0) return;
           const tmp = arr[i - 1]; arr[i - 1] = arr[i]; arr[i] = tmp;
           p.literature_list.manual_order = arr.slice();
-          saveProject(); render();
+          saveProject(); renderKeepScroll();
         }
       }));
       actions.appendChild(el('button', {
@@ -3375,7 +3431,7 @@
           if (i >= arr.length - 1) return;
           const tmp = arr[i + 1]; arr[i + 1] = arr[i]; arr[i] = tmp;
           p.literature_list.manual_order = arr.slice();
-          saveProject(); render();
+          saveProject(); renderKeepScroll();
         }
       }));
       /* Runde 46: Entfernen einheitlich als Papierkorb. */
@@ -3575,23 +3631,33 @@
     mkField(bodyBox, 'style_f_bibliography_layout', 'bibliography_layout', { choices: [['apa', 'APA'], ['chicago', 'Chicago'], ['mla', 'MLA']] });
     /* Beispielvorschau (runde 37): In-Text und Listeneintrag mit einem
        Musterbeleg, live bei jeder Eingabe im Unterfenster. */
-    const prevBox = el('div', { class: 'lit-styleprev' });
-    bodyBox.appendChild(prevBox);
+    /* Runde 57: Vorschau als eigener Tab (wie in den anderen Editoren);
+       die Tab-Leiste landet wie dort unterhalb des Inhalts. */
+    const prevBox = el('div', { class: 'lit-styleprev lit-tabprev' });
+    prevBox.hidden = true;
+    form.appendChild(prevBox);
+    litEditorTabs(form, bodyBox, prevBox, function () { updatePreview(); });
     updatePreview = function () {
       clear(prevBox);
       prevBox.appendChild(el('span', { class: 'lit-field-label', text: t('style_preview') }));
       const sample = { id: 'beispiel', authors: [{ family: 'Musterfrau', given: 'Anna' }, { family: 'Mustermann', given: 'Ben' }], year: '2024', title: 'Wissenschaftliches Arbeiten mit dem reMarkable', container_title: 'Journal fuer Digitales Lernen', publisher: 'Beispiel Verlag' };
       try {
+        /* Runde 57: Beispielseite - Absatz mit In-Text-Zitat, direktes
+           Zitat im Box-Stil und der Listeneintrag, alles im gewaehlten
+           Stil und im Papier-Look wie in der Projektvorschau. */
+        const paper = el('div', { class: 'lit-paper' });
         const row1 = el('p', { class: 'lit-styleprev-row' });
         row1.appendChild(el('span', { class: 'lit-field-label', text: t('style_preview_intext') }));
         row1.appendChild(el('span', { class: 'lit-styleprev-text', text: F.inText(sample, p, '34') }));
-        prevBox.appendChild(row1);
+        paper.appendChild(row1);
+        const qv = el('div', { class: 'lit-citeview lit-citeview--box' });
+        qv.appendChild(el('p', { class: 'lit-citeview-q', text: '\u201EDas direkte Zitat erscheint im gewaehlten Seitenstil.\u201C' }));
+        qv.appendChild(el('p', { class: 'lit-citeview-c', text: F.inText(sample, p, '34') }));
+        paper.appendChild(qv);
         (F.bibliographyList([sample], p, {}) || []).forEach(function (e) {
-          const row2 = el('p', { class: 'lit-styleprev-row' });
-          row2.appendChild(el('span', { class: 'lit-field-label', text: t('lit_list') }));
-          row2.appendChild(el('span', { class: 'lit-styleprev-text', text: e.label + ' ' + e.text }));
-          prevBox.appendChild(row2);
+          paper.appendChild(el('p', { class: 'lit-bib-row', text: e.label + ' ' + e.text }));
         });
+        prevBox.appendChild(paper);
       } catch (e) { /* ungueltige Entwurfswerte: Vorschau bleibt leer */ }
     };
     updatePreview();
