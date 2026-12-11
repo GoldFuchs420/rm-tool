@@ -249,6 +249,19 @@
     issue_doc_moved: ["Dokument wurde verschoben: {doc}", "Document was moved: {doc}", "Documento spostato: {doc}", "Documento movido: {doc}", "Document d\u00e9plac\u00e9 : {doc}"],
     view_edit: ["Bearbeiten", "Edit", "Modifica", "Editar", "Modifier"],
     view_preview: ["Vorschau", "Preview", "Anteprima", "Vista previa", "Aper\u00e7u"],
+    imgrefs_title: ["Bildverweise", "Figure references", "Riferimenti figure", "Referencias de figuras", "Références de figures"],
+    imgref_add_own: ["Eigenes Bild", "Own image", "Immagine propria", "Imagen propia", "Image propre"],
+    imgref_add_doc: ["Aus PDF-Seite", "From PDF page", "Da pagina PDF", "De página PDF", "Depuis une page PDF"],
+    imgref_none: ["Kein Verweis", "No reference", "Nessun riferimento", "Sin referencia", "Aucune référence"],
+    imgref_editor: ["Bild bearbeiten", "Edit figure", "Modifica immagine", "Editar imagen", "Modifier l'image"],
+    imgref_used_warn: ["Dieser Bildverweis wird in {n} Stelle(n) verwendet. Diese Stellen erscheinen danach ohne Referenz. Wirklich löschen?", "This figure reference is used in {n} place(s). These places will appear without a reference afterwards. Delete anyway?", "Questo riferimento figura è usato in {n} punto/i. Dopo appariranno senza riferimento. Eliminare comunque?", "Esta referencia de figura se usa en {n} lugar(es). Después aparecerán sin referencia. ¿Eliminar igualmente?", "Cette référence de figure est utilisée en {n} endroit(s). Ces endroits apparaîtront ensuite sans référence. Supprimer quand même ?"],
+    imgref_no_ref: ["Bild ohne Verweis ({n})", "Figure without reference ({n})", "Immagine senza riferimento ({n})", "Imagen sin referencia ({n})", "Figure sans référence ({n})"],
+    imgref_incomplete: ["Bildverweis unvollständig, Autor/Jahr/Titel fehlen ({n})", "Incomplete figure reference, author/year/title missing ({n})", "Riferimento figura incompleto, autore/anno/titolo mancanti ({n})", "Referencia de figura incompleta, faltan autor/año/título ({n})", "Référence de figure incomplète, auteur/année/titre manquants ({n})"],
+    imgref_doc_not_listed: ["Bildverweis bezieht sich auf ein Dokument außerhalb der Literaturliste ({n})", "Figure reference points to a document outside the bibliography ({n})", "Riferimento figura a un documento fuori dalla bibliografia ({n})", "Referencia de figura a un documento fuera de la bibliografía ({n})", "Référence de figure vers un document hors bibliographie ({n})"],
+    imgref_page_short: ["S.", "p.", "p.", "p.", "p."],
+    imgref_pick_doc: ["Dokument für den Bildverweis wählen", "Choose document for the figure reference", "Scegli documento per il riferimento figura", "Elegir documento para la referencia de figura", "Choisir le document pour la référence de figure"],
+    imgref_no_docs: ["Kein Dokument zugewiesen. Weise zuerst ein Geräte-PDF in den Quellen zu.", "No document assigned. Assign a device PDF to a source first.", "Nessun documento assegnato. Assegna prima un PDF del dispositivo a una fonte.", "Ningún documento asignado. Asigna primero un PDF del dispositivo a una fuente.", "Aucun document assigné. Assigne d'abord un PDF d'appareil à une source."],
+    imgref_page_q: ["Seite", "Page", "Pagina", "Página", "Page"],
     root_title: ["Inhalt", "Contents", "Contenuto", "Contenido", "Contenu"]
   };
 

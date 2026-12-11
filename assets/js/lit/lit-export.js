@@ -28,6 +28,23 @@
    * { titlepage: [...], toc: [...], body: [...], errors: [], warnings: [] }
    * Block: { kind: 'h'|'p'|'quote'|'ref'|'doc', level?, text, item?, cite? }
    */
+  /** Runde 49: Quelltext eines Bildverweises - Dokument-Fall ueber die
+   *  Literaturquelle, eigener Fall aus den gepflegten Angaben. */
+  function imgRefText(ir, byId, lang) {
+    if (!ir) return '';
+    if (ir.kind === 'doc') {
+      const s = byId ? byId[ir.src] : null;
+      if (!s) return ir.title || '';
+      let pageTxt = 'S.';
+      try {
+        const ps = window.RMXLitT.t('imgref_page_short', null, lang || null);
+        if (ps && ps !== 'imgref_page_short') pageTxt = ps;
+      } catch (e) { /* Fallback oben */ }
+      return R.format.shortTitle(s) + (s.year ? ' (' + s.year + ')' : '') + (ir.page ? ', ' + pageTxt + ' ' + ir.page : '');
+    }
+    return (ir.authors ? ir.authors + ' ' : '') + (ir.year ? '(' + ir.year + ') ' : '') + (ir.title || '');
+  }
+
   function collectBlocks(project, sourcesById, profile, opts) {
     const o = opts || {};
     const F = R.format;
@@ -60,8 +77,20 @@
         }
         blocks.body.push({ kind: 'doc', text: label, item: it, status: status });
       } else if (it.type === 'image') {
+        /* Runde 49: Bildverweise - Bild und Quelle leben in project.imgrefs
+           (it.imgref); alte Items weiterhin unter project.images. */
         const meta = project.images[it.ref] || {};
-        if (meta.data) blocks.body.push({ kind: 'image', data: meta.data, item: it, caption: meta.caption || '', source: meta.source || '' });
+        const ir = it.imgref && project.imgrefs ? project.imgrefs[it.imgref] : null;
+        const imgData = (ir && ir.data) || meta.data || '';
+        const imgCrop = ir ? (ir.crop || null) : (it.crop || null);
+        const imgRot = ir ? (Number(ir.rotate) || 0) : (Number(it.rotate) || 0);
+        const srcText = ir ? imgRefText(ir, sourcesById, project.language) : (meta.source || '');
+        if (imgData) blocks.body.push({
+          kind: 'image', data: imgData,
+          item: { align: it.align, width_pct: it.width_pct, crop: imgCrop, rotate: imgRot },
+          caption: ir ? (ir.caption || '') : (meta.caption || ''),
+          source: srcText
+        });
       } else if (it.type === 'citation') {
         const source = sourcesById[it.source_id];
         if (!source) {
@@ -555,6 +584,34 @@
         enumeration_style: project.enumeration_style
       }).forEach(function (e) {
         drawLines(wrap(e.label + ' ' + e.text, serif, BODY - 0.5, PAGE_W - MARGIN * 2), serif, BODY - 0.5, MARGIN, 12);
+        y -= 3;
+      });
+    }
+
+    /* Runde 49: Bildverweise - dieselben Regeln wie die Literaturliste
+       (jeder verwendete Verweis genau einmal, alphabetisch), eigene
+       Implementierung. */
+    const usedRefs = [];
+    const refSeen = {};
+    R.project.walkItems(project, function (it2) {
+      if (it2.type !== 'image' || !it2.imgref) return;
+      const ir2 = (project.imgrefs || {})[it2.imgref];
+      if (!ir2 || refSeen[ir2.id]) return;
+      refSeen[ir2.id] = true;
+      usedRefs.push(ir2);
+    });
+    if (usedRefs.length) {
+      newPage();
+      let refTitle = 'Bildverweise';
+      try {
+        const rv = window.RMXLitT.t('imgrefs_title', null, project.language);
+        if (rv && rv !== 'imgrefs_title') refTitle = rv;
+      } catch (err) { /* Fallback oben */ }
+      drawLines([refTitle], serifBold, 16, MARGIN, 0);
+      y -= 10;
+      usedRefs.sort(function (a, b2) { return imgRefText(a, byId, project.language).localeCompare(imgRefText(b2, byId, project.language)); });
+      usedRefs.forEach(function (ir2) {
+        drawLines(wrap(imgRefText(ir2, byId, project.language), serif, BODY - 0.5, PAGE_W - MARGIN * 2), serif, BODY - 0.5, MARGIN, 12);
         y -= 3;
       });
     }
