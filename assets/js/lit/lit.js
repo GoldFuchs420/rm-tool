@@ -113,12 +113,21 @@
     up: 'M18 15L12 9L6 15',
     down: 'M6 9L12 15L18 9',
     pagebreak: 'M12 3v10|M7 8l5 5 5-5|M4 21h16',
+    pdf: '<rect x="4" y="2" width="16" height="20" rx="2"/><text x="12" y="15.5" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="inherit">PDF</text>',
+    md: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><text x="7.5" y="15.5" font-size="8" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="inherit">M</text><path d="M16.5 9v6|M14 12.5l2.5 2.5 2.5-2.5"/>',
+    tablet: '<rect x="5" y="2" width="14" height="20" rx="2"/><text x="12" y="13.5" font-size="6.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="inherit">RM</text><circle cx="12" cy="18" r="1" fill="currentColor" stroke="none"/>',
+    chev: 'M6 9l6 6 6-6',
+    eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
     copy: 'M20 9H11a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2z|M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1'
   };
   function ico(name, size) {
-    const paths = (ICO_PATHS[name] || '').split('|').map(function (d) {
-      return '<path d="' + d + '"/>';
-    }).join('');
+    const raw = ICO_PATHS[name] || '';
+    /* Rohe SVG-Fragmente (z. B. PDF/MD/RM-Schriftzuege) bleiben unangetastet. */
+    const paths = raw.indexOf('<') >= 0
+      ? raw
+      : raw.split('|').map(function (d) {
+        return '<path d="' + d + '"/>';
+      }).join('');
     return '<svg class="lit-ico" width="' + (size || 14) + '" height="' + (size || 14) + '" viewBox="0 0 24 24" fill="none" ' +
       'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
   }
@@ -345,6 +354,8 @@
   /* ----------------------------- Tabs ----------------------------- */
 
   function render() {
+    /* Runde 53: Hinweise-Modus als Body-Klasse - ohne Hinweise icons only. */
+    document.body.classList.toggle('hints-on', !!(window.RMXLitHints && window.RMXLitHints.on()));
     /* Untertitel nur bei aktiven Hinweisen zeigen (runde 36); der Text
        selbst steht uebersetzt in der HTML (data-i18n, shared i18n). */
     const sub = document.getElementById('lit-subtitle');
@@ -984,6 +995,34 @@
       row.appendChild(el('span', { class: 'lit-row-sub', text: p.updated_at || '' }));
       const actions = el('span', { class: 'lit-row-actions' });
       actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('proj_open'), onclick: function () { openProject(p.id); } }));
+      /* Runde 53: Export/RM auch in der Projektliste (icons, ohne Hinweise ohne Text). */
+      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm lit-btn--ico', title: t('export_md'), 'aria-label': t('export_md'), html: ico('md'), onclick: function () {
+        const md = EX.toMarkdown(p, state.sources, profileOf(p));
+        downloadBlob(new Blob([md], { type: 'text/markdown' }), safeName(p.title) + '.md');
+        toast(t('export_done'));
+      } }));
+      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm lit-btn--ico', title: t('export_pdf'), 'aria-label': t('export_pdf'), html: ico('pdf'), onclick: async function () {
+        try {
+          const res = await EX.toPdf(p, state.sources, profileOf(p), {
+            consistency: CK.check(p, state.sources.map(function (s) { return s.id; })),
+            loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+          });
+          downloadBlob(res.blob, safeName(p.title) + '.pdf');
+          toast(t('export_done'));
+        } catch (e) { toast(t('export_failed', { msg: (e && e.message) ? e.message : String(e) })); }
+      } }));
+      actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm lit-btn--ico', title: t('export_rm'), 'aria-label': t('export_rm'), html: ico('tablet'), onclick: async function () {
+        if (document.body.classList.contains('rmx-nosrv')) { toast(t('lit_no_server')); return; }
+        try {
+          const res = await EX.toPdf(p, state.sources, profileOf(p), {
+            consistency: CK.check(p, state.sources.map(function (s) { return s.id; })),
+            loadDocumentPdf: function (uuid) { return window.RMX.api.download(uuid, 'pdf'); }
+          });
+          const file = new File([res.blob], safeName(p.title) + '.pdf', { type: 'application/pdf' });
+          await window.RMX.api.upload(file, 'root', null);
+          toast(t('export_rm_ok'));
+        } catch (e) { toast(t('export_failed', { msg: (e && e.message) ? e.message : String(e) })); }
+      } }));
       actions.appendChild(el('button', {
         class: 'lit-btn lit-btn--sm lit-btn--danger', text: t('proj_delete'),
         onclick: async function () {
@@ -1059,7 +1098,7 @@
     /* ... und Import/Upload rechts unten (bisher Export-Leiste unten). */
     const foot = el('div', { class: 'lit-hero-foot' });
     foot.appendChild(el('button', {
-      class: 'lit-btn', html: ico('file') + '<span class="lit-btn-lbl">' + t('export_md') + '</span>',
+      class: 'lit-btn', html: ico('md') + '<span class="lit-btn-lbl">' + t('export_md') + '</span>',
       onclick: function () {
         if (blockOnError()) return;
         const md = EX.toMarkdown(p, state.sources, state.profile);
@@ -1068,7 +1107,7 @@
       }
     }));
     foot.appendChild(el('button', {
-      class: 'lit-btn', html: ico('download') + '<span class="lit-btn-lbl">' + t('export_pdf') + '</span>',
+      class: 'lit-btn', html: ico('pdf') + '<span class="lit-btn-lbl">' + t('export_pdf') + '</span>',
       onclick: async function () {
         if (blockOnError()) return;
         try {
@@ -1086,7 +1125,7 @@
       }
     }));
     foot.appendChild(el('button', {
-      class: 'lit-btn', html: ico('upload') + '<span class="lit-btn-lbl">' + t('export_rm') + '</span>',
+      class: 'lit-btn', html: ico('tablet') + '<span class="lit-btn-lbl">' + t('export_rm') + '</span>',
       onclick: async function () {
         if (blockOnError()) return;
         if (document.body.classList.contains('rmx-nosrv')) { toast(t('lit_no_server')); return; }
@@ -1562,11 +1601,21 @@
         const item = PR.newItem(type, ref, extra);
         recordAndRender('add_item', { node_id: node.id, item: item, order: 0 });
       };
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text') + '<span class="lit-btn-lbl">' + t('item_add_text') + '</span>', onclick: function () { add('text'); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file') + '<span class="lit-btn-lbl">' + t('item_add_doc') + '</span>', onclick: function () { pickDocument(function (doc) { add('document', doc.id, pageExtra(doc)); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload') + '<span class="lit-btn-lbl">' + t('item_upload_image') + '</span>', onclick: function () { uploadImage(node, 0); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes') + '<span class="lit-btn-lbl">' + t('item_add_citation') + '</span>', onclick: function () { pickCitation(function (src) { add('citation', src.id); }); } }));
-      addbar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('item_add_sub') + '</span>', onclick: function () { addChapterTo(node); } }));
+      /* Runde 53: Dropdown-Expander statt Button-Reihe; Bild aus den
+         Bildverweisen, Upload nur beim manuellen Anlegen von Verweisen. */
+      const ddN = el('details', { class: 'lit-dd' });
+      ddN.appendChild(el('summary', { class: 'lit-btn lit-btn--sm', title: t('dd_add'), 'aria-label': t('dd_add'), html: ico('plus') + '<span class="lit-btn-lbl">' + t('dd_add') + '</span>' }));
+      const ddNBox = el('span', { class: 'lit-dd-box' });
+      const ddNBtn = function (titleKey, iconName, fn) {
+        ddNBox.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t(titleKey), 'aria-label': t(titleKey), html: ico(iconName) + '<span class="lit-btn-lbl">' + t(titleKey) + '</span>', onclick: function () { ddN.open = false; fn(); } }));
+      };
+      ddNBtn('item_add_text', 'text', function () { add('text'); });
+      ddNBtn('item_add_doc', 'file', function () { pickDocument(function (doc) { add('document', doc.id, pageExtra(doc)); }); });
+      ddNBtn('item_add_imgref', 'image', function () { pickImgref(function (rid) { add('image', rid); }); });
+      ddNBtn('item_add_citation', 'quotes', function () { pickCitation(function (src) { add('citation', src.id); }); });
+      ddNBtn('item_add_sub', 'plus', function () { addChapterTo(node); });
+      ddN.appendChild(ddNBox);
+      addbar.appendChild(ddN);
       box.appendChild(addbar);
     }
     return box;
@@ -2168,20 +2217,31 @@
       const item = PR.newItem(type, ref, extra);
       recordAndRender('add_item', { node_id: node.id, item: item, order: index + 1 });
     };
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_text'), 'aria-label': t('item_add_text'), html: ico('text'), onclick: function () { addAfter('text'); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_add_doc'), 'aria-label': t('item_add_doc'), html: ico('file'), onclick: function () { pickDocument(function (doc) { addAfter('document', doc.id, pageExtra(doc)); }); } }));
-    actions.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t('item_upload_image'), 'aria-label': t('item_upload_image'), html: ico('upload'), onclick: function () { uploadImage(node, index + 1); } }));
-    actions.appendChild(el('button', {
-      class: 'lit-btn lit-btn--sm', title: t('item_add_citation'), 'aria-label': t('item_add_citation'), html: ico('quotes'),
-      onclick: function () { pickCitation(function (src) { addAfterCitation(node, index, src); }); }
-    }));
-    actions.appendChild(el('button', {
-      class: 'lit-btn lit-btn--sm', title: t('item_add_sub'), 'aria-label': t('item_add_sub'), html: ico('plus'),
-      onclick: function () {
-        const newNodeId = 'node_' + PR.uuid().slice(0, 8);
-        recordAndRender('add_node', { node_id: newNodeId, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length });
-      }
-    }));
+    /* Runde 53: Element-Buttons im Dropdown-Expander - kompakt und mobil-
+       freundlich. Bild kommt aus den Bildverweisen; Upload nur beim
+       manuellen Anlegen von Verweisen (Container Bildverweise). */
+    if (!document._litDdClose) {
+      document._litDdClose = true;
+      document.addEventListener('click', function (ev) {
+        document.querySelectorAll('details.lit-dd[open]').forEach(function (d) { if (!d.contains(ev.target)) d.open = false; });
+      });
+    }
+    const dd = el('details', { class: 'lit-dd' });
+    dd.appendChild(el('summary', { class: 'lit-btn lit-btn--sm', title: t('dd_add'), 'aria-label': t('dd_add'), html: ico('plus') }));
+    const ddBox = el('span', { class: 'lit-dd-box' });
+    const ddBtn = function (titleKey, iconName, fn) {
+      ddBox.appendChild(el('button', { class: 'lit-btn lit-btn--sm', title: t(titleKey), 'aria-label': t(titleKey), html: ico(iconName) + '<span class="lit-btn-lbl">' + t(titleKey) + '</span>', onclick: function () { dd.open = false; fn(); } }));
+    };
+    ddBtn('item_add_text', 'text', function () { addAfter('text'); });
+    ddBtn('item_add_doc', 'file', function () { pickDocument(function (doc) { addAfter('document', doc.id, pageExtra(doc)); }); });
+    ddBtn('item_add_imgref', 'image', function () { pickImgref(function (rid) { addAfter('image', rid); }); });
+    ddBtn('item_add_citation', 'quotes', function () { pickCitation(function (src) { addAfterCitation(node, index, src); }); });
+    ddBtn('item_add_sub', 'plus', function () {
+      const newNodeId = 'node_' + PR.uuid().slice(0, 8);
+      recordAndRender('add_node', { node_id: newNodeId, title: t('chap_title_ph'), level: node.level + 1, parent_id: node.id, order: node.items.length });
+    });
+    dd.appendChild(ddBox);
+    actions.appendChild(dd);
     actions.appendChild(el('button', {
       class: 'lit-btn lit-btn--sm lit-btn--danger', title: t('item_delete'), text: '\u00D7',
       onclick: function () {
@@ -2264,28 +2324,6 @@
    *  fruehere Doppel-Code (addUploadedImage/pickImage) ist zusammengelegt.
    *  Datei waehlen, verkleinern und nur im Projekt ablegen; Titel,
    *  Beschreibung und Quellenangabe pflegt man direkt am Bild. */
-  function uploadImage(node, order) {
-    pickImageFile(function (file) {
-      shrinkImage(file, function (dataUrl) {
-        if (!dataUrl) { toast(t('img_up_fail')); return; }
-        /* Runde 49: Bilder leben als Bildverweis im Projekt - jedes Bild
-           hat damit von Anfang an einen Verweis (Angaben pflegt man im
-           Bild-Editor, Titel zunaechst vom Dateinamen). */
-        const irId = 'ir_' + PR.uuid().slice(0, 8);
-        if (!state.project.imgrefs) state.project.imgrefs = {};
-        state.project.imgrefs[irId] = {
-          id: irId, kind: 'own',
-          title: String(file.name || 'Bild').replace(/\.(png|jpe?g|gif|webp|svg)$/i, ''),
-          caption: '', data: dataUrl, src: '', page: null, authors: '', year: '', rotate: 0, crop: null
-        };
-        const newIt = PR.newItem('image', null);
-        newIt.imgref = irId;
-        recordAndRender('add_item', { node_id: node.id, item: newIt, order: order });
-        toast(t('img_up_ok'));
-      });
-    });
-  }
-
   /** Dokument vom Geraet waehlen (4.1): Live-Baum, kompakte Liste ohne
    *  Upload/Download, Details oder Vorschau — nur auswaehlen und einfuegen.
    *  Runde 27: der Baum wird beim Start vorgeladen und im Cache gehalten
@@ -2457,6 +2495,39 @@
     dlg.showModal();
     q.focus();
     draw();
+  }
+
+  /** Bild aus den Bildverweisen waehlen (runde 53): legt ein Bild-Item an,
+   *  das einen bestehenden Bildverweis referenziert. Upload passiert nur
+   *  beim manuellen Anlegen von Verweisen (Container Bildverweise). */
+  function pickImgref(onPick) {
+    const dlg = document.getElementById('lit-dialog');
+    if (!dlg) return;
+    const refs = state.project.imgrefs || {};
+    const ids = Object.keys(refs);
+    dlg.className = 'lit-dialog';
+    clear(dlg);
+    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('item_add_imgref') }));
+    if (!ids.length) {
+      dlg.appendChild(el('p', { class: 'lit-hint', text: t('imgref_none_hint') }));
+      const bar0 = el('div', { class: 'lit-bar' });
+      bar0.appendChild(el('button', { class: 'lit-btn', text: t('src_cancel'), onclick: function () { dlg.close(); } }));
+      dlg.appendChild(bar0);
+    } else {
+      const listP = el('div', { class: 'lit-list lit-list--pick' });
+      ids.forEach(function (rid) {
+        const rowP = el('button', { class: 'lit-row lit-row--pick', type: 'button' });
+        rowP.appendChild(el('span', { class: 'lit-row-main', text: imgrefLabel(refs[rid]) }));
+        rowP.addEventListener('click', function () { dlg.close(); onPick(rid); });
+        listP.appendChild(rowP);
+      });
+      dlg.appendChild(listP);
+    }
+    if (!dlg._litBackdrop) {
+      dlg._litBackdrop = true;
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });
+    }
+    dlg.showModal();
   }
 
   /* ------------------------- Bildverweise (runde 49) ------------------------- */

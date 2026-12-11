@@ -1,0 +1,33 @@
+/*
+ * Runde 53: Modus- und Mobile-Styles zur Basis lit.css.
+ * - body.hints-on: Hinweise an, Buttons mit Text.
+ * - ohne die Klasse: icons only (keine Button-Texte), kompakter.
+ * - Mobile/Touch: grosse Zielflaechen, volle Eingabebreite, Umbrueche.
+ */
+
+/* Ohne Hinweise: icons only */
+body:not(.hints-on) .lit-btn-lbl { display: none; }
+body:not(.hints-on) .lit-btn { padding: 6px 9px; }
+body:not(.hints-on) .lit-addbar { gap: 4px; }
+
+/* Dropdown-Expander fuer Element-Buttons (runde 53) */
+.lit-dd { position: relative; display: inline-block; }
+.lit-dd > summary { list-style: none; cursor: pointer; }
+.lit-dd > summary::-webkit-details-marker { display: none; }
+.lit-dd[open] > summary { background: rgba(0, 0, 0, .07); }
+.lit-dd-box { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 200px; padding: 8px; border: 1px solid rgba(0, 0, 0, .2); border-radius: 10px; background: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); }
+.lit-dd-box .lit-btn { justify-content: flex-start; white-space: nowrap; }
+.lit-dd-box .lit-btn-lbl { display: inline; }
+
+@media (max-width: 640px) {
+  .lit-btn { min-height: 40px; }
+  .lit-btn-lbl { display: none; }
+  .lit-dd-box .lit-btn-lbl { display: inline; }
+  .lit-bar { flex-wrap: wrap; gap: 8px; }
+  .lit-row-actions { flex-wrap: wrap; }
+  .lit-input, .lit-input--sm, .lit-input--area, select.lit-input { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
+  .lit-pageinp { max-width: 90px; width: auto; }
+  .lit-dialog { padding: 14px; max-width: 96vw; }
+  .lit-hero { padding: 18px 14px; }
+  .lit-item { padding: 10px 2px; }
+}
