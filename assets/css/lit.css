@@ -604,3 +604,32 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 .lit-tabedit { display: block; }
 .lit-tabprev { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 6px 0; }
 .lit-tabprev canvas, .lit-tabprev img { max-width: 100%; max-height: 320px; border: 1px solid rgba(0, 0, 0, .15); background: #fff; }
+
+/* ---------- Runde 58 ---------- */
+
+/* Braun als Akzent fuer Primaer-/Umschalter-Buttons (Editor-Stift,
+   Seitenumbruch, Speichern, ...): brauner Grund, weisses Icon/Label,
+   sichtbare Outline. */
+.lit-btn--primary {
+  background: #8a5a00; color: #fff; border-color: #6f4800;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .35);
+}
+.lit-btn--primary:hover { background: #6f4800; }
+
+/* Bildergalerie fuer die Inline-Seitenvorschau: bis zu drei Seiten
+   nebeneinander, zentriert; reicht die Breite des Containers nicht,
+   scrollt die Galerie horizontal (kein Umbruch). */
+.lit-docprev.lit-gallery {
+  display: flex; gap: 8px; overflow-x: auto; align-items: flex-start;
+}
+.lit-gallery-cell {
+  flex: 0 0 calc((100% - 16px) / 3); min-width: 150px;
+  display: flex; justify-content: center; align-items: flex-start;
+}
+.lit-gallery-cell:first-child { margin-left: auto; }
+.lit-gallery-cell:last-child { margin-right: auto; }
+.lit-gallery-cell canvas {
+  max-width: 100%; width: 100%; height: auto; display: block;
+  background: #fff; border: 1px solid rgba(0, 0, 0, .15); border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .08);
+}
