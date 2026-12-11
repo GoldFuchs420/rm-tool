@@ -262,6 +262,9 @@
     imgref_pick_doc: ["Dokument für den Bildverweis wählen", "Choose document for the figure reference", "Scegli documento per il riferimento figura", "Elegir documento para la referencia de figura", "Choisir le document pour la référence de figure"],
     imgref_no_docs: ["Kein Dokument zugewiesen. Weise zuerst ein Geräte-PDF in den Quellen zu.", "No document assigned. Assign a device PDF to a source first.", "Nessun documento assegnato. Assegna prima un PDF del dispositivo a una fonte.", "Ningún documento asignado. Asigna primero un PDF del dispositivo a una fuente.", "Aucun document assigné. Assigne d'abord un PDF d'appareil à une source."],
     imgref_page_q: ["Seite", "Page", "Pagina", "Página", "Page"],
+    pdf_editor: ["PDF bearbeiten", "Edit PDF", "Modifica PDF", "Editar PDF", "Modifier le PDF"],
+    pdf_editor_title: ["PDF-Editor", "PDF editor", "Editor PDF", "Editor de PDF", "Éditeur PDF"],
+    pdf_to_imgref: ["Als Bildverweis übernehmen", "Use as figure reference", "Usa come riferimento figura", "Usar como referencia de figura", "Utiliser comme référence de figure"],
     root_title: ["Inhalt", "Contents", "Contenuto", "Contenido", "Contenu"]
   };
 

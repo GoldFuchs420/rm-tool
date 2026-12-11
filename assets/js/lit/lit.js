@@ -1563,7 +1563,11 @@
       /* Seitenbereich direkt am Item pflegen (runde 32): leer = ganzes
          Dokument; dieselbe Datei kann mehrfach mit anderen Bereichen
          referenziert werden. */
-      if (!preview) { wrap.appendChild(pageRangeFields(it)); wrap.appendChild(docEmbedFields(it)); }
+      if (!preview) {
+        const ebar = el('div', { class: 'lit-bar' });
+        ebar.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('pdf_editor'), title: t('pdf_editor_title'), 'aria-label': t('pdf_editor'), onclick: function () { openPdfEditor(it); } }));
+        wrap.appendChild(ebar);
+      }
     } else if (it.type === 'image') {
       /* Runde 49: Bildverweise - Bild und Quelle leben in project.imgrefs
          (it.imgref); alte Items weiterhin unter project.images. */
@@ -1766,52 +1770,18 @@
     return ' [' + t('page_range_short', { from: from, to: to }) + ']';
   }
   /** von/bis-Felder fuer den Seitenbereich eines Dokument-Items. */
-  function pageRangeFields(it) {
-    const box = el('div', { class: 'lit-pagefields' });
-    const mk = function (labelKey, val) {
-      const inp = el('input', {
-        class: 'lit-input lit-input--sm lit-pageinp', type: 'number', min: '1',
-        value: val == null ? '' : String(val),
-        placeholder: t(labelKey), 'aria-label': t(labelKey)
-      });
-      return inp;
-    };
-    const fromInp = mk('page_from', it.page_from);
-    const toInp = mk('page_to', it.page_to);
-    const apply = function () {
-      const rawFrom = fromInp.value.trim();
-      const rawTo = toInp.value.trim();
-      if (!rawFrom && !rawTo) {
-        it.page_from = null; it.page_to = null;
-        saveProject(); render();
-        return;
-      }
-      const from = parseInt(rawFrom || '1', 10);
-      const to = parseInt(rawTo || rawFrom, 10);
-      if (!from || !to || from < 1 || to < from) { toast(t('page_bad')); return; }
-      it.page_from = from; it.page_to = to;
-      saveProject(); render();
-    };
-    fromInp.addEventListener('change', apply);
-    toInp.addEventListener('change', apply);
-    box.appendChild(fromInp);
-    box.appendChild(el('span', { class: 'lit-pagefields-dash', text: '\u2013', 'aria-hidden': 'true' }));
-    box.appendChild(toInp);
-    return box;
-  }
-
   /* ----------------- Ausschneiden-Editor (runde 42) ----------------- */
 
   /** PDF-Seite (page_from) im Ausschneiden-Editor oeffnen. Ergebnis sind
    *  Bruchteile + Drehung am Item; der Export rastert dann mit 300 dpi. */
-  function openDocCrop(it) {
+  function openDocCrop(it, pageOverride, reopen) {
     const uuid = it && it.ref;
     if (!uuid || !window.RMX || !window.RMX.api || !window.RMXLitCrop) return;
     loadPdfview().then(function () {
       if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
       return docPreviewBlobs[uuid];
     }).then(function (blob) {
-      const page = Math.max(1, Number(it.page_from) || 1);
+      const page = Math.max(1, Number(pageOverride) || Number(it.page_from) || 1);
       return window.RMX.pdfview.pageCanvas(blob, page, 150).then(function (cv) {
         /* Runde 46: die Drehung des Elements steckt bereits in der
            gezeigten Seite; der Rahmen bezieht sich auf das Gedrehte. */
@@ -1823,11 +1793,12 @@
       window.RMXLitCrop.open({
         src: r.cv, title: t('crop_title'), hint: t('crop_hint'),
         crop: r.crop,
-        scope: { value: 'all', page: r.page },
+        scope: { value: reopen ? 'page' : 'all', page: r.page },
         t: function (k) { return t(k); },
         onDone: function (c) {
           if (!c) return;
           applyDocCrop(it, c, r.page);
+          if (reopen) openPdfEditor(it);
         }
       });
     }).catch(function () { /* still */ });
@@ -1853,67 +1824,190 @@
     saveProject(); render();
   }
 
+  /* ------------------- PDF-Editor (runde 50) ------------------- */
+
+  /** PDF-Editor: alles, was die DARSTELLUNG eines Dokuments im Projekt
+   *  betrifft, in einem Dialog - die PDF selbst bleibt unveraendert.
+   *  Seitenbereich, Miniaturansicht aller Seiten mit Drehen/Zuschneiden
+   *  je Seite, Drehung/Skalierung fuer den Einbettungsmodus. */
+  function openPdfEditor(it) {
+    const uuid = it && it.ref;
+    if (!uuid || !window.RMX || !window.RMX.api) return;
+    loadPdfview().then(function () {
+      if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
+      return docPreviewBlobs[uuid];
+    }).then(function (blob) {
+      return window.RMX.load.pdfLib().then(function () { return blob.arrayBuffer(); })
+        .then(function (ab) { return PDFLib.PDFDocument.load(ab); })
+        .then(function (inner) { return { blob: blob, n: inner.getPageCount() }; });
+    }).then(function (r) {
+      const dlg = document.getElementById('lit-dialog');
+      if (!dlg) return;
+      dlg.className = 'lit-dialog';
+      clear(dlg);
+      const meta = state.project.documents[it.ref] || {};
+      dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('pdf_editor_title') }));
+      dlg.appendChild(el('p', { class: 'lit-hint', text: meta.label || it.ref || '' }));
+
+      /* Seitenbereich (leer = ganzes Dokument). */
+      const rangeBar = el('div', { class: 'lit-bar' });
+      const mkInp = function (labelKey, val) {
+        return el('input', { class: 'lit-input lit-input--sm lit-pageinp', type: 'number', min: '1', value: val == null ? '' : String(val), placeholder: t(labelKey), 'aria-label': t(labelKey) });
+      };
+      const fromInp = mkInp('page_from', it.page_from);
+      const toInp = mkInp('page_to', it.page_to);
+      const applyRange = function () {
+        const rawFrom = fromInp.value.trim();
+        const rawTo = toInp.value.trim();
+        if (!rawFrom && !rawTo) { it.page_from = null; it.page_to = null; saveProject(); openPdfEditor(it); return; }
+        const from = parseInt(rawFrom || '1', 10);
+        const to = parseInt(rawTo || rawFrom, 10);
+        if (!from || !to || from < 1 || to < from) { toast(t('page_bad')); return; }
+        it.page_from = from; it.page_to = to;
+        saveProject(); openPdfEditor(it);
+      };
+      fromInp.addEventListener('change', applyRange);
+      toInp.addEventListener('change', applyRange);
+      rangeBar.appendChild(fromInp);
+      rangeBar.appendChild(el('span', { class: 'lit-pagefields-dash', text: '\u2013', 'aria-hidden': 'true' }));
+      rangeBar.appendChild(toInp);
+      dlg.appendChild(rangeBar);
+
+      /* Miniaturansichten: jede Seite mit Drehen, Zuschneiden, Zurueck-
+         setzen und Uebernahme als Bildverweis. */
+      const rows = el('div', { class: 'lit-pdfrows' });
+      dlg.appendChild(rows);
+      const from = Math.max(1, Math.floor(Number(it.page_from)) || 1);
+      const to = Math.min(r.n, Math.max(from, Math.floor(Number(it.page_to)) || r.n));
+      let chain = Promise.resolve();
+      for (let pi = from; pi <= to; pi++) {
+        chain = chain.then(function () {
+          if (!dlg.isConnected) return null;
+          return window.RMX.pdfview.pageCanvas(r.blob, pi, 120);
+        }).then(function (cv) {
+          if (!cv || !dlg.isConnected) return;
+          const eff = window.RMXLitCrop && typeof window.RMXLitCrop.effective === 'function'
+            ? window.RMXLitCrop.effective(it, pi)
+            : { crop: it.crop || null, rotate: Number(it.rotate) || 0 };
+          const row = el('div', { class: 'lit-pdfrow' });
+          const shown = window.RMXLitCrop && typeof window.RMXLitCrop.applyCrop === 'function'
+            ? window.RMXLitCrop.applyCrop(cv, eff.crop, eff.rotate, '#fff')
+            : cv;
+          row.appendChild(shown);
+          const side = el('div', { class: 'lit-pdfrow-actions' });
+          side.appendChild(el('span', { class: 'lit-pdfpage-num', text: t('imgref_page_q') + ' ' + pi }));
+          const act = el('div', { class: 'lit-bar' });
+          act.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BA', title: t('crop_rot_left'), 'aria-label': t('crop_rot_left'), onclick: function () {
+            it.pages = it.pages || {};
+            it.pages[String(pi)] = { crop: eff.crop, rotate: ((Number(eff.rotate) || 0) + 270) % 360 };
+            saveProject(); openPdfEditor(it);
+          } }));
+          act.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: '\u21BB', title: t('crop_rot_right'), 'aria-label': t('crop_rot_right'), onclick: function () {
+            it.pages = it.pages || {};
+            it.pages[String(pi)] = { crop: eff.crop, rotate: ((Number(eff.rotate) || 0) + 90) % 360 };
+            saveProject(); openPdfEditor(it);
+          } }));
+          act.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openDocCrop(it, pi, true); } }));
+          if (it.pages && it.pages[String(pi)]) {
+            act.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () {
+              delete it.pages[String(pi)];
+              if (!Object.keys(it.pages).length) it.pages = null;
+              saveProject(); openPdfEditor(it);
+            } }));
+          }
+          side.appendChild(act);
+          side.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('pdf_to_imgref'), title: t('pdf_to_imgref'), 'aria-label': t('pdf_to_imgref'), onclick: function () { pageToImgref(it, pi); } }));
+          row.appendChild(side);
+          rows.appendChild(row);
+        });
+      }
+
+      /* Darstellung: Drehung aller Seiten, Skalierung im Bild-Modus. */
+      const tail = el('div', { class: 'lit-bar' });
+      const rotSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('embed_rotate'), title: t('embed_rotate') });
+      [['0', '0\u00B0'], ['90', '90\u00B0'], ['180', '180\u00B0'], ['270', '270\u00B0']].forEach(function (o) {
+        const opt = el('option', { value: o[0], text: o[1] });
+        if (String(Number(it.rotate) || 0) === o[0]) opt.selected = true;
+        rotSel.appendChild(opt);
+      });
+      rotSel.addEventListener('change', function () { it.rotate = parseInt(rotSel.value, 10) || 0; saveProject(); openPdfEditor(it); });
+      tail.appendChild(rotSel);
+      if ((it.embed || 'pdf') === 'image') {
+        const mkDim = function (key, val) {
+          const rowD = el('div', { class: 'lit-bar' });
+          const sl = el('input', {
+            class: 'lit-slider', type: 'range', min: '5', max: '100', step: '5',
+            value: String(Math.round(Math.min(1, Math.max(0.05, val == null ? 1 : Number(val))) * 100)),
+            'aria-label': t(key), title: t(key)
+          });
+          const sval = el('span', { class: 'lit-slider-val', text: sl.value + '%' });
+          sl.addEventListener('input', function () { sval.textContent = sl.value + '%'; });
+          rowD.appendChild(sl);
+          rowD.appendChild(sval);
+          return { row: rowD, sl: sl };
+        };
+        const wD = mkDim('embed_width', it.img_w);
+        const hD = mkDim('embed_height', it.img_h);
+        const applyDim = function () {
+          it.img_w = (parseInt(wD.sl.value, 10) || 100) / 100;
+          it.img_h = (parseInt(hD.sl.value, 10) || 100) / 100;
+          saveProject();
+        };
+        wD.sl.addEventListener('change', applyDim);
+        hD.sl.addEventListener('change', applyDim);
+        tail.appendChild(wD.row);
+        tail.appendChild(hD.row);
+      }
+      dlg.appendChild(tail);
+
+      const doneBar = el('div', { class: 'lit-bar' });
+      doneBar.appendChild(el('button', { class: 'lit-btn', text: t('crop_done'), onclick: function () { dlg.close(); saveProject(); render(); } }));
+      dlg.appendChild(doneBar);
+
+      if (!dlg._litBackdrop) {
+        dlg._litBackdrop = true;
+        dlg.addEventListener('click', function (ev) { if (ev.target === dlg) dlg.close(); });
+      }
+      if (!dlg.open && typeof dlg.showModal === 'function') dlg.showModal();
+    }).catch(function () { /* still */ });
+  }
+
+  /** Seite als Bildverweis uebernehmen (runde 50): die PDF bleibt
+   *  unveraendert - aus der Seite wird ein eigenes Bild gerendert und im
+   *  Bild-Editor zugeschnitten. Gehoert die PDF zu einer Literaturquelle,
+   *  wird der Verweis direkt verknuepft. */
+  async function pageToImgref(it, pi) {
+    try {
+      const uuid = it.ref;
+      if (!docPreviewBlobs[uuid]) docPreviewBlobs[uuid] = window.RMX.api.download(uuid, 'pdf');
+      const blob = await docPreviewBlobs[uuid];
+      const cv = await window.RMX.pdfview.pageCanvas(blob, pi, 300);
+      const MAX = 2000;
+      let out = cv;
+      if (Math.max(cv.width, cv.height) > MAX) {
+        const sc = MAX / Math.max(cv.width, cv.height);
+        const cv2 = document.createElement('canvas');
+        cv2.width = Math.max(1, Math.round(cv.width * sc));
+        cv2.height = Math.max(1, Math.round(cv.height * sc));
+        cv2.getContext('2d').drawImage(cv, 0, 0, cv2.width, cv2.height);
+        out = cv2;
+      }
+      const src = state.sources.filter(function (s) { return s.pdf_doc_id === uuid; })[0] || null;
+      openImageEditor(null, {
+        srcCanvas: out,
+        src: src ? src.id : '',
+        page: pi,
+        title: src ? '' : ((state.project.documents[uuid] || {}).label || ''),
+        onSaved: function () { openPdfEditor(it); }
+      });
+    } catch (e) { /* still */ }
+  }
+
   /** Hochgeladenes Bild im Editor oeffnen; das Original im Projekt bleibt
    *  unangetastet, der Ausschnitt liegt nicht-destruktiv am Item. */
   /** Einbettungs-Optionen fuer Dokument-Items (runde 35): ganze PDF-Seiten
    *  oder Raster-Bild (300 dpi), Drehung, Breite/Hoehe als Anteil der
    *  Dokumentbreite/-hoehe (1 = maximal, Proportionen bleiben erhalten). */
-  function docEmbedFields(it) {
-    const box = el('div', { class: 'lit-embedfields' });
-    const modeSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('embed_mode') });
-    [['pdf', 'embed_pdf'], ['image', 'embed_image']].forEach(function (o) {
-      const opt = el('option', { value: o[0], text: t(o[1]) });
-      if ((it.embed || 'pdf') === o[0]) opt.selected = true;
-      modeSel.appendChild(opt);
-    });
-    modeSel.addEventListener('change', function () { it.embed = modeSel.value; saveProject(); render(); });
-    box.appendChild(modeSel);
-    const rotSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('embed_rotate') });
-    [['0', '0\u00B0'], ['90', '90\u00B0'], ['180', '180\u00B0'], ['270', '270\u00B0']].forEach(function (o) {
-      const opt = el('option', { value: o[0], text: o[1] });
-      if (String(Number(it.rotate) || 0) === o[0]) opt.selected = true;
-      rotSel.appendChild(opt);
-    });
-    rotSel.addEventListener('change', function () { it.rotate = parseInt(rotSel.value, 10) || 0; saveProject(); });
-    box.appendChild(rotSel);
-    if ((it.embed || 'pdf') === 'image') {
-      /* Runde 46: Skalierung als Slider (Breite/Hoehe in Prozent). */
-      const mkDim = function (key, val) {
-        const row = el('div', { class: 'lit-bar' });
-        const sl = el('input', {
-          class: 'lit-slider', type: 'range', min: '5', max: '100', step: '5',
-          value: String(Math.round(Math.min(1, Math.max(0.05, val == null ? 1 : Number(val))) * 100)),
-          'aria-label': t(key), title: t(key)
-        });
-        const sval = el('span', { class: 'lit-slider-val', text: sl.value + '%' });
-        sl.addEventListener('input', function () { sval.textContent = sl.value + '%'; });
-        row.appendChild(sl);
-        row.appendChild(sval);
-        return { row: row, sl: sl };
-      };
-      const wD = mkDim('embed_width', it.img_w);
-      const hD = mkDim('embed_height', it.img_h);
-      const applyDim = function () {
-        it.img_w = (parseInt(wD.sl.value, 10) || 100) / 100;
-        it.img_h = (parseInt(hD.sl.value, 10) || 100) / 100;
-        saveProject();
-      };
-      wD.sl.addEventListener('change', applyDim);
-      hD.sl.addEventListener('change', applyDim);
-      box.appendChild(wD.row);
-      box.appendChild(hD.row);
-    }
-    /* Runde 42: Ausschneiden-Editor; ein aktiver Ausschnitt erzwingt den
-       Raster-Pfad im Export. */
-    box.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_open'), title: t('crop_open'), 'aria-label': t('crop_open'), onclick: function () { openDocCrop(it); } }));
-    /* Runde 44: Ausschnitt zuruecksetzen (loescht Item-weit und pro Seite). */
-    if (it.crop || it.pages) {
-      box.appendChild(el('button', { class: 'lit-btn lit-btn--sm', text: t('crop_reset_item'), title: t('crop_reset_item'), 'aria-label': t('crop_reset_item'), onclick: function () { it.crop = null; it.pages = null; saveProject(); render(); } }));
-      box.appendChild(el('span', { class: 'lit-cropbadge', text: t('crop_badge') }));
-    }
-    return box;
-  }
-
   function renderDocPreview(host, it) {
     const uuid = it && it.ref;
     if (!uuid || !window.RMX || !window.RMX.api) { host.innerHTML = ''; return; }
@@ -2313,7 +2407,7 @@
       ? JSON.parse(JSON.stringify(entry))
       : {
           id: 'ir_' + PR.uuid().slice(0, 8), kind: opts.src ? 'doc' : 'own',
-          title: '', caption: '', data: opts.dataUrl || '', src: opts.src || '',
+          title: opts.title || '', caption: '', data: opts.dataUrl || '', src: opts.src || '',
           page: opts.page || null, authors: '', year: '', rotate: 0, crop: null
         };
     if (isNew && opts.fromItem && opts.dataUrl) {
@@ -2382,6 +2476,7 @@
             opts.fromItem.rotate = 0;
           }
           saveProject(); render();
+          if (opts.onSaved) opts.onSaved(draft);
         }
       });
     };
