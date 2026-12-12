@@ -4,160 +4,47 @@
 
 **reMarkable Toolkit** ist eine Chrome-Erweiterung (Manifest V3), die Web-Artikel
 im Lesemodus und Bilder einer Webseite als sauber formatierte PDFs direkt an ein
-reMarkable-Tablet sendet — plus eine vollwertige Dateiverwaltung für das Gerät,
-in der Optik von reMarkables eigenem Ark-Design.
+reMarkable-Tablet sendet, dazu eine vollwertige Dateiverwaltung für das Gerät und
+eine Literatur-Verwaltung mit Zitierstilen, Gliederungsprojekten und Export.
+Die Oberfläche folgt dem Ark-Design des reMarkable und ist in fünf Sprachen
+verfügbar (Deutsch, Englisch, Italienisch, Spanisch, Französisch).
+
+Dieses Dokument ist ein Handbuch und in vier Teile gegliedert:
+
+1. **Einführung** - was die Erweiterung tut, Installation, erste Schritte
+2. **Funktionsbeschreibung im Detail** - alle Bereiche im Überblick
+3. **Technische Beschreibung** - Module, Datenmodelle, Tests
+4. **FAQ** - die wichtigsten Fragen kurz beantwortet
 
 ---
 
-## Funktionen
+# Teil 1: Einführung
 
-### Popup — senden mit einem Klick
-Kopfzeile (runde 28/30): Modul-Buttons (Dateiverwaltung, Literatur) links,
-die Sprachwahl ganz rechts oben und darunter rechts der Hinweis-Schalter —
-die beiden Kopfzeilen stapeln sich sauber untereinander (Fix für die
-überlappenden Headerelemente). Leere Bereiche verschwinden jetzt vollständig:
-„Bilder“ nur wenn auswählbare Bilder übrig bleiben, „Dokumente“ nur bei
-verlinkten PDF/EPUBs, „Literature & Citation“ nur bei erkannten
-wissenschaftlichen Quellen — auch beim Start, bevor der Scan fertig ist.
-- **Artikel als PDF im Lesemodus**: Werbung, Navigation und Sidebars werden
-  entfernt; echtes Kapitel-Umbrechen (keine Überschrift allein am Seitenende),
-  Aufzählungen, Zitate, Fußzeile mit Quelle und Bild-Umfluss inkl. Orphan-Schutz.
-- **Bilder sammeln**: Alle echten Bilder der Seite (keine Werbe-/Schmuckbilder)
-  als durchscrollbarer Streifen — zusammenhängend als ein PDF oder, per Schalter
-  „Ein Bild pro PDF", als Einzeldateien. Bildnamen aus dem Alt-Text, sonst
-  „Bilder von {Titel} – n". Minimalbreiten-Slider filtert Icons und Zierbilder.
-- **Literatur: nur Informationen im Popup** (Runde 27): Erkennt das Popup eine wissenschaftliche Quelle (DOI, Meta-Tags), erscheint die Karte mit Titel, Autoren, Jahr und DOI; „An Literatur senden“ übermittelt die Informationen an die Literatur-Ansicht und öffnet sie in einem neuen Tab (`literature.html#src=<id>`, auf diesen Eintrag gefiltert) — die Dateizuordnung (Vollversion/Abstract/weitere Dokumente) passiert ausschließlich dort im Quellen-Editor. Existiert bereits ähnliche Literatur (gleicher DOI oder ähnlicher Titel), wird die bestehende Quelle aktualisiert statt doppelt angelegt. Keine wissenschaftliche Quelle: der ganze Expander bleibt weg.
-- **Kombinierbar**: Webseite, Dokumente und Bilder gehen mit einem Klick gemeinsam an alle
-  erreichbaren Server; der Status-Expander zeigt je Datei ✓/✗ je Server. Die
-  Expander erscheinen nur, wenn es etwas zu tun gibt: „Literature & Citation“
-  nur bei wissenschaftlichen Quellen, „Bilder“ nur bei gefundenen Bildern,
-  „Dokumente“ nur bei verlinkten PDF-/EPUB-Dateien.
-- **Dokumente-Expander**: Neben „Webseite als PDF“ listet ein eigener Expander (wie beim Bilder-Streifen) alle verlinkten PDF-/EPUB-Dokumente der Seite. Auswählen und gemeinsam mit dem Senden-Button übertragen — ganz ohne Literatur-Bezug; EPUBs behalten ihre Endung. Der Expander erscheint nur, wenn es verlinkte Dokumente gibt.
-- **Schriftgröße pro Website und Dokumenttyp** (Artikel, PDF, Code, Markdown)
-  gespeichert; der letzte Wert gilt als Default. 5 Sprachen (de, en, it, es, fr)
-  direkt im Popup umschaltbar.
-- **Code-/Markdown-Links**: sources mit Endung `.js`, `.ts`, `.py`, `.sh`, ...
-  landen als formatierter Code im PDF (Zeilennummern, GitHub-artiges
-  Syntax-Highlighting, Klassen/Blöcke werden nicht zerteilt, kompakte Ränder
-  mit Zeilennummern am Seitenrand); der Dateiname trägt die Endung (z. B.
-  `widgets.js.pdf`) und `.md` wird weiter als lesbares Dokument gerendert.
-  Die Schriftgröße kommt aus dem Popup-Slider. `.html`-URLs gelten seit
-  Runde 30 NICHT mehr als Code — eine Webseite (z. B. tagesschau.de) wird
-  immer als lesbares, visuelles PDF gerendert; nur hochgeladene HTML-Dateien
-  werden weiterhin als Code formatiert.
-- **EPUB-Durchreichung**: `.epub`-Dateien und EPUB-Links werden unverändert
-  an das Tablet gesendet — der Geräteimport unterstützt EPUB nativ, eine
-  PDF-Umwandlung entfällt.
-- **Verbindungs-Gating**: Ohne erreichbaren Server wird nur die Serverliste
-  gezeigt — kein Senden-Button, der ins Leere läuft.
+## Was kann die Erweiterung?
 
-### Dateimanager — das reMarkable im Browser
-- Ordner-Navigation, Favoriten, Suche und Filter (Zeitraum 30/14/7 Tage mit
-  Kalender-Icon, Dateitypen PDF/EPUB/Notebook je Checkbox).
-- **Header mit 5px Rand** (runde 29): Sprache und Hinweis-Schalter liegen in Dateimanager und Literatur ganz rechts am Rand — kein Überhang mehr, der Rand ist auf 5px begrenzt.
-- **Info- und Vorschau-Button neu sortiert** (runde 29/30): Das Info-Icon sitzt oben rechts neben dem Dateititel (5px Abstand, der Titeltext umfließt es), der Vorschau-Button liegt bei aktiven Vorschaubildern in einem eigenen Element unten rechts auf der Ecke DES BILDES (wie beim Upload/Import); ohne Vorschaubilder sitzt er bündig unter dem Dateityp-Icon.
-- **Literatur-Buch-Button** (runde 28/29, je Dokumentzeile): Eintrag vorhanden = weißes Icon mit weißer Umrandung auf brauner Fläche, fehlt = graues Icon mit grauer Umrandung auf weißem Grund — ein Klick öffnet die Literatur-Ansicht mit dem Eintrag zur Datei in einem neuen Tab (`literature.html#doc=<uuid>`); fehlt noch kein Eintrag, wird der Datensatz sofort angelegt und automatisch in den Bearbeiten-Modus geschaltet. Die Details-Ansicht zeigt die Literaturangaben rein informativ an.
-- **Import** von PDF, EPUB, RMDoc, JPG/PNG/SVG, Markdown, Text, Code-Dateien
-  (JS/TS/PY/SH ... werden als formatiertes PDF mit Zeilennummern umgewandelt,
-  HTML ebenfalls als Code) sowie ZIP/TAR-Archiven: Vorschau entsteht
-  automatisch, Einträge sind jederzeit ergänz- und entfernbar, ein Klick lädt
-  die ganze Liste hoch; Namensoptionen (Datumspräfix, nur einfache Zeichen)
-  wie im Export.
-- **Export** als PDF oder RMDoc, einzeln oder als ZIP/TAR.GZ mit Ordnerstruktur.
-- Inline-PDF-Vorschau, Details-Dialog, Mini-Vorschaubilder in der Dateiliste.
+reMarkable Toolkit verbindet den Browser mit dem reMarkable-Tablet und deckt
+drei Bereiche ab:
 
-### Literatur — wissenschaftliches Arbeiten (neu in 1.3.0)
-Eigene Ansicht `literature.html` (Link im Dateimanager-Header). **Projekte sind
-das Zentrum** (runde 30): der Projekte-Tab steht vorn; Quellen und Stile sind
-als abgesetzte Verwaltung (kleiner, gedämpfter, hinter einem Trennstrich)
-angeordnet und bleiben voll nutzbar.
-
-- **Quellen**: Metadaten-Erkennung über DOI (Crossref), ISBN (Open Library,
-  Fallback Google Books) und Website-Meta-Tags (Google Scholar/Highwire,
-  Dublin Core, OpenGraph); PDF-Erkennung über DOI-/ISBN-Regex auf Seite 1.
-  Nicht erkanntes wird manuell ergänzt; die Rohantwort der API bleibt als
-  `raw_json` gespeichert, damit später ohne erneuten Download neu aufgelöst
-  werden kann. Jede Quelle ist eine eigene JSON-Datei
-  (`literature/sources/<id>.json`, Schrägstriche im DOI werden zu `-`), alle
-  Schreibvorgänge laufen atomar (Temp-Datei → ersetzen → aufräumen).
-- **Projekte**: Jedes Projekt beginnt mit einem eigenen Titel-Schritt
-  (großer Titel-Dialog, Enter = Erstellen); im Projekt steht der Titel als
-  Hero mit Kurzinfo-Chips (Sprache, Zitierstil, Kapitelzahl). Dokument-/Bild-
-  referenzen per UUID (Inhalte bleiben auf dem Tablet, Status ok / verschoben /
-  fehlt wird live geprüft), gemischte Gliederungslisten aus Handschrift,
-  Bildern, Zitat-Karten und Unterkapiteln mit Drag & Drop über gemeinsame
-  Dropfelder, dezimal-hierarchische Nummerierung, projektweite Aufzählungen
-  A)/1), Titelseite, Literaturliste mit alphabetischer oder manueller
-  Reihenfolge und Aufzählungs-Labels, Konsistenzcheck (zitiert, aber nicht
-  gelistet = Fehler, der den Export blockiert; gelistet, aber nicht zitiert =
-  Warnung) sowie Undo/Redo über ein append-only-Änderungsprotokoll
-  (`history.jsonl` + Snapshots nach 200 Ops).
-- **Export**: Markdown vollständig; PDF mit pdf-lib inkl. Titelseite,
-  römisch/arabischer Seitennummerierung, eingebetteten Handschrift-PDFs (live
-  vom Gerät geladen) , hochgeladene Bilder und Literaturliste am Ende. „Kapitel hinzufügen“ nutzt die volle Zeilenbreite; alle Einfügen-Buttons (Text, Dokument, Bild, Zitat, Unterkapitel) tragen Texteditor-Icons. Neben den Export-Buttons
-  überträgt **„Übertragen“** das Projekt-PDF direkt auf das reMarkable
-  (fehlt kein Server, erscheint ein Hinweis statt eines Fehlers).
-- **Bilder hochladen**: „Bild einfügen“ akzeptiert auch lokale Dateien (PNG/JPG, automatisch auf 1400px verkleinert); sie erscheinen direkt in der Projektansicht, zählen nicht als fehlende Geräte-Dateien und werden beim PDF-Export mittig eingebettet.
-- **Bildquellen-Tab**: Bilder gibt es auf dem reMarkable technisch nicht — sie leben in einer eigenen Bibliothek (Titel + Beschreibung, Thumbnail-Kacheln) und werden in Projekten verlinkt statt kopiert; „Bild einfügen“ wählt aus der Bibliothek oder lädt neu hoch (Uploads landen automatisch in der Bibliothek). Die `unlimitedStorage`-Berechtigung behebt den `kQuotaBytes`-Fehler beim Bild-Hochladen (Data-URLs konnten das 10-MB-Limit von `chrome.storage.local` füllen).
-- **Quellen-Editor in Sektionen** (Runde 26/27): Vollversion, Abstract und weitere zugehörige Dokumente (`src.related`) werden getrennt gepflegt und sind aus-/einklappbar — offen nur bei vorhandener Zuweisung; fehlende Dateien sind direkt ersichtlich („fehlt“). Basisdaten stehen offen, Seltenes (Band, Seiten, DOI, ISBN, URL) ist zugeklappt; beim Bearbeiten wird nur der aktuelle Eintrag gezeigt. **Dokument wählen** ist vorgeladen (kein Warten), mit Refresh-Knopf und den zehn letzten Uploads oben. Beim Speichern schreibt der Editor die Literaturdaten inklusive `lit_id` in die Geräte-Metadaten, sodass der Dateimanager den Eintrag direkt öffnen kann. Seit Runde 28 ohne den Abschnitt „Letzte Uploads“ — die Liste ist standardmäßig absteigend nach Änderungsdatum sortiert (frische Uploads stehen automatisch oben); Titel und Pfad stehen je in einer eigenen, abgeschnittenen Zeile (vollständiger Text bei Hover/Berühren), und der Dialog lässt sich auch ohne Auswahl über den Backdrop schließen. Sektionen und Falt-Gruppen zeigen über ihre Outline den Zustand: braun = belegt, grau = leer.
-- **Seitenbereiche für Dokumente** (runde 32): Beim Einfügen eines Dokuments in ein Projekt lässt sich im zweiten Dialogschritt ein Seitenbereich (von/bis, leer = ganzes Dokument) wählen — z. B. für Kapitel 1 S. 3–5 eines Dokuments und S. 2 eines anderen. Dieselbe Datei kann mehrfach mit unterschiedlichen Bereichen referenziert werden; der Bereich lässt sich auch später direkt am Item ändern (von/bis-Felder). Vorschau und PDF-/Markdown-Export berücksichtigen den Bereich.
-- **Literaturverzeichnis ohne Dubletten**: Im Projekt werden Quellen, die bereits im Verzeichnis stehen, in der Auswahl nicht erneut angeboten — jede Quelle erscheint genau einmal.
-- **Löschen mit Schutz**: Quellen und Bildquellen lassen sich nur löschen, wenn sie in keinem Projekt verwendet werden (Hinweis nennt die Zahl; Verweise werden nie automatisch mitgelöscht).
-- **Datei-Details sind read-only**: Die Literaturangaben im Detail-Dialog des Dateimanagers zeigen nur noch Informationen (Runde 28) — Bearbeiten und Anlegen passieren in der Literatur-Ansicht, erreichbar über den Buch-Button in der Dateiliste (`literature.html#doc=<uuid>`).
-- **Fortschrittsanzeige** (runde 29): Ladebalken mit Klartext, was gerade passiert — Geräte-Dateiliste laden, Quelle anlegen, Export bauen — auch bei Vorgängen, die nicht direkt sichtbar sind.
-- **Projekt: Bearbeiten- und Vorschaumodus** (runde 29/31): Umschaltbar in der Gliederung. Die Vorschau blendet unnötige Elemente aus (Eingaben, Plus-Buttons, Drag-Bereiche, Seitenumbruch-Checkbox) und gibt Texte und Dokumente strukturiert untereinander aus. Kapitel sind in beiden Modi über ihre Überschrift ein-/ausklappbar; Dokumente werden inline gerendert — seit Runde 31 ALLE Seiten untereinander im Papier-Stil (weißer Grund als Kontrast, nur für das Dokument). Die Vorschau zeigt wie der Export Titelseite, Gliederung und fertiges Quellenverzeichnis.
-- **Export-Fehler behoben** (runde 30): Der PDF-Export brach mit “cannot access pageHasContent before initialization” ab — behoben; Bilder im Export erhalten Bildunterschrift und Quellenangabe unter dem Bild.
-- **Offene Punkte vor dem Export** (runde 29): Der Abschnitt „Offene Punkte“ nennt je zitierter Quelle, WELCHE Metadaten fehlen (Titel, Autor:innen, Jahr) und welche Geräte-Dokumente fehlen oder verschoben wurden — mit dem Hinweis, dass der Export trotzdem möglich ist (Platzhalter). Fehlgeschlagene Exporte zeigen die echte Fehlermeldung statt eines generischen Hinweises.
-- **Quellenzeilen neu geordnet** (runde 31): Alles liegt im Container der Zeile — oben Titel mit Bearbeiten/Löschen, unten die Zitate im gewählten **Standard-Zitierstil** (In-Text **|** Literaturverzeichnis), dann die Geräte-Box (volle Breite, der **Eintragstitel** steht immer am oberen Rand; seit runde 33 braun mit blassbraunem Grund = Dokument auf dem Tablet, rot = fehlt, gestrichelt = Tablet nicht erreichbar) und ganz unten der klickbare DOI/Link (braun, fett, unterstrichen, mit Öffnen-Pfeil — kein Kopieren). Die Filter (Dateitypen/Sortierung) sind entfallen; die DOI/ISBN/URL-Suche sitzt nur noch ganz oben im Quellen-Editor und füllt dort die Felder. Ohne Serververbindung sagt die Oberfläche, dass Zuweisung und Gegenprüfung gerade nicht möglich sind — Bearbeiten bleibt nutzbar. Beim Bild-Upload werden kleine PNG/JPEG-Dateien **verlustfrei** übernommen (byte-genau, ohne Neukodierung); nur übergroße Bilder werden verkleinert (PNG bleibt PNG mit Transparenz).
-- **Standard-Zitierstil wählen** (runde 31): Im Stile-Tab lässt sich ein Profil als Standard aktivieren (Kennzeichnung am Eintrag); Quellenzeilen zeigen ihre Zitate in diesem Stil.
-- **Zitate nur aus hinzugefügter Literatur** (runde 33): Der Zitat-Button öffnet statt eines Dropdowns (das auch nicht hinzugefügte Quellen anbot) eine **Suche**, die ausschließlich die Quellen der Projekt-Literaturliste anbietet — maximal 3 Treffer, dargestellt exakt wie im Quellenverzeichnis (Nummer + formatierter Eintrag). Das Quellenverzeichnis selbst bleibt unbegrenzt.
-- **Quellenzeilen: Titel zuerst** (runde 33): Quellenzeilen zeigen den **Titel** (nicht Autoren/Jahr) — auch bei über DOI hinzugefügten Einträgen. Die Geräte-Box zeigt Dokumenttitel statt „Auf dem Tablet (1)“; braune Outline + blassbrauner Grund = vorhanden, rot = fehlt (nur rote Boxen öffnen beim Klick „PDF zuweisen“), gestrichelt = offline.
-- **Quellen-Editor schlanker** (runde 33): Die Sektion „Weitere Dokumente“ entfällt — Vollversion und Abstract reichen, je genau ein Dokument.
-- **Sprachwechsel aktualisiert alles** (runde 33): Im Literatur-Manager lädt ein Sprachwechsel die statischen Texte sofort neu (wie im Dateimanager); auch die Beschriftungen des Hinweis-Schalters folgen.
-- **CSP-Fehler behoben** (runde 33): `detectFromHtml` entfernt vor dem Parsen `<script>`-Blöcke und Inline-Event-Handler (`on…=`) aus dem Seiten-HTML — kein „Executing inline event handler violates CSP“ mehr.
-- **Beschriftungen dem Hinweis-Schalter unterstellt** (runde 31): Der Hinweis-Schalter blendet auch die Beschriftungen der Inline-Buttons im Projekt (Text, Dokument, Bild, Zitat, Unterkapitel, Undo/Redo, Export) ein und aus — aus bleiben Icons plus Titel/aria-Label für die Barrierefreiheit.
-- **Gegenprüfung mit dem Gerät**: Jede Quelle zeigt eine Status-Box, ob ein
-  passendes Dokument auf dem reMarkable liegt (Titel-, DOI- und ISBN-Abgleich,
-  Umlaute/Diakritika werden normalisiert). Nicht zugeordnet? Der Badge öffnet
-  einen Zuweisungs-Dialog mit allen Treffern; im Quellen-Editor lässt sich
-  jedem Eintrag gezielt ein Geräte-PDF zuweisen oder die Zuweisung lösen.
-- **Kompakte, mobilefreundliche Oberfläche**: engere Gliederungs-Einzüge,
-  bekannte Editor-Icons (Bearbeiten, Löschen, Hoch-/Runterladen, Undo/Redo),
-  scrollbare Tabs und kompaktere Abstände auf kleinen Bildschirmen.
-- **Bilder nur im Projekt** (runde 30): Der eigene „Bildquellen“-Tab entfällt — Bilder werden im Projekt hochgeladen und nur dort gespeichert; sie werden mit dem Projekt exportiert bzw. als eine PDF zusammengefasst. Bilder werden beim Upload verkleinert und als JPEG eingebettet (deutlich weniger Speicher; behebt die „Speicherplatz voll“-Fehler). Jedes Bild hat Titel, Beschreibung und **Quellenangabe** (z. B. „Screenshot von …“, Archivfoto) — gepflegt direkt am Bild im Bearbeiten-Modus, in der Vorschau als Bildunterschrift mit Quellenzeile, im PDF-Export unter dem Bild.
-- **Stile**: APA 7, Harvard (Cite Them Right) 13, Chicago 18 (Author-Date),
-  MLA 9 und ISO 690 als editierbare Profile (Autor-Jahr-Stile mit
-  `et_al`-Schwelle, Seitenpräfix „S."/"p.", Jahr im Text ja/nein und
-  Literaturlisten-Layout); eigene Profile sind sprachabhängig vorbelegt
-  („u. a."/"und"/„S." auf Deutsch) und bleiben frei überarbeitbar.
-- Ein **Hinweis-Schalter** als On/Off-Switch in allen drei Fenstern (Popup-Header, Dateimanager- und Literatur-Kopfzeile) schaltet zwischen ausführlichem Handbuch-Modus und kompaktem Expertenmodus: eingeblendet werden erklärende Hinweise zu Seiten-Export, Literatur-Erkennung, Bildern, Serververwaltung, Suche/Filter und Import-Dialog; die Hinweissprache folgt der eingestellten Oberflächensprache. Der Popup-Header hat einen eigenen Literatur-Button (Buch-Symbol) neben der Dateiverwaltung (Ordner-Symbol statt Emoji); die Literatur-Ansicht durchsucht Quellen über ein Suchfeld und verwaltet Server exakt wie der Dateimanager.
-
-### Server-Verwaltung — bei beiden Ansichten
-- Burger-Menü und eingeklapptes Navigationsmenü sitzen mit nur 5px Abstand am linken
-  Fensterrand (Dateimanager und Literatur).
-- Mehrere Server (Standard `https://10.11.99.1`), Erreichbarkeits-Check mit
-  Ampel-Status (grün / pulsierend = verbinde / gelb = Basic-Auth nötig / rot). Alle 30 Sekunden prüft ein stiller Hintergrund-Check alle Server erneut; bei Verbindungsproblemen zeigt der Server die konkrete Ursache an.
-- **Basic-Auth-Login inline in der Serverliste** (alternativ der Browser-Dialog);
-  die Verwaltungs-Knöpfe — Adresse öffnen und kopieren, entfernen, hinzufügen —
-  erscheinen nur im Verwaltungsmodus, also bei geöffnetem Zahnrad.
-- Eine gemeinsame Komponente (`assets/js/shared/servers.js`) für Popup und Dateimanager —
-  identisches Verhalten ohne doppelten Code.
-
----
+- **Senden (Popup):** Mit einem Klick landet die aktuelle Webseite als gut
+  lesbares PDF im Lesemodus auf dem Tablet, zusammen mit ausgewählten Bildern
+  und verlinkten PDF-/EPUB-Dokumenten.
+- **Dateimanager:** Ordner, Favoriten, Suche, Filter, Import und Export. Das
+  Gerät wird im Browser verwaltet, ohne Umweg über den Datei-Explorer.
+- **Literatur:** Quellen sammeln (automatisch über DOI/ISBN oder von Webseiten),
+  wissenschaftliche Projekte gliedern, zitieren und als Markdown oder PDF
+  exportieren, inklusive Titelseite, Gliederung und Literaturverzeichnis.
 
 ## Systemvoraussetzungen
 
 | Bestandteil | Anforderung |
 |---|---|
-| Browser | Chrome, Edge oder Brave mit Manifest-V3-Unterstützung; das PDF-Vorschaubild nutzt pdf.js |
+| Browser | Chrome, Edge oder Brave mit Manifest-V3-Unterstützung |
 | Gerät | reMarkable-Tablet mit erreichbarem REST-Proxy (`/upload`-Endpunkt), alternativ direkt `https://10.11.99.1` |
-| Authentifizierung | optional Basic-Auth (Zugangsdaten im Browser gespeichert, `chrome.storage.local`) |
-| Internet | keine — außer für das Herunterladen der Bilder der aktuellen Webseite und das Auflösen von DOI/ISBN-Metadaten |
+| Authentifizierung | optional Basic-Auth (Zugangsdaten werden im Browser gespeichert) |
+| Internet | nur für den Download der Bilder der aktuellen Webseite und das Auflösen von DOI/ISBN-Metadaten |
 
 Es werden keine Daten an Dritte gesendet; alles bleibt zwischen Browser und den
 selbst konfigurierten Servern.
-
----
 
 ## Installation
 
@@ -165,67 +52,370 @@ selbst konfigurierten Servern.
    `git clone https://github.com/GoldFuchs420/rm-tool.git`
 2. `chrome://extensions` öffnen.
 3. **Entwicklermodus** rechts oben aktivieren.
-4. **Entpackte Erweiterung laden** und den geklonten Ordner auswählen.
+4. **Entpackte Erweiterung laden** und den Ordner auswählen.
 5. Popup-Icon anklicken, Serverkonfiguration prüfen (Standard
-   `https://10.11.99.1`), ggf. Zugangsdaten hinterlegen — sobald ein Server
-   grün ist, erscheinen Senden-Button und Dateimanager (Ablage-Symbol 🗂).
+   `https://10.11.99.1`), ggf. Zugangsdaten hinterlegen.
 
-Die Testsuiten laufen ohne Abhängigkeiten direkt mit Node:
-`node tests/run.js` (46 Checks) und `node tests/literature.js` (Literatur-
-Feature: Modelle, Formatter, History, Export, i18n-Parität); automatisch auch
-in CI bei jedem Push/PR.
+Sobald ein Server grün ist, erscheinen der Senden-Button im Popup und der
+Dateimanager (Ablage-Symbol). Aktualisieren lässt sich die Erweiterung, indem
+der Ordner per `git pull` erneuert und in `chrome://extensions` über den
+Aktualisieren-Knopf neu geladen wird.
+
+## Erste Schritte
+
+1. **Server prüfen:** Im Popup steht die Serverliste mit Ampel-Status (grün =
+   erreichbar). Ohne erreichbaren Server bleiben Senden und weitere Bereiche
+   bewusst ausgeblendet.
+2. **Senden:** Webseite öffnen, Popup öffnen, gewünschte Bereiche (Webseite,
+   Bilder, Dokumente) ankreuzen, Senden klicken. Der Status-Expander zeigt je
+   Datei und je Server, ob es geklappt hat.
+3. **Verwalten:** Über das Ablage-Symbol öffnet sich der Dateimanager mit
+   Ordner-Navigation, Import, Export und Vorschau.
+4. **Literatur:** Über das Buch-Symbol öffnet sich die Literatur-Ansicht. Ein
+   Projekt anlegen, Quellen hinzufügen (per DOI/ISBN-Suche oder aus dem Popup),
+   gliedern und exportieren.
+
+Ein **Hinweis-Schalter** in allen drei Fenstern (Popup, Dateimanager,
+Literatur) schaltet zwischen ausführlichem Handbuch-Modus mit eingeblendeten
+Erklärungen und kompaktem Expertenmodus.
 
 ---
 
-## FAQ
+# Teil 2: Funktionsbeschreibung im Detail
 
-**Funktioniert das ohne extra Software auf dem reMarkable?**
-Das Tablet braucht einen kleinen REST-Proxy mit `/upload`-Endpunkt (z. B. von
-eines der bekannten Community-Projekte); die Extension spricht simple
+## Popup: Senden mit einem Klick
+
+- **Artikel als PDF im Lesemodus:** Werbung, Navigation und Sidebars werden
+  entfernt; echtes Kapitel-Umbrechen (keine Überschrift allein am Seitenende),
+  Aufzählungen, Zitate, Fußzeile mit Quelle und Bild-Umfluss inkl.
+  Orphan-Schutz.
+- **Bilder sammeln:** Alle echten Bilder der Seite (keine Werbe- oder
+  Schmuckbilder) als durchscrollbarer Streifen, zusammenhängend als ein PDF
+  oder per Schalter „Ein Bild pro PDF" als Einzeldateien. Ein
+  Minimalbreiten-Slider filtert Icons und Zierbilder. Bildnamen kommen aus dem
+  Alt-Text, sonst „Bilder von {Titel} - n".
+- **Dokumente:** Ein eigener Expander listet alle verlinkten PDF-/EPUB-Dateien
+  der Seite; EPUBs werden unverändert durchgereicht (der Geräteimport
+  unterstützt EPUB nativ).
+- **Code- und Markdown-Links:** Dateien mit Endung `.js`, `.ts`, `.py`,
+  `.sh` usw. landen als formatierter Code im PDF (Zeilennummern,
+  Syntax-Highlighting); `.md` wird als lesbares Dokument gerendert. Eine
+  Webseite wird immer als lesbares PDF gerendert, nur hochgeladene HTML-Dateien
+  gelten als Code.
+- **Literatur erkennen:** Erkennt das Popup eine wissenschaftliche Quelle
+  (DOI, Meta-Tags), erscheint eine Karte mit Titel, Autoren, Jahr und DOI.
+  „An Literatur senden" übergibt die Angaben an die Literatur-Ansicht; dort
+  erfolgt auch die Dateizuordnung. Existiert bereits ähnliche Literatur (gleicher
+  DOI oder ähnlicher Titel), wird die bestehende Quelle aktualisiert statt
+  doppelt angelegt.
+- **Schriftgröße pro Website und Dokumenttyp** (Artikel, PDF, Code, Markdown)
+  wird gespeichert, der letzte Wert gilt als Default.
+- **Kombinierbar:** Webseite, Dokumente und Bilder gehen mit einem Klick
+  gemeinsam an alle erreichbaren Server; der Status-Expander zeigt je Datei
+  ✓/✗ je Server. Leere Bereiche verschwinden vollständig.
+- **Verbindungs-Gating:** Ohne erreichbaren Server wird nur die Serverliste
+  gezeigt, es gibt keinen Senden-Button, der ins Leere läuft.
+
+## Dateimanager: das reMarkable im Browser
+
+- **Navigation:** Ordner, Favoriten, Suche und Filter (Zeitraum 30/14/7 Tage,
+  Dateitypen PDF/EPUB/Notebook je Checkbox).
+- **Import:** PDF, EPUB, RMDoc, JPG/PNG/SVG, Markdown, Text, Code-Dateien
+  (werden als formatiertes PDF mit Zeilennummern umgewandelt) sowie ZIP/TAR-
+  Archive. Vorschauen entstehen automatisch, Einträge sind jederzeit ergänz-
+  und entfernbar, ein Klick lädt die ganze Liste hoch.
+- **Export:** Als PDF oder RMDoc, einzeln oder als ZIP/TAR.GZ mit
+  Ordnerstruktur. Namensoptionen (Datumspräfix, nur einfache Zeichen) wie beim
+  Import.
+- **Vorschau und Details:** Inline-PDF-Vorschau, Details-Dialog und
+  Mini-Vorschaubilder in der Dateiliste.
+- **Literatur-Buch-Button** je Dokumentzeile: Eintrag vorhanden = weißes Icon
+  auf brauner Fläche, fehlt = graues Icon. Ein Klick öffnet die
+  Literatur-Ansicht mit dem Eintrag zur Datei; fehlt noch kein Eintrag, wird
+  der Datensatz sofort angelegt und in den Bearbeiten-Modus geschaltet. Der
+  Detail-Dialog zeigt Literaturangaben rein informativ an, Bearbeiten passiert
+  in der Literatur-Ansicht.
+
+## Literatur: wissenschaftliches Arbeiten
+
+Die Literatur-Ansicht (`literature.html`, Link im Dateimanager-Header) hat
+drei Tabs: **Projekte** (vorn), **Quellen** und **Stile**.
+
+### Quellen
+
+- **Erkennung:** Metadaten über DOI (Crossref), ISBN (Open Library, Fallback
+  Google Books) und Website-Meta-Tags (Google Scholar/Highwire, Dublin Core,
+  OpenGraph). PDF-Erkennung über DOI-/ISBN-Regex auf Seite 1. Nicht erkanntes
+  wird manuell ergänzt; die Rohantwort der API bleibt gespeichert, damit später
+  ohne erneuten Download neu aufgelöst werden kann.
+- **Zuordnung zum Gerät:** Jede Quelle zeigt eine Status-Box, ob ein passendes
+  Dokument auf dem reMarkable liegt (Titel-, DOI- und ISBN-Abgleich, Umlaute
+  und Diakritika werden normalisiert). Braune Box = vorhanden, rot = fehlt,
+  gestrichelt = Tablet nicht erreichbar. Nicht Zugeordnetes lässt sich im
+  Quellen-Editor gezielt einem Geräte-PDF zuweisen (Vollversion und Abstract,
+  je genau ein Dokument).
+- **Schutz vor Verlust:** Quellen und Bildquellen lassen sich nur löschen,
+  wenn sie in keinem Projekt verwendet werden (Hinweis nennt die Zahl).
+- **Standard-Zitierstil:** Im Stile-Tab lässt sich ein Profil als Standard
+  aktivieren; Quellenzeilen zeigen ihre Zitate in diesem Stil.
+
+### Projekte
+
+- **Gliederung:** Jedes Projekt beginnt mit einem eigenen Titel-Schritt. Die
+  Gliederung ist ein Baum aus Kapiteln mit dezimal-hierarchischer Nummerierung
+  (bis `99.99.99.99`, also maximal vier Kapitel-Ebenen unterhalb der Wurzel),
+  Schriftgrößen 18/16/14/12 px je Ebene. Der Inhaltsbaum selbst ist schlicht:
+  kein Rahmen, nicht umbenennbar oder löschbar, nur auf- und zuklappbar.
+- **Elemente:** Kapitel nehmen gemischte Listen auf aus Handschrift
+  (Geräte-Dokumente, optional mit Seitenbereich), Bildverweisen, Zitat-Karten
+  und Freitext. Elemente sind kapitelübergreifend verschiebbar: An den
+  Kapitelgrenzen fragt ein Dialog nach dem Zielkapitel (Vorschlag:
+  übergeordnetes oder vorheriges/nächstes Kapitel, „An den Anfang"/„Ans Ende"),
+  zusätzlich gibt es an jedem Element einen Zielkapitel-Button. Undo/Redo
+  funktioniert auch über Kapitelwechsel hinweg.
+- **Freitext und Bündigkeit:** Neuer Freitext ist sofort sichtbar und wird
+  direkt im Eingabefeld bearbeitet. Zitate, Bilder und Freitext haben eine
+  Bündigkeit (links/zentriert/rechts), einstellbar in den Editoren und wirksam
+  in Vorschau und PDF-Export.
+- **Schriftgröße:** Die normale Schriftgröße (Standard 10 px) ist in den
+  Projekteinstellungen einstellbar (8-14 px); die Vorschau folgt sofort, der
+  Export beim Erzeugen. Überschriften skalieren mit.
+- **Bearbeiten und Vorschau:** Umschaltbar in der Gliederung. Die Vorschau
+  blendet Eingaben und Buttons aus und gibt Texte, Dokumente (alle Seiten im
+  Papier-Stil) und Bilder strukturiert untereinander aus, wie der Export
+  inklusive Titelseite, Gliederung und Quellenverzeichnis.
+- **Bilder:** „Bild einfügen" wählt aus der Bildbibliothek (Titel,
+  Beschreibung, Quellenangabe, Thumbnail-Kacheln) oder lädt lokal hoch
+  (PNG/JPG, automatisch verkleinert). Der **Ausschneiden-Editor** nimmt eine
+  PDF-Seite oder ein Bild als Quelle, Rahmen ziehen, drehen, live sehen, was
+  ins Projekt kommt; im PDF-Editor lässt sich die Seitenvorschau außerhalb des
+  Zuschneidens auf 50 % verkleinern.
+- **Zitate:** Der Zitat-Button bietet ausschließlich Quellen der
+  Projekt-Literaturliste (Suche, maximal 3 Treffer). Zitate lassen sich auch
+  direkt „aus der Literatur" anlegen, ebenso Bildverweise (dort mit
+  PDF-Seitenangabe). Ein Konsistenzcheck vergleicht Zitate im Text mit der
+  Literaturliste: zitiert, aber nicht gelistet = Fehler (blockiert den Export),
+  gelistet, aber nicht zitiert = Warnung. Handschriften im Baum, die auf ein
+  Dokument aus der Literatur verweisen, zählen ebenfalls als Referenz.
+- **Versionen:** Neue Versionen entstehen nur bei echten Änderungen. „Version
+  speichern" legt eine manuelle Version an; der Versionsbaum zeigt nur
+  manuelle Versionen, je Eintrag mit Export (JSON), Wiederherstellen und
+  Löschen. Das Wiederherstellen einer Version erzeugt selbst keine neue.
+- **Offene Punkte:** Vor dem Export nennt der gleichnamige Abschnitt je
+  zitierter Quelle, welche Metadaten fehlen, und welche Geräte-Dokumente fehlen
+  oder verschoben wurden. Fehlgeschlagene Exporte zeigen die echte
+  Fehlermeldung.
+
+### Stile und Export
+
+- **Stile:** APA 7, Harvard (Cite Them Right) 13, Chicago 18 (Author-Date),
+  MLA 9 und ISO 690 als editierbare Profile (Autor-Jahr-Stile mit
+  `et_al`-Schwelle, Seitenpräfix „S."/"p.", Jahr im Text ja/nein,
+  Literaturlisten-Layout). Eigene Profile sind sprachabhängig vorbelegt
+  („u. a.", „und", „S." auf Deutsch) und bleiben frei überarbeitbar.
+- **Export:** Markdown vollständig; PDF mit pdf-lib inklusive Titelseite,
+  Seitennummerierung, eingebetteten Handschrift-PDFs (live vom Gerät geladen),
+  hochgeladenen Bildern und Literaturliste am Ende. **„Übertragen"** lädt das
+  Projekt-PDF direkt auf das reMarkable.
+
+## Server-Verwaltung
+
+- Mehrere Server (Standard `https://10.11.99.1`), Erreichbarkeits-Check mit
+  Ampel-Status (grün / pulsierend = verbinde / gelb = Basic-Auth nötig / rot).
+  Alle 30 Sekunden prüft ein stiller Hintergrund-Check alle Server erneut; bei
+  Verbindungsproblemen zeigt der Server die konkrete Ursache an.
+- **Basic-Auth-Login** inline in der Serverliste (alternativ der
+  Browser-Dialog); die Verwaltungs-Knöpfe (Adresse öffnen und kopieren,
+  entfernen, hinzufügen) erscheinen nur bei geöffnetem Zahnrad.
+- Eine gemeinsame Komponente wird von Popup, Dateimanager und Literatur
+  genutzt: identisches Verhalten ohne doppelten Code.
+
+---
+
+# Teil 3: Technische Beschreibung
+
+## Architektur
+
+Chrome-Erweiterung nach Manifest V3, ohne Build-Schritt: alle Dateien werden
+direkt geladen. Der Code ist in IIFEs organisiert und teilt Funktionen über
+drei globale Namensräume am `window`-Objekt:
+
+- `window.RMX` - Geräte-API, Server, i18n, Dateimanager und Popup
+- `window.RMXLit` - Literatur-Feature (Store, Modelle, Export, ...)
+- `window.RMXLitCrop` - Ausschneiden-Editor
+
+Die HTML-Einstiegspunkte sind `popup.html` (Popup), `filemanager.html`
+(Dateimanager), `literature.html` (Literatur); `background.js` ist ein
+minimaler Service Worker.
+
+## Module
+
+**Gemeinsam (`assets/js/shared/`):**
+
+- `api.js` - Client für die HTTP-API des Geräts (`GET /documents/`,
+  `GET /documents/{id}`, `GET /download/{id}/{fmt}`, `POST /upload`).
+  Alle Aufrufe laufen streng nacheinander, das Gerät behält Zustand (ein Upload
+  landet im zuletzt gelisteten Ordner). Server-URL und Basic-Auth-Header
+  kommen aus der Serverwahl (`rmx-bridge.js`).
+- `servers.js` - Serverliste und Erreichbarkeits-Check, geteilt von allen
+  drei Fenstern.
+- `i18n.js` - Übersetzungstabelle `key: [de, en, it, es, fr]`, Sprache aus
+  URL-Parameter, gespeicherter Wahl oder Browsersprache.
+- `filename.js` - Dateinamen-Aufbereitung (`sanitizeFilename`,
+  `asciiName`, `ymd`).
+- `litbridge.js` - Übergabe von Quellen-Metadaten vom Popup an die
+  Literatur-Ansicht; `lithints.js` - Hinweistexte des
+  Hinweis-Schalters; `util.js` - Helfer.
+
+**Popup (`assets/js/popup/`):** `popup.js` (Lesemodus, Bilder,
+Dokumente, Senden, Status) und `litcite.js` (Erkennung wissenschaftlicher
+Quellen auf der Seite).
+
+**Dateimanager (`assets/js/file/`):** `app.js` (Ansicht, Ordner, Suche,
+Filter), `import.js` und `archive.js` (ZIP/TAR), `outputs.js` und
+`rmdoc.js` (Export), `convert.js` und `textpdf.js` (Code/Markdown zu
+PDF), `pdfview.js`, `preview.js` und `thumbs.js` (Vorschauen).
+
+**Literatur (`assets/js/lit/`):**
+
+- `lit-store.js` - Speicher-Schicht: dateibasierte JSON-Einträge in
+  `chrome.storage.local` unter pfadartigen Schlüsseln, atomares Schreiben
+  (Temp-Datei, ersetzen, aufräumen). Fallback: In-Memory-Store für Tests.
+- `lit-project.js` - Projekt-Modell: Knoten, Items, Gliederung, Nummerierung,
+  Statusprüfung der Geräte-Referenzen.
+- `lit-history.js` - Undo/Redo über ein append-only-Änderungsprotokoll.
+- `lit-versions.js` - manuelle Versionshistorie mit Zähler pro Projekt.
+- `lit-check.js` - Konsistenzcheck Zitate ↔ Literaturliste.
+- `lit-format.js` - Zitier-Formatter (In-Text und Literaturliste).
+- `lit-styles.js` - Zitierstil-Profile und sprachabhängige Vorbelegung.
+- `lit-detect.js` - Metadaten-Erkennung (DOI/ISBN/Meta-Tags) und Auflösung
+  über Crossref, Open Library, Google Books.
+- `lit-crop.js` - Ausschneiden-Editor (Rahmen in Bruchteilen 0-1 plus
+  Drehung; der Export rastert mit 300 dpi).
+- `lit-export.js` - Markdown- und PDF-Export (gemeinsamer Block-Stream,
+  PDF mit pdf-lib).
+- `lit-i18n.js` - Übersetzungstabelle des Literatur-Features;
+  `lit.js` - Oberfläche der Literatur-Ansicht.
+
+## Datenmodell
+
+Alles liegt in `chrome.storage.local` (Berechtigung
+`unlimitedStorage`). Die pfadartigen Schlüssel des Literatur-Features:
+
+    literature/sources/<id>.json                      eine Quelle pro Datei
+    literature/images/<id>.json                       Bildbibliothek (mit Data-URL)
+    literature/styles/<name>.json                     Zitierstil-Profile
+    literature/projects/<id>/project.json             das Projekt
+    literature/projects/<id>/history.jsonl            Änderungsprotokoll (eine Zeile je Op)
+    literature/projects/<id>/history/snapshot-*.json  Snapshots
+    literature/projects/<id>/versions.json            Versionsliste { seq, list, last_hash }
+
+**Projekt-Modell (`lit-project.js`):**
+
+- Dokumente werden nur als UUID referenziert (plus optional Seitenbereich
+  `page_from`/`page_to` und je Seite Ausschnitt/Drehung); Inhalte werden
+  nie dupliziert, sondern live vom Gerät geladen. Status `ok`/`moved`/
+  `missing` wird beim Öffnen geprüft.
+- Die Gliederung ist ein flaches Register `project.nodes`; jedes Kapitel
+  (Knoten) trägt `{ id, title, level, items[], page_break }`. Ein Knoten
+  enthält EINE gemischte, geordnete Liste aus Items: `document`,
+  `image`, `citation`, `text`, `subchapter` (referenziert einen
+  Knoten per ID). `project.outline.items` ist die Liste des Wurzelknotens
+  (`root`). Drag & Drop, Einfügen und kapitelübergreifendes Verschieben sind
+  dadurch einfache Listenoperationen.
+- Zitate (`quoterefs`) und Bildverweise (`imgrefs`) leben in eigenen
+  Registern am Projekt und werden aus den Items heraus referenziert; die
+  Literaturliste ist `project.literature_list.included_sources`.
+
+**Undo/Redo (`lit-history.js`):** Jede Änderung ist eine Zeile in
+`history.jsonl` (Op-Typen wie `add_item`, `move_item`,
+`move_item_node`, `rename_chapter`, `settings`, ...). Undo liest die
+letzte aktive Zeile, wendet ihre Inverse an und senkt den Zeiger
+(`history_ptr` in `project.json`), Redo bleibt möglich, solange keine
+neue Änderung dazwischenkommt. Nach `history_limit` Einträgen (Default 200)
+wird ein vollständiger Snapshot abgelegt und das Protokoll geleert.
+
+**Versionen (`lit-versions.js`):** `versions.json` hält einen
+durchgehenden Zähler (`v1`, `v2`, ...) getrennt vom Projekt, damit
+Wiederherstellen den Zähler nicht zurücksetzt. Jede Version trägt ein
+`manual`-Flag; der Baum zeigt nur manuelle Versionen, das Limit
+(`project.version_limit`, 0 = unbegrenzt) löscht die ältesten Snapshots.
+Ein billiger Digest (Länge + Hash) entscheidet, ob sich gegenüber der letzten
+Version etwas geändert hat.
+
+**Zitier-Formatter (`lit-format.js`):** Eigener Formatter statt
+CSL-Import. Daten und Rendering sind getrennt; dieselbe Quelle lässt sich je
+nach Profil anders formatieren. Die fünf Stile sind Autor-Jahr-Stile und
+unterscheiden sich strukturell nur in drei Feldern (Seiten-Präfix und
+-Trenner, Jahr im Text ja/nein, Trennung Name/Jahr). Fußnoten- und
+nummerierte Stile (Vancouver, IEEE) sind bewusst nicht enthalten.
+
+**Export (`lit-export.js`):** Ein gemeinsamer Block-Stream
+`{ titlepage, toc, body }` speist Markdown und PDF. Das PDF entsteht mit
+pdf-lib: Titelseite (Seite 1, Zahl standardmäßig unsichtbar), durchgehende
+Nummerierung, Fußzeile Seite/Gesamt, eingebettete Handschrift-Seiten (live vom
+Gerät geladen), Schrift Times-Roman (PDF-Standardschriften unterstützen keine
+Webfonts), Schriftgröße und Überschriften folgen `project.base_font_px`.
+
+## Tests
+
+Drei Suiten ohne externe Abhängigkeiten, direkt mit Node:
+
+- `node tests/run.js` - Grundintegrität des Pakets in 18 Kategorien:
+  Filename-Helfer, i18n-Tabellenintegrität, Referenzauflösung aller
+  i18n-Schlüssel, Dateireferenzen (HTML, manifest, `R.load`-Pfade),
+  JSON-Gültigkeit, Syntax aller eigenen Dateien (`node --check`), keine
+  Referenzen auf entfernte Dateien, ungenutzte und fehlende Funktionen,
+  doppelte Deklarationen, ungenutzte und fehlende CSS-Klassen, fehlende und
+  ungenutzte Dateien, doppelte HTML-IDs, CSS-Klammerbalance, i18n-Parität
+  (Platzhalter und Sprachliste), CSP des Manifests.
+- `node tests/usage.js` - statische Funktions-Nutzungsanalyse über alle
+  eigenen Dateien: ungenutzte Deklarationen (toter Code) und Aufrufe ohne
+  Deklaration (Tippfehler). Cross-File-Referenzen über die
+  `window`-Namensräume werden aufgelöst.
+- `node tests/literature.js` - die Literatur-Module: Syntax, Store (Pfad-
+  regeln, atomares Schreiben, DOI-Dateinamen), Projekt-Modell und
+  Drop-Semantik, Zitier-Formatter in allen Stilen, eingebaute Profile,
+  Undo/Redo und Snapshots, Konsistenzcheck, Markdown-Export, i18n-Parität der
+  Literatur-Tabelle, Ansichts-Dateien.
+
+Alle drei laufen automatisch in CI (GitHub Actions) bei jedem Push und Pull
+Request. Die Paketversion wird mit `node tools/bump-version.js
+[patch|minor|major]` in `manifest.json` erhöht.
+
+**Gebündelte Bibliotheken:** pdf-lib, PDF.js, JSZip, pako, marked, tslib
+(Lizenztexte unter `assets/vendor/licenses/`). Das Ark-Design-System,
+Logo und Schriften stammen aus der Geräte-Firmware und sind Eigentum der
+reMarkable AG.
+
+---
+
+# Teil 4: FAQ
+
+**Brauche ich Zusatzsoftware auf dem reMarkable?**
+Das Tablet braucht einen kleinen REST-Proxy mit `/upload`-Endpunkt (aus
+einem der bekannten Community-Projekte); die Extension spricht simple
 HTTP-POSTs. Direkt per USB-Adresse `https://10.11.99.1` geht es ohne Proxy,
 sofern die Weboberfläche ergänzt wurde.
 
 **Kann ich mehrere Server parallel nutzen?**
-Ja — der Senden-Klick lädt an alle aktuell erreichbaren Server. Der Status
-wird je Datei und Server im Status-Expander aufgeschlüsselt.
-
-**Wo landen meine Bilder/Artikel-Namen?**
-Bilder heißen nach ihrem Alt-Text, sonst „Bilder von {Seitentitel} – 1, 2, …".
-Artikel heißen wie der Seitentitel; `\ : * ? " < > |` werden bereinigt, auf
-Wunsch (Import/Export) ä → ae, é → e.
+Ja. Der Senden-Klick lädt an alle aktuell erreichbaren Server; der Status wird
+je Datei und Server im Status-Expander aufgeschlüsselt.
 
 **Warum sehe ich im Popup nur die Serverliste?**
 Bis mindestens ein Server als erreichbar geprüft ist, sind Senden und weitere
-Bereiche bewusst ausgeblendet — genau so im Dateimanager (dort Dateiliste und
-Filter).
+Bereiche bewusst ausgeblendet, damit nichts ins Leere läuft.
+
+**Wo landen meine Daten?**
+Alles bleibt lokal im Browser (`chrome.storage.local`) und auf den selbst
+konfigurierten Servern. Internetzugriff gibt es nur für Bilder der aktuellen
+Webseite und für DOI-/ISBN-Metadaten.
 
 **Welche Sprachen gibt es?**
-Deutsch, Englisch, Italienisch, Spanisch, Französisch — umschaltbar im Popup
-(neben dem Dateimanager-Icon) und im Dateimanager-Header; ein Test stellt sicher,
-dass alle Sprachen dieselben Schlüssel und Platzhalter haben.
+Deutsch, Englisch, Italienisch, Spanisch, Französisch, umschaltbar im Popup
+und im Kopf der beiden Ansichten. Tests stellen sicher, dass alle Sprachen
+dieselben Schlüssel und Platzhalter haben.
 
 **Wie wird eine neue Version erzeugt?**
 `node tools/bump-version.js [patch|minor|major]` erhöht die Version in
-`manifest.json` (ein 1-Zeilen-Diff).
-
-**Welche Bibliotheken sind im Paket?**
-pdf-lib, PDF.js, JSZip, pako, marked, tslib (alle `assets/vendor/licenses/`),
-dazu Lizenztexte für Bibliotheken, die beim Austausch vorgesehener Komponenten
-relevant werden. reMarkables Ark-Design-System, Logo und Schriften stammen aus
-der Geräte-Firmware und sind Eigentum der reMarkable AG.
-
----
-
-## Fazit
-
-reMarkable Toolkit schließt die Lücke zwischen „im Browser lesen" und „auf dem
-Tablet weiterhin lesen": der Lesemodus erzeugt Dokumente, die wirklich gut
-aussehen statt einer rohen Druckseite, die Dateiverwaltung ersetzt den Umweg
-über den Datei-Explorer, und die gemeinsame Serverkomponente hält alle
-Zielgeräte an einem Ort. Mit dem Literatur-Feature kommt das Schreiben dazu:
-Quellen sammeln, gliedern, zitieren und exportieren — ohne Datenverlust und
-ohne dass die Handschrift das Tablet verlassen muss. Der Code ist
-weitestgehend `const`/`let`-modern, ohne Build-Schritt und mit zwei
-selbstlaufenden Testsuiten gesichert — zum Ausprobieren genügen Ordner laden
-und Entwicklermodus.
-
+`manifest.json`.
