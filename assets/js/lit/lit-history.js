@@ -49,6 +49,10 @@
         // Kein Feldtausch: applyOp behandelt die Richtung selbst
         // (to_order = gerenderter Zielindex, from_order = Originalindex).
         return Object.assign({}, op);
+      case 'move_item_node':
+        /* Runde 61: Rueckweg - zurueck ins Ursprungskapitel an die
+           gemerkte Position. */
+        return Object.assign({}, op, { from_node_id: op.to_node_id, to_node_id: op.from_node_id, at_end: false });
       case 'settings': return Object.assign({}, op, { before: op.after, after: op.before });
       case 'lit_list_add': return Object.assign({}, op, { op: 'lit_list_remove' });
       case 'lit_list_remove': return Object.assign({}, op, { op: 'lit_list_add' });
@@ -108,15 +112,36 @@
         P.normalizeOrder(loc.node.items);
         break;
       }
+      case 'move_item_node': {
+        /* Runde 61: Element in ein anderes Kapitel (forward) bzw. zurueck
+           an die gemerkte Position im Ursprungskapitel (undo). */
+        const loc61 = P.findItemLocation(project, eff.item_id);
+        if (!loc61) break;
+        const moved61 = loc61.node.items.splice(loc61.index, 1)[0];
+        P.normalizeOrder(loc61.node.items);
+        const target61 = P.findNode(project, eff.to_node_id);
+        if (target61) {
+          const at61 = forward
+            ? (eff.at_end ? target61.items.length : 0)
+            : (eff.from_order == null ? 0 : Math.max(0, Math.min(eff.from_order, target61.items.length)));
+          target61.items.splice(at61, 0, moved61);
+          P.normalizeOrder(target61.items);
+        }
+        break;
+      }
       case 'settings':
         Object.keys(eff.after || {}).forEach(function (k) { project[k] = eff.after[k]; });
         break;
       case 'lit_list_add':
+        /* Runde 61: aeltere Projekte haben das Register noch nicht. */
+        if (!project.literature_list) project.literature_list = { included_sources: [] };
         if (project.literature_list.included_sources.indexOf(eff.source_id) < 0) {
           project.literature_list.included_sources.push(eff.source_id);
         }
         break;
       case 'lit_list_remove': {
+        /* Runde 61: aeltere Projekte haben das Register noch nicht. */
+        if (!project.literature_list) project.literature_list = { included_sources: [] };
         const idx = project.literature_list.included_sources.indexOf(eff.source_id);
         if (idx >= 0) project.literature_list.included_sources.splice(idx, 1);
         break;

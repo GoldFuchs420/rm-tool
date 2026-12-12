@@ -22,8 +22,12 @@
    * (aus literature/sources/*.json) — eine zitierte Quelle, deren Datei
    * fehlt, ist ebenfalls ein Fehler.
    */
-  function check(project, knownSources) {
+  function check(project, knownSources, extraCited) {
     const cited = R.project.collectCitations(project);
+    /* Runde 61: Handschriften im Baum referenzieren ihre Quelle ebenfalls. */
+    (extraCited || []).forEach(function (id) {
+      if (cited.indexOf(id) < 0) cited.push(id);
+    });
     const included = (project.literature_list && project.literature_list.included_sources) || [];
     const known = knownSources || included;
 

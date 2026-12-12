@@ -60,6 +60,7 @@
     }
     if (type === 'text') {
       item.text = (extra && extra.text) || '';
+      item.align = 'left'; /* Runde 61: Buendigkeit fuer Freitext */
     }
     return item;
   }
