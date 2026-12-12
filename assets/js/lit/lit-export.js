@@ -149,7 +149,7 @@
           return;
         }
         if (qr) {
-          blocks.body.push({ kind: 'quote', text: qr.text || '', item: it, cite: quoteRefText(qr, byId, profile, project) });
+          blocks.body.push({ kind: 'quote', text: qr.text || '', item: it, cite: quoteRefText(qr, byId, profile, project), align: qr.align || null });
           return;
         }
         const source = sourcesById[it.source_id];
@@ -340,7 +340,9 @@
     const serifBold = await doc.embedFont(PDFLib.StandardFonts.TimesRomanBold);
     const PAGE_W = 595.28, PAGE_H = 841.89;
     const MARGIN = 72;
-    const BODY = 11, LEAD = 15.5;
+    /* Runde 61: normale Schriftgroesse aus den Projekteinstellungen. */
+    const baseFs61 = Math.min(14, Math.max(8, Number(project.base_font_px) || 10));
+    const BODY = 11 * (baseFs61 / 10), LEAD = 15.5 * (baseFs61 / 10);
 
     const pn = project.page_numbering || {};
     let page = null, y = 0;
@@ -409,15 +411,32 @@
         ensure(60);
         if (chapterPages[blk.text] === undefined) chapterPages[blk.text] = doc.getPageCount() - titlePages;
         y -= 8;
-        drawLines(wrap(blk.text, serifBold, blk.level <= 1 ? 15 : 13, PAGE_W - MARGIN * 2),
-          serifBold, blk.level <= 1 ? 15 : 13, MARGIN, 0);
+        /* Runde 61: Kapitel-Ebenen 18/16/14/12 px (skaliert mit der
+           normalen Schriftgroesse). */
+        const hSize61 = [18, 16, 14, 12][Math.min(3, Math.max(0, (blk.level || 1) - 1))] * (baseFs61 / 10);
+        drawLines(wrap(blk.text, serifBold, hSize61, PAGE_W - MARGIN * 2),
+          serifBold, hSize61, MARGIN, 0);
         y -= 2;
       } else if (blk.kind === 'quote') {
         /* Runde 35: Zitat-Darstellung - inline (normaler Absatz, Verweis
            in Klammern), zentriert oder Box (wie bisher plus Rahmen). */
         const qst = (blk.item && blk.item.quote_style) || 'box';
         if (qst === 'inline') {
-          drawLines(wrap(blk.text + (blk.cite ? ' (' + blk.cite + ')' : ''), serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
+          /* Runde 61: Buendigkeit des Zitats. */
+          const alQ61 = blk.align || (blk.item && blk.item.align) || 'left';
+          const inLines61 = wrap(blk.text + (blk.cite ? ' (' + blk.cite + ')' : ''), serif, BODY, PAGE_W - MARGIN * 2);
+          if (alQ61 === 'center' || alQ61 === 'right') {
+            inLines61.forEach(function (l61) {
+              const w61 = serif.widthOfTextAtSize(l61, BODY);
+              const x61 = alQ61 === 'right' ? PAGE_W - MARGIN - w61 : MARGIN + ((PAGE_W - MARGIN * 2) - w61) / 2;
+              ensure(LEAD);
+              page.drawText(l61, { x: x61, y: y - BODY, size: BODY, font: serif, color: PDFLib.rgb(0.25, 0.25, 0.25) });
+              y -= LEAD;
+            });
+            pageHasContent = true;
+          } else {
+            drawLines(inLines61, serif, BODY, MARGIN, 0);
+          }
           y -= 6;
         } else if (qst === 'center') {
           const qLines = wrap(blk.text, serif, BODY, PAGE_W - MARGIN * 2);
@@ -582,7 +601,20 @@
       } else if (blk.kind === 'ref') {
         drawLines(wrap(blk.text, serif, 9, PAGE_W - MARGIN * 2), serif, 9, MARGIN, 0);
       } else if (blk.text) {
-        drawLines(wrap(blk.text, serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
+        /* Runde 61: Buendigkeit fuer Freitext und Zitat-Inline. */
+        const alP61 = (blk.item && blk.item.align) || blk.align || 'left';
+        if (alP61 === 'center' || alP61 === 'right') {
+          wrap(blk.text, serif, BODY, PAGE_W - MARGIN * 2).forEach(function (l61) {
+            const w61 = serif.widthOfTextAtSize(l61, BODY);
+            const x61 = alP61 === 'right' ? PAGE_W - MARGIN - w61 : MARGIN + ((PAGE_W - MARGIN * 2) - w61) / 2;
+            ensure(LEAD);
+            page.drawText(l61, { x: x61, y: y - BODY, size: BODY, font: serif, color: PDFLib.rgb(0.1, 0.1, 0.1) });
+            y -= LEAD;
+          });
+          pageHasContent = true;
+        } else {
+          drawLines(wrap(blk.text, serif, BODY, PAGE_W - MARGIN * 2), serif, BODY, MARGIN, 0);
+        }
         y -= 4;
       }
     }

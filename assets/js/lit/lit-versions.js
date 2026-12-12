@@ -41,14 +41,16 @@
   /** Nach jedem Speichern aufrufen: legt eine neue Version an, wenn
    *  sich der Projektinhalt gegenueber der letzten Version geaendert
    *  hat. Rueckgabe: der neue Eintrag oder null (keine Aenderung). */
-  function capture(project) {
+  function capture(project, manual) {
     if (!project || !project.id) return Promise.resolve(null);
     return queue(async function () {
       const meta = await readMeta(project.id);
       const hash = digest(JSON.stringify(project));
-      if (meta.last_hash === hash) return null;
+      /* Runde 61: manuelle Versionen immer ablegen; automatische nur bei
+         Aenderung gegenueber der letzten Version. */
+      if (!manual && meta.last_hash === hash) return null;
       meta.seq = (Number(meta.seq) || 0) + 1;
-      const entry = { v: meta.seq, ts: new Date().toISOString() };
+      const entry = { v: meta.seq, ts: new Date().toISOString(), manual: !!manual };
       await S.writeFile(snapPath(project.id, entry.v), project);
       meta.list.push(entry);
       meta.last_hash = hash;
@@ -68,9 +70,23 @@
     return S.readFile(snapPath(id, v));
   }
 
+  /** Manuell gespeicherte Version loeschen (runde 61). */
+  async function remove(id, v) {
+    return queue(async function () {
+      const meta = await readMeta(id);
+      const i = meta.list.findIndex(function (e) { return Number(e.v) === Number(v); });
+      if (i < 0) return false;
+      meta.list.splice(i, 1);
+      try { await S.deleteFile(snapPath(id, v)); } catch (e) { /* still */ }
+      await S.writeFile(metaPath(id), meta);
+      return true;
+    });
+  }
+
   R.versions = {
     capture: capture,
     list: list,
-    readSnapshot: readSnapshot
+    readSnapshot: readSnapshot,
+    remove: remove
   };
 })();

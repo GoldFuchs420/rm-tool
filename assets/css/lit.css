@@ -636,14 +636,18 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 
 /* ---------- Runde 59: Elementkoepfe, Rahmen, kompakte Abstaende ---------- */
 
-/* Kapitel: Rahmen wie bisher, aber ohne Aussenabstand und Polster -
-   die Verschachtelung zeigt sich ueber die ineinanderliegenden Rahmen. */
+/* Runde 61: der Inhaltsbaum ist schlicht - kein Rahmen, kein Abstand;
+   die Kapitel-Ebene zeigt sich nur in der Schriftgroesse (18/16/14/12 px),
+   der Baum ist nur auf-/zuklappbar. */
 .lit-node {
-  border: 1px solid rgba(154, 106, 0, .35); border-radius: 8px;
-  margin: 0; padding: 0;
+  border: none; margin: 0; padding: 0; background: none; box-shadow: none;
 }
 .lit-node--level-1, .lit-node--level-2, .lit-node--level-3, .lit-node--level-4 { margin-left: 0; }
 .lit-node-head { margin: 0; padding: 3px 5px; gap: 4px; }
+.lit-node--level-1 > .lit-node-head { font-size: 18px; }
+.lit-node--level-2 > .lit-node-head { font-size: 16px; }
+.lit-node--level-3 > .lit-node-head { font-size: 14px; }
+.lit-node--level-4 > .lit-node-head { font-size: 12px; }
 .lit-node-head .lit-node-title, .lit-node-head .lit-input--inline { flex: 1 1 auto; }
 
 /* Elemente: Kopfzeile, Inhalt in Vorschau-Optik, Trennung per
@@ -664,17 +668,15 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 .lit-imgfields-row { display: flex; gap: 8px; align-items: center; }
 .lit-imgfields-row .lit-slider { flex: 1 1 auto; width: auto; }
 
-/* Runde 60: Dialogkopf Titel & ID (50/50) und Dialog-Tabs (wie
-   Hauptansicht, beide 50 % breit). */
+/* Runde 61: Dialogkopf gestapelt - Titel (fett), darunter die ID,
+   darunter die Tabs Bearbeiten/Vorschau. */
 .lit-dlg-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
+  display: block;
 }
-.lit-dlg-title { flex: 1 1 50%; font-size: 16px; font-weight: 700; }
+.lit-dlg-title { display: block; font-size: 16px; font-weight: 700; }
 .lit-dlg-id {
-  flex: 1 1 50%;
-  text-align: right;
+  display: block;
+  margin-top: 2px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   color: #666;
@@ -701,11 +703,22 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
   border-bottom-color: currentColor;
   font-weight: 600;
 }
-/* Runde 60: PDF-Editor - Aktionen je Seite unter dem Vorschaubild. */
-.lit-pdfrow { flex-direction: column; align-items: stretch; }
-.lit-pdfrow > canvas { max-width: 100%; max-height: 420px; margin: 0 auto; display: block; }
+/* Runde 61: PDF-Editor - je Seite Vorschau, Seitennummer, Buttons; die
+   Vorschau laesst sich ausserhalb des Zuschneidens auf 50 % verkleinern. */
+.lit-pdfrow { flex-direction: column; align-items: flex-start; }
+.lit-pdfrow > canvas { max-width: 100%; max-height: 420px; margin: 0; display: block; }
+.lit-pdfrows--half > .lit-pdfrow > canvas { max-width: 50%; }
 .lit-pdfrow-actions { flex-direction: row; flex-wrap: wrap; }
 /* Runde 60: stilgetreue Vorschau im Bild-Editor. */
 .lit-styledprev-host { text-align: center; }
 .lit-styledprev-host canvas,
 .lit-styledprev-host img { max-width: 100%; background: #fff; }
+
+/* Runde 61: normale Schriftgroesse (Projekteinstellung) fuer die
+   Vorschau-Papiere und generierten Inhalte. */
+.lit-paper,
+.lit-textblock-view,
+.lit-citeview-q,
+.lit-citeview-c,
+.lit-toc-row,
+.lit-bib-row { font-size: var(--lit-base-fs, 10px); }

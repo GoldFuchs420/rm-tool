@@ -301,7 +301,17 @@
     pdf_editor: ["PDF bearbeiten", "Edit PDF", "Modifica PDF", "Editar PDF", "Modifier le PDF"],
     pdf_editor_title: ["PDF-Editor", "PDF editor", "Editor PDF", "Editor de PDF", "Éditeur PDF"],
     pdf_to_imgref: ["Als Bildverweis übernehmen", "Use as figure reference", "Usa come riferimento figura", "Usar como referencia de figura", "Utiliser comme référence de figure"],
-    root_title: ["Inhalt", "Contents", "Contenuto", "Contenido", "Contenu"]
+    root_title: ["Inhalt", "Contents", "Contenuto", "Contenido", "Contenu"],
+    chap_max_depth: ["Mehr Unterkapitel gibt es nicht (bis 99.99.99.99).", "No deeper sub-chapters (up to 99.99.99.99).", "Più sottocapitoli non ci sono (fino a 99.99.99.99).", "No hay más subcapítulos (hasta 99.99.99.99).", "Pas de sous-chapitres supplémentaires (jusqu'à 99.99.99.99)."],
+    pdf_prev_half: ["Seitenvorschau 50 %", "Page preview 50 %", "Anteprima pagina 50 %", "Vista previa de página 50 %", "Aperçu de page 50 %"],
+    move_item_title: ["Element in Kapitel verschieben", "Move element to chapter", "Sposta elemento nel capitolo", "Mover elemento al capítulo", "Déplacer l'élément vers le chapitre"],
+    move_item_target: ["Zielkapitel", "Target chapter", "Capitolo di destinazione", "Capítulo de destino", "Chapitre cible"],
+    move_item_start: ["An den Anfang", "To the beginning", "All'inizio", "Al principio", "Au début"],
+    move_item_end: ["Ans Ende", "To the end", "Alla fine", "Al final", "À la fin"],
+    version_save: ["Version speichern", "Save version", "Salva versione", "Guardar versión", "Enregistrer la version"],
+    quote_add_lit: ["Zitat aus Literatur", "Quote from literature", "Citazione dalla bibliografia", "Cita de la bibliografía", "Citation depuis la bibliographie"],
+    imgref_add_lit: ["Bild aus Literatur", "Image from literature", "Immagine dalla bibliografia", "Imagen de la bibliografía", "Image depuis la bibliographie"],
+    proj_base_font: ["Normale Schriftgröße (px)", "Base font size (px)", "Dimensione base del font (px)", "Tamaño base de fuente (px)", "Taille de police de base (px)"]
   };
 
   let currentLang = null;
