@@ -40,10 +40,6 @@
     editorSource: null,     // Quelle im Editor
     styleQuery: '',         // Suchbegriff im Stile-Tab (runde 36)
     expanded: {},           // node_id -> bool (Gliederung auf/zu, runde 29)
-    view: (function () {    // 'edit' | 'preview' (Projektansicht; runde 59: Standard Vorschau)
-      try { return window.localStorage.getItem('rmx.lit.pview') === 'edit' ? 'edit' : 'preview'; }
-      catch (e) { return 'preview'; }
-    })()
   };
 
   /* ------------------- Oberflaechensprache ------------------- */
@@ -114,9 +110,9 @@
     down: 'M6 9L12 15L18 9',
     rotl: 'M1 4v6h6|M3.51 15a9 9 0 1 0 2.13-9.36L1 10',
     rotr: 'M23 4v6h-6|M20.49 15a9 9 0 1 1-2.12-9.36L23 10',
-    pagebreak: '<path d="M4 3h10|M4 6h10|M4 9h7"/><path d="M3 12h18" stroke-dasharray="2.5 2.5"/><path d="M8 15h10|M8 18h10|M8 21h7"/><path d="M20.5 6v5|M18.5 9l2 2 2-2"/>',
+    pagebreak: '<path d="M4 3h10"/><path d="M4 6h10"/><path d="M4 9h7"/><path d="M3 12h18" stroke-dasharray="2.5 2.5"/><path d="M8 15h10"/><path d="M8 18h10"/><path d="M8 21h7"/><path d="M20.5 6v5"/><path d="M18.5 9l2 2 2-2"/>',
     pdf: '<rect x="4" y="2" width="16" height="20" rx="2"/><text x="12" y="15.5" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="inherit">PDF</text>',
-    md: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><text x="7.5" y="15.5" font-size="8" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="inherit">M</text><path d="M16.5 9v6|M14 12.5l2.5 2.5 2.5-2.5"/>',
+    md: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><text x="7.5" y="15.5" font-size="8" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="inherit">M</text><path d="M16.5 9v6"/><path d="M14 12.5l2.5 2.5 2.5-2.5"/>',
     tablet: '<rect x="5" y="2" width="14" height="20" rx="2"/><text x="12" y="13.5" font-size="6.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none" font-family="inherit">RM</text><circle cx="12" cy="18" r="1" fill="currentColor" stroke="none"/>',
     chev: 'M6 9l6 6 6-6',
     eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z|M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
@@ -347,7 +343,7 @@
   /** Eine aendernde Aktion: Op aufzeichnen, speichern, pruefen, neu zeichnen. */
   async function recordAndRender(op, fields) {
     if (!state.project) return;
-    await HI.record(state.project, op, fields);
+    if (HI && typeof HI.record === 'function') await HI.record(state.project, op, fields);
     await saveProject();
     runChecks();
     /* Runde 55: inkrementelles Rendering - Struktur-Aenderungen bauen nur
@@ -1169,20 +1165,9 @@
       applyTitle(titleInp.value);
     });
     hero.appendChild(titleInp);
-    /* Runde 46: Stift-Toggle rechts oben in der Titelbox ... */
-    const corner = el('div', { class: 'lit-hero-corner' });
-    corner.appendChild(el('button', {
-      class: 'lit-btn lit-btn--sm lit-btn--ico' + (state.view === 'edit' ? ' lit-btn--primary' : ''),
-      html: ico('edit'), title: state.view === 'edit' ? t('view_edit') : t('view_preview'),
-      'aria-label': state.view === 'edit' ? t('view_edit') : t('view_preview'),
-      'aria-pressed': state.view === 'edit' ? 'true' : 'false',
-      onclick: function () {
-        state.view = state.view === 'edit' ? 'preview' : 'edit';
-        try { window.localStorage.setItem('rmx.lit.pview', state.view); } catch (e) { /* private mode */ }
-        render();
-      }
-    }));
-    hero.appendChild(corner);
+    /* Runde 60: kein globaler Bearbeiten-Modus mehr - es gibt eine
+       Ansicht, in der alles direkt bearbeitet wird (Kopfzeilen, Stift,
+       Dialoge). */
     /* ... und Import/Upload rechts unten (bisher Export-Leiste unten). */
     const foot = el('div', { class: 'lit-hero-foot' });
     foot.appendChild(el('button', {
@@ -1243,8 +1228,8 @@
 
     const head = el('div', { class: 'lit-bar' });
     head.appendChild(el('span', { class: 'lit-flex' }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('undo') + '<span class="lit-btn-lbl">' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { await HI.undo(p); await saveProject(); runChecks(); renderKeepScroll(); } }));
-    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('redo') + '<span class="lit-btn-lbl">' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { await HI.redo(p); await saveProject(); runChecks(); renderKeepScroll(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('undo') + '<span class="lit-btn-lbl">' + t('undo') + '</span>', 'aria-label': t('undo'), onclick: async function () { if (HI && HI.undo) await HI.undo(p); await saveProject(); runChecks(); renderKeepScroll(); } }));
+    head.appendChild(el('button', { class: 'lit-btn lit-btn--ico', html: ico('redo') + '<span class="lit-btn-lbl">' + t('redo') + '</span>', 'aria-label': t('redo'), onclick: async function () { if (HI && HI.redo) await HI.redo(p); await saveProject(); runChecks(); renderKeepScroll(); } }));
     body.appendChild(head);
 
     /* Runde 45: Fehler und Hinweise leben in der Offene-Punkte-Box,
@@ -1258,26 +1243,18 @@
     /* Vorschau (runde 31): Titelblatt und Gliederung stehen vor dem Text,
        das fertige Quellenverzeichnis hinter der Literaturliste - wie im
        spaeteren Export. */
-    if (state.view === 'preview') {
-      body.appendChild(renderTitlePagePreview(p));
-      body.appendChild(renderTocPreview(p));
-    }
+    /* Runde 60: ein Modus - Titelblatt, Gliederung und Verzeichnisse wie
+       im Export stehen immer da, dazu alle Bearbeitungs-Container. */
+    body.appendChild(renderTitlePagePreview(p));
+    body.appendChild(renderTocPreview(p));
     body.appendChild(renderOutline());
     body.appendChild(renderLitList());
-    if (state.view === 'preview') {
-      body.appendChild(renderBibliographyPreview(p));
-      /* Runde 49: Bildverweise als eigene Liste hinter dem Verzeichnis. */
-      body.appendChild(renderImgRefsPreview(p));
-      /* Runde 51: Zitatverweise als eigene Liste hinter den Bildverweisen. */
-      body.appendChild(renderQuoteRefsPreview(p));
-    } else {
-      /* Runde 49: Bildverweise-Container in der Bearbeitung. */
-      body.appendChild(renderImgRefs());
-      /* Runde 51: Zitatverweise-Container in der Bearbeitung. */
-      body.appendChild(renderQuoteRefs());
-      /* Runde 52: Versionshistorie in der Bearbeitung. */
-      body.appendChild(renderVersions());
-    }
+    body.appendChild(renderBibliographyPreview(p));
+    /* Bildverweise, Zitatverweise (je Zeile Stift/Papierkorb) und
+       Versionshistorie; renderVersions laedt asynchron. */
+    body.appendChild(renderImgRefs());
+    body.appendChild(renderQuoteRefs());
+    renderVersions().then(function (vb) { if (vb) body.appendChild(vb); });
   }
 
   /* Papier-Ansichten der Vorschau (runde 31): weisser Grund als Kontrast,
@@ -1656,7 +1633,7 @@
 
   function renderOutline() {
     const p = state.project;
-    const preview = state.view === 'preview';
+    const preview = false; /* Runde 60: ein Modus - Kopfzeilen/Aktionen immer sichtbar, Inhalt in Vorschau-Optik. */
     const box = el('div', { class: 'lit-outline' });
     const hint = ht('hint_outline');
     if (hint && !preview) box.appendChild(el('p', { class: 'lit-hint', text: hint }));
@@ -1679,7 +1656,7 @@
   function renderNode(project, nodeId, indexPath) {
     const node = PR.findNode(project, nodeId);
     if (!node) return el('div', {});
-    const preview = state.view === 'preview';
+    const preview = false; /* Runde 60: ein Modus - Kopfzeilen/Aktionen immer sichtbar, Inhalt in Vorschau-Optik. */
     /* Kapitel sind aus-/einklappbar (runde 29): <details> mit Summary-Kopf,
        der Zustand lebt in state.expanded und uebersteht Re-Renders. */
     /* Runde 47: die Wurzel ("Inhalt") merkt ihren Zustand wie die
@@ -1828,7 +1805,7 @@
   }
 
   function renderItem(project, node, it, index) {
-    const preview = state.view === 'preview';
+    const preview = false; /* Runde 60: ein Modus - Kopfzeilen/Aktionen immer sichtbar, Inhalt in Vorschau-Optik. */
     /* Runde 59: Kopfzeile mit runden Aktionen (Pfeile, Titel, Stift,
        Papierkorb); der Inhalt bleibt immer in der Vorschau-Optik.
        Bearbeiten laeuft ueber den Stift - je nach Typ als Dialog
@@ -1869,6 +1846,7 @@
         if ((imgCrop || imgRot) && window.RMXLitCrop) {
           const cvHost = el('div', { class: 'lit-item-img' });
           cvHost.style.width = pct + '%';
+          styleItemAlign(cvHost, it.align);
           window.RMXLitCrop.applyCropFromUrl(imgData, imgCrop, imgRot, null).then(function (cv) {
             cv.className = 'lit-item-img lit-cropview';
             if (cvHost.isConnected) { cvHost.innerHTML = ''; cvHost.appendChild(cv); }
@@ -1878,6 +1856,7 @@
           const im = el('img', { class: 'lit-item-img', alt: (ir ? ir.title : meta.title) || '' });
           im.src = imgData;
           im.style.width = pct + '%';
+          styleItemAlign(im, it.align);
           body.appendChild(im);
         }
         const capShow = ir ? ir.caption : meta.caption;
@@ -2022,7 +2001,6 @@
       window.RMXLitCrop.open({
         src: r.cv, title: t('crop_title'), hint: t('crop_hint'),
         crop: r.crop,
-        scope: { value: reopen ? 'page' : 'all', page: r.page },
         t: function (k) { return t(k); },
         onDone: function (c) {
           if (!c) return;
@@ -2040,16 +2018,13 @@
     const full = c.w >= 0.999 && c.h >= 0.999;
     /* Runde 46: der Editor aendert nur den Rahmen; die Drehung bleibt,
        wie sie am Item bzw. an der Seite steht. */
+    /* Runde 60: der Rahmen gilt immer nur fuer die bearbeitete Seite -
+       die Auswahl "alle Seiten" ist entfallen. */
     const eff = window.RMXLitCrop.effective(it, page);
-    if (c.scope === 'page') {
-      it.pages = it.pages || {};
-      if (full) delete it.pages[String(page)];
-      else it.pages[String(page)] = { crop: { x: c.x, y: c.y, w: c.w, h: c.h }, rotate: eff.rotate };
-      if (!Object.keys(it.pages).length) it.pages = null;
-    } else {
-      if (full) { it.crop = null; }
-      else { it.crop = { x: c.x, y: c.y, w: c.w, h: c.h }; it.embed = 'image'; }
-    }
+    it.pages = it.pages || {};
+    if (full) delete it.pages[String(page)];
+    else it.pages[String(page)] = { crop: { x: c.x, y: c.y, w: c.w, h: c.h }, rotate: eff.rotate };
+    if (!Object.keys(it.pages).length) it.pages = null;
     /* Runde 57: nur dieses Element neu zeichnen, Scrollposition bleibt. */
     saveProject(); if (!patchItemById(it)) renderKeepScroll();
   }
@@ -2058,15 +2033,17 @@
 
   /** Tab-Leiste fuer Editoren (runde 54): Bearbeiten/Vorschau umschalten.
    *  onPrev wird beim Wechsel auf Vorschau aufgerufen (Inhalt frisch bauen). */
-  function litEditorTabs(dlg, editBox, prevBox, onPrev) {
-    const bar = el('div', { class: 'lit-bar lit-edittabs' });
-    const bE = el('button', { type: 'button', class: 'lit-btn lit-btn--sm lit-tab--active', html: ico('edit') + '<span class="lit-btn-lbl">' + t('tab_edit') + '</span>' });
-    const bP = el('button', { type: 'button', class: 'lit-btn lit-btn--sm', html: ico('eye') + '<span class="lit-btn-lbl">' + t('tab_preview') + '</span>' });
+  function litEditorTabs(editBox, prevBox, onPrev) {
+    /* Runde 60: echte Tabs wie in der Hauptansicht (Projekte, Quellen,
+       Stile) - beide gleich breit (50/50), direkt unter dem Dialogkopf. */
+    const bar = el('div', { class: 'lit-dlg-tabs' });
+    const bE = el('button', { type: 'button', class: 'lit-dlg-tab lit-tab--active', text: t('tab_edit') });
+    const bP = el('button', { type: 'button', class: 'lit-dlg-tab', text: t('tab_preview') });
     bE.addEventListener('click', function () { prevBox.hidden = true; editBox.hidden = false; bE.classList.add('lit-tab--active'); bP.classList.remove('lit-tab--active'); });
     bP.addEventListener('click', function () { editBox.hidden = true; prevBox.hidden = false; bP.classList.add('lit-tab--active'); bE.classList.remove('lit-tab--active'); if (onPrev) onPrev(); });
     bar.appendChild(bE);
     bar.appendChild(bP);
-    dlg.appendChild(bar);
+    return bar;
   }
 
   /* ------------------- PDF-Editor (runde 50) ------------------- */
@@ -2091,13 +2068,16 @@
       dlg.className = 'lit-dialog';
       clear(dlg);
       const meta = state.project.documents[it.ref] || {};
-      dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('pdf_editor_title') }));
-      dlg.appendChild(el('p', { class: 'lit-hint', text: meta.label || it.ref || '' }));
+      const headRowP = el('div', { class: 'lit-dlg-head' });
+      headRowP.appendChild(el('span', { class: 'lit-dlg-title', text: meta.label || it.ref || t('pdf_editor_title') }));
+      headRowP.appendChild(el('span', { class: 'lit-dlg-id', text: it.ref || '' }));
+      dlg.appendChild(headRowP);
       /* Runde 54: Tabs - Bearbeiten (Felder/Aktionen) vs. Vorschau
          (Ergebnis, wie es ins Projekt kommt). */
       const editBoxP = el('div', { class: 'lit-tabedit' });
       const prevBoxP = el('div', { class: 'lit-tabprev' });
       prevBoxP.hidden = true;
+      dlg.appendChild(litEditorTabs(editBoxP, prevBoxP, function () { drawPrevP(); }));
       dlg.appendChild(editBoxP);
       dlg.appendChild(prevBoxP);
       var drawPrevP = function () {
@@ -2113,15 +2093,19 @@
             if (!cvP || !dlg.isConnected) return;
             const effP = window.RMXLitCrop.effective(it, pp);
             const shownP = window.RMXLitCrop.applyCrop(cvP, effP.crop, effP.rotate, '#fff');
-            shownP.style.maxWidth = '100%';
-            shownP.style.maxHeight = '320px';
-            prevBoxP.appendChild(shownP);
+            /* Runde 60: weisse Bereiche oben/unten abgeschnitten, Seiten-
+               raender links/rechts bleiben; Bild-Modus skaliert. */
+            const styledP = window.RMXLitCrop.trimWhiteTopBottom(shownP);
+            styledP.style.maxWidth = '100%';
+            styledP.style.maxHeight = '320px';
+            if ((it.embed || 'pdf') === 'image' && it.img_w != null) {
+              styledP.style.width = Math.round(Math.min(1, Math.max(0.05, Number(it.img_w) || 1)) * 100) + '%';
+            }
+            prevBoxP.appendChild(styledP);
             prevBoxP.appendChild(el('span', { class: 'lit-pdfpage-num', text: t('imgref_page_q') + ' ' + pp }));
           });
         }
       };
-      litEditorTabs(dlg, editBoxP, prevBoxP, function () { drawPrevP(); });
-
       /* Seitenbereich (leer = ganzes Dokument). */
       const rangeBar = el('div', { class: 'lit-bar' });
       const mkInp = function (labelKey, val) {
@@ -2195,16 +2179,9 @@
         });
       }
 
-      /* Darstellung: Drehung aller Seiten, Skalierung im Bild-Modus. */
+      /* Runde 60: Drehung aller Seiten entfernt - Rotation gibt es je
+         Seite in den Miniaturansichten. Skalierung im Bild-Modus bleibt. */
       const tail = el('div', { class: 'lit-bar' });
-      const rotSel = el('select', { class: 'lit-input lit-input--sm', 'aria-label': t('embed_rotate'), title: t('embed_rotate') });
-      [['0', '0\u00B0'], ['90', '90\u00B0'], ['180', '180\u00B0'], ['270', '270\u00B0']].forEach(function (o) {
-        const opt = el('option', { value: o[0], text: o[1] });
-        if (String(Number(it.rotate) || 0) === o[0]) opt.selected = true;
-        rotSel.appendChild(opt);
-      });
-      rotSel.addEventListener('change', function () { it.rotate = parseInt(rotSel.value, 10) || 0; saveProject(); openPdfEditor(it); });
-      tail.appendChild(rotSel);
       if ((it.embed || 'pdf') === 'image') {
         const mkDim = function (key, val) {
           const rowD = el('div', { class: 'lit-bar' });
@@ -2622,6 +2599,52 @@
    *  entry: existierender Bildverweis oder null (neu). o: { srcCanvas,
    *  dataUrl, src, page, fromItem } - neu angelegte Eintraege landen erst
    *  beim Uebernehmen im Projekt. */
+  /** Buendigkeit in der Ansicht: links/mittig/rechts. */
+  function styleItemAlign(elm, align) {
+    elm.style.display = 'block';
+    if (align === 'left') { elm.style.marginLeft = '0'; elm.style.marginRight = 'auto'; }
+    else if (align === 'right') { elm.style.marginLeft = 'auto'; elm.style.marginRight = '0'; }
+    else { elm.style.marginLeft = 'auto'; elm.style.marginRight = 'auto'; }
+  }
+
+  /** Teil als PDF vorrendern (weisse Seite, Seitenraender links/rechts,
+   *  Breite und Buendigkeit wie im Export), als Bild zeigen und weisse
+   *  Raender oberhalb/unterhalb des Teils abschneiden. */
+  function buildStyledPreview(host, partCv, o) {
+    const ready = (window.RMX && window.RMX.load && window.RMX.load.pdfLib && window.RMX.pdfview)
+      ? window.RMX.load.pdfLib() : Promise.reject(new Error('pdf-lib fehlt'));
+    ready.then(function () { return PDFLib.PDFDocument.create(); }).then(function (doc) {
+      const dataUrl = partCv.toDataURL('image/jpeg', 0.92);
+      const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let bi = 0; bi < bin.length; bi++) bytes[bi] = bin.charCodeAt(bi);
+      return doc.embedJpg(bytes).then(function (emb) { return { doc: doc, emb: emb }; });
+    }).then(function (rI) {
+      const PW = 595.28, PH = 841.89, MG = 72;
+      const page = rI.doc.addPage([PW, PH]);
+      const textW = PW - MG * 2;
+      const w = textW * Math.min(100, Math.max(5, Number(o.width_pct) || 100)) / 100;
+      const h = rI.emb.height * (w / rI.emb.width);
+      const x = o.align === 'left' ? MG : o.align === 'right' ? PW - MG - w : MG + (textW - w) / 2;
+      page.drawImage(rI.emb, { x: x, y: PH - MG - h, width: w, height: h });
+      return Promise.resolve(rI.doc.save());
+    }).then(function (bytes) {
+      return window.RMX.pdfview.pageCanvas(new Blob([bytes], { type: 'application/pdf' }), 1, 150);
+    }).then(function (cvFull) {
+      if (!host.isConnected) return;
+      host.innerHTML = '';
+      host.appendChild(window.RMXLitCrop.trimWhiteTopBottom(cvFull));
+    }).catch(function () {
+      /* Fallback ohne PDF: Teil direkt zeigen. */
+      if (!host.isConnected) return;
+      host.innerHTML = '';
+      partCv.style.maxWidth = '100%';
+      partCv.style.maxHeight = '320px';
+      host.appendChild(partCv);
+    });
+  }
+
   function openImageEditor(entry, o) {
     const opts = o || {};
     if (!window.RMXLitCrop) return;
@@ -2671,15 +2694,19 @@
         draft.data = outC.toDataURL('image/jpeg', 0.92);
       }
       window.RMXLitCrop.open({
-        src: cv, title: t('imgref_editor'), hint: '',
+        src: cv, title: draft.title || t('imgref_editor'), hint: '',
+        id: draft.id,
         crop: draft.crop || null,
         /* Runde 54: Vorschau-Tab im Ausschneiden-Editor. */
         previewBuild: function (boxP, cropP) {
           clear(boxP);
           const cvP2 = window.RMXLitCrop.applyCrop(cv, cropP || null, 0, null);
-          cvP2.style.maxWidth = '100%';
-          cvP2.style.maxHeight = '320px';
-          boxP.appendChild(cvP2);
+          /* Runde 60: stilgetreue Vorschau - der Teil wird als PDF mit
+             Seitenraendern vorgerendert (Breite/Buendigkeit angewendet),
+             als Bild gezeigt; weiss oben/unten wird abgeschnitten. */
+          const pvHost = el('div', { class: 'lit-styledprev-host' });
+          boxP.appendChild(pvHost);
+          buildStyledPreview(pvHost, cvP2, { width_pct: draft.width_pct, align: draft.align });
           if (draft.title) boxP.appendChild(el('div', { class: 'lit-imgtitle', text: draft.title }));
           if (draft.caption) boxP.appendChild(el('p', { class: 'lit-hint', text: draft.caption }));
           boxP.appendChild(el('p', { class: 'lit-citeview-c', text: imgrefLabel({ kind: draft.kind === 'doc' ? 'doc' : 'own', src: draft.src, page: draft.page, authors: draft.authors, year: draft.year, title: draft.title }) }));
@@ -2692,13 +2719,6 @@
           const cIn = el('input', { class: 'lit-input', value: draft.caption || '', placeholder: t('img_desc'), 'aria-label': t('img_desc') });
           cIn.addEventListener('input', function () { draft.caption = cIn.value; });
           host.appendChild(cIn);
-          const kindSel = el('select', { class: 'lit-input', 'aria-label': t('imgrefs_title'), title: t('imgrefs_title') });
-          [['own', 'imgref_add_own'], ['doc', 'imgref_add_doc']].forEach(function (pair) {
-            const op = el('option', { value: pair[0], text: t(pair[1]) });
-            if (draft.kind === pair[0]) op.selected = true;
-            kindSel.appendChild(op);
-          });
-          host.appendChild(kindSel);
           const own = el('div', {});
           const aIn = el('input', { class: 'lit-input', value: draft.authors || '', placeholder: t('src_authors'), 'aria-label': t('src_authors') });
           aIn.addEventListener('input', function () { draft.authors = aIn.value; });
@@ -2706,52 +2726,7 @@
           yIn.addEventListener('input', function () { draft.year = yIn.value; });
           own.appendChild(aIn);
           own.appendChild(yIn);
-          const docBox = el('div', {});
-          const srcSel = el('select', { class: 'lit-input', 'aria-label': t('imgref_pick_doc'), title: t('imgref_pick_doc') });
-          state.sources.forEach(function (s) {
-            if (!s.pdf_doc_id) return;
-            const op = el('option', { value: s.id, text: F.shortTitle(s) + (s.year ? ' (' + s.year + ')' : '') });
-            if (draft.src === s.id) op.selected = true;
-            srcSel.appendChild(op);
-          });
-          srcSel.addEventListener('change', function () { draft.src = srcSel.value; });
-          const pIn = el('input', { class: 'lit-input', type: 'number', min: '1', step: '1', value: draft.page ? String(draft.page) : '1', placeholder: t('imgref_page_q'), 'aria-label': t('imgref_page_q') });
-          pIn.addEventListener('input', function () { draft.page = parseInt(pIn.value, 10) || 1; });
-          /* Runde 57: Bild aus der gewaehlten Seite neu rendern - der
-             Verweis bleibt, Dokument/Seite lassen sich nachtraeglich
-             aendern und das Bild zieht nach. */
-          const reload = el('button', { class: 'lit-btn lit-btn--sm', text: t('imgref_reload_page'), title: t('imgref_reload_page'), 'aria-label': t('imgref_reload_page'), onclick: async function () {
-            const sR = state.sources.filter(function (x) { return x.id === draft.src; })[0];
-            if (!sR || !sR.pdf_doc_id) { toast(t('imgref_no_docs')); return; }
-            try {
-              await loadPdfview();
-              const pageR = Math.max(1, parseInt(pIn.value, 10) || 1);
-              const blobR = await window.RMX.api.download(sR.pdf_doc_id, 'pdf');
-              const cvR = await window.RMX.pdfview.pageCanvas(blobR, pageR, 300);
-              const MAXR = 2000;
-              let outR = cvR;
-              if (Math.max(cvR.width, cvR.height) > MAXR) {
-                const scR = MAXR / Math.max(cvR.width, cvR.height);
-                const cv2R = document.createElement('canvas');
-                cv2R.width = Math.max(1, Math.round(cvR.width * scR));
-                cv2R.height = Math.max(1, Math.round(cvR.height * scR));
-                cv2R.getContext('2d').drawImage(cvR, 0, 0, cv2R.width, cv2R.height);
-                outR = cv2R;
-              }
-              draft.page = pageR;
-              draft.data = outR.toDataURL('image/jpeg', 0.92);
-              draft.crop = null;
-              draft.rotate = 0;
-              const dlgR = document.getElementById('lit-dialog');
-              if (dlgR && dlgR.open) dlgR.close();
-              start(outR);
-            } catch (e) { toast(t('img_up_fail')); }
-          } });
-          docBox.appendChild(srcSel);
-          docBox.appendChild(pIn);
-          docBox.appendChild(reload);
           host.appendChild(own);
-          host.appendChild(docBox);
           /* Runde 59: Elementbreite (Slider) und Buendigkeit (links/
              mittig/rechts) - beide Felder ueber die volle Breite. */
           const wRow59 = el('div', { class: 'lit-imgfields-row' });
@@ -2770,13 +2745,6 @@
           });
           aSel59.addEventListener('change', function () { draft.align = aSel59.value; });
           host.appendChild(aSel59);
-          var draw2 = function () {
-            draft.kind = kindSel.value;
-            own.hidden = draft.kind !== 'own';
-            docBox.hidden = draft.kind !== 'doc';
-          };
-          kindSel.addEventListener('change', function () { draw2(); });
-          draw2();
         },
         collect: function () {
           return { title: draft.title, caption: draft.caption, kind: draft.kind, authors: draft.authors, year: draft.year, src: draft.src, page: draft.page, width_pct: parseInt(draft.width_pct, 10) || 100, align: draft.align || 'center' };
@@ -2927,29 +2895,6 @@
     box.appendChild(inner);
     return box;
   }
-
-  /** Bildverweise in der Vorschau: papierartige Liste wie das
-   *  Literaturverzeichnis - nur die im Dokument verwendeten Verweise. */
-  function renderImgRefsPreview(p) {
-    const used = [];
-    const seen = {};
-    PR.walkItems(p, function (it) {
-      if (it.type !== 'image' || !it.imgref) return;
-      const ir = (p.imgrefs || {})[it.imgref];
-      if (!ir || seen[ir.id]) return;
-      seen[ir.id] = true;
-      used.push(ir);
-    });
-    if (!used.length) return el('div', {});
-    const page = el('div', { class: 'lit-paper' });
-    page.appendChild(el('h3', { class: 'lit-h3', text: t('imgrefs_title') }));
-    used.sort(function (a, b) { return imgrefLabel(a).localeCompare(imgrefLabel(b)); });
-    used.forEach(function (ir) {
-      page.appendChild(el('p', { class: 'lit-bib-row', text: imgrefLabel(ir) }));
-    });
-    return page;
-  }
-
   /* ------------------------- Zitatverweise (runde 51) ------------------------- */
 
   function quoteList() {
@@ -3026,14 +2971,17 @@
     if (!dlg) return;
     dlg.className = 'lit-dialog';
     clear(dlg);
-    dlg.appendChild(el('h3', { class: 'lit-hero-head', text: t('quote_editor_title') }));
-    /* Runde 54: Tabs - Bearbeiten vs. Vorschau des Zitatverweises. */
+    const headRowQ = el('div', { class: 'lit-dlg-head' });
+    headRowQ.appendChild(el('span', { class: 'lit-dlg-title', text: t('quote_editor_title') }));
+    headRowQ.appendChild(el('span', { class: 'lit-dlg-id', text: draft.id || '' }));
+    dlg.appendChild(headRowQ);
+    /* Runde 54/60: Tabs - Bearbeiten vs. Vorschau, direkt unterm Kopf. */
     const editBoxQ = el('div', { class: 'lit-tabedit' });
     const prevBoxQ = el('div', { class: 'lit-tabprev' });
     prevBoxQ.hidden = true;
+    dlg.appendChild(litEditorTabs(editBoxQ, prevBoxQ, function () { drawPrevQ(); }));
     dlg.appendChild(editBoxQ);
     dlg.appendChild(prevBoxQ);
-    litEditorTabs(dlg, editBoxQ, prevBoxQ, function () { drawPrevQ(); });
     const kindSel = el('select', { class: 'lit-input', 'aria-label': t('quote_kind'), title: t('quote_kind') });
     [['text', 'quote_kind_text'], ['image', 'quote_kind_image']].forEach(function (pair) {
       const op = el('option', { value: pair[0], text: t(pair[1]) });
@@ -3208,30 +3156,6 @@
     box.appendChild(inner);
     return box;
   }
-
-  /** Zitatverweise in der Vorschau: papierartige Liste - nur die im
-   *  Dokument verwendeten Verweise (verbindet die Zitate im Text mit
-   *  ihrer Quelle). */
-  function renderQuoteRefsPreview(p) {
-    const used = [];
-    const seen = {};
-    PR.walkItems(p, function (it) {
-      if (it.type !== 'citation' || !it.quoteref) return;
-      const qr = (p.quoterefs || {})[it.quoteref];
-      if (!qr || seen[qr.id]) return;
-      seen[qr.id] = true;
-      used.push(qr);
-    });
-    if (!used.length) return el('div', {});
-    const page = el('div', { class: 'lit-paper' });
-    page.appendChild(el('h3', { class: 'lit-h3', text: t('quote_refs_title') }));
-    used.sort(function (a, b) { return quoteCiteLine(a).localeCompare(quoteCiteLine(b)); });
-    used.forEach(function (qr) {
-      page.appendChild(el('p', { class: 'lit-bib-row', text: quoteRefLabel(qr) }));
-    });
-    return page;
-  }
-
   /* ------------------------- Versionen (runde 52) ------------------------- */
 
   /** Versionsliste laden (Metadaten: Zaehler + Eintraege). */
@@ -3597,7 +3521,7 @@
     const prevBox = el('div', { class: 'lit-styleprev lit-tabprev' });
     prevBox.hidden = true;
     form.appendChild(prevBox);
-    litEditorTabs(form, bodyBox, prevBox, function () { updatePreview(); });
+    form.insertBefore(litEditorTabs(bodyBox, prevBox, function () { updatePreview(); }), prevBox);
     updatePreview = function () {
       clear(prevBox);
       prevBox.appendChild(el('span', { class: 'lit-field-label', text: t('style_preview') }));

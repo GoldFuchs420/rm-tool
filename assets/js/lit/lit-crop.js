@@ -68,6 +68,35 @@
     });
   };
 
+  /** Weisse Zeilen oberhalb/unterhalb des Inhalts abschneiden; die
+   *  Seitenraender links/rechts bleiben (runde 60). */
+  R.trimWhiteTopBottom = function (cv) {
+    try {
+      const ctx = cv.getContext('2d');
+      if (!ctx || !cv.width || !cv.height) return cv;
+      const W = cv.width, H = cv.height;
+      const d = ctx.getImageData(0, 0, W, H).data;
+      const whiteRow = function (y) {
+        for (let x = 0; x < W; x++) {
+          const i = (y * W + x) * 4;
+          if (d[i] < 246 || d[i + 1] < 246 || d[i + 2] < 246) return false;
+        }
+        return true;
+      };
+      let top = 0;
+      while (top < H - 1 && whiteRow(top)) top++;
+      let bot = H - 1;
+      while (bot > top && whiteRow(bot)) bot--;
+      const h = bot - top + 1;
+      if (h >= H) return cv;
+      const out = document.createElement('canvas');
+      out.width = W;
+      out.height = h;
+      out.getContext('2d').drawImage(cv, 0, top, W, h, 0, 0, W, h);
+      return out;
+    } catch (e) { return cv; }
+  };
+
   /** Wirksame Werte fuer Seite n eines Items (runde 44): Ueberschrei-
    *  bung aus it.pages[n] (pro Seite) oder die Item-weiten Werte. */
   R.effective = function (it, n) {
@@ -78,8 +107,8 @@
   };
 
   /** Editor-Dialog. o: { src: canvas (bereits gedreht), title, hint,
-   *  crop, scope: { value: 'all'|'page', page }, t(key),
-   *  onDone({x,y,w,h,scope}) }. */
+   *  crop, t(key),
+   *  onDone({x,y,w,h}) }. */
   R.open = function (o) {
     const dlg = document.getElementById('lit-dialog');
     if (!dlg || !o || !o.src || typeof o.onDone !== 'function') return;
@@ -94,7 +123,11 @@
     /* Runde 46: heller Hintergrund - abgedunkelt wird nur der ungenutzte
        Teil des Bildes (Schatten des Rahmens). */
     dlg.className = 'lit-dialog lit-dialog--crop';
-    dlg.appendChild(mk('h3', 'lit-hero-head', o.title || t('crop_title')));
+    /* Runde 60: Kopf mit Titel & ID (50/50) wie in den anderen Editoren. */
+    const headRow = mk('div', 'lit-dlg-head');
+    headRow.appendChild(mk('span', 'lit-dlg-title', o.title || t('crop_title')));
+    headRow.appendChild(mk('span', 'lit-dlg-id', (o && o.id) || ''));
+    dlg.appendChild(headRow);
     if (o.hint) dlg.appendChild(mk('p', 'lit-hint', o.hint));
 
     /* Runde 54: optionale Tabs Bearbeiten/Vorschau - o.previewBuild(box,
@@ -103,9 +136,10 @@
     const prevWrap = mk('div', 'lit-tabprev');
     prevWrap.hidden = true;
     if (typeof o.previewBuild === 'function') {
-      const tbar = mk('div', 'lit-bar lit-edittabs');
-      const bE = mk('button', 'lit-btn lit-btn--sm lit-tab--active', t('tab_edit') || 'Bearbeiten');
-      const bP = mk('button', 'lit-btn lit-btn--sm', t('tab_preview') || 'Vorschau');
+      /* Runde 60: echte Tabs wie in der Hauptansicht (50/50, unterm Kopf). */
+      const tbar = mk('div', 'lit-dlg-tabs');
+      const bE = mk('button', 'lit-dlg-tab lit-tab--active', t('tab_edit') || 'Bearbeiten');
+      const bP = mk('button', 'lit-dlg-tab', t('tab_preview') || 'Vorschau');
       bE.type = 'button';
       bP.type = 'button';
       bE.addEventListener('click', function () { prevWrap.hidden = true; editWrap.hidden = false; bE.classList.add('lit-tab--active'); bP.classList.remove('lit-tab--active'); });
@@ -133,7 +167,6 @@
     stage.appendChild(rect);
     editWrap.appendChild(stage);
 
-    let scope = (o.scope && o.scope.value === 'page') ? 'page' : 'all';
     let crop = o.crop
       ? { x: clamp(Number(o.crop.x) || 0, 0, 1), y: clamp(Number(o.crop.y) || 0, 0, 1),
           w: clamp(o.crop.w == null ? 1 : Number(o.crop.w), 0.02, 1), h: clamp(o.crop.h == null ? 1 : Number(o.crop.h), 0.02, 1) }
@@ -146,23 +179,6 @@
       rect.style.height = (crop.h * 100) + '%';
     }
 
-    /* Runde 44/46: Geltungsbereich - alle Seiten oder nur die geoeffnete. */
-    if (o.scope) {
-      const tools = mk('div', 'lit-croptools');
-      const scopeSel = document.createElement('select');
-      scopeSel.className = 'lit-input lit-input--sm';
-      scopeSel.setAttribute('aria-label', t('crop_scope'));
-      [['all', t('scope_all')], ['page', t('scope_page') + (o.scope.page ? ' (' + o.scope.page + ')' : '')]].forEach(function (so) {
-        const op = document.createElement('option');
-        op.value = so[0];
-        op.textContent = so[1];
-        if (scope === so[0]) op.selected = true;
-        scopeSel.appendChild(op);
-      });
-      scopeSel.addEventListener('change', function () { scope = scopeSel.value; });
-      tools.appendChild(scopeSel);
-      editWrap.appendChild(tools);
-    }
 
     /* Zeiger: Rahmen verschieben oder an Ecken/Kanten ziehen */
     let mode = null, startX = 0, startY = 0, st = null;
@@ -212,7 +228,7 @@
     const apply = mk('button', 'lit-btn', t('crop_done'));
     apply.type = 'button';
     apply.addEventListener('click', function () {
-      const res = { x: crop.x, y: crop.y, w: crop.w, h: crop.h, scope: scope };
+      const res = { x: crop.x, y: crop.y, w: crop.w, h: crop.h };
       if (typeof o.collect === 'function') {
         try { Object.assign(res, o.collect() || {}); } catch (e) { /* Felder nicht auswerten */ }
       }

@@ -663,3 +663,49 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 .lit-input--full { width: 100%; box-sizing: border-box; }
 .lit-imgfields-row { display: flex; gap: 8px; align-items: center; }
 .lit-imgfields-row .lit-slider { flex: 1 1 auto; width: auto; }
+
+/* Runde 60: Dialogkopf Titel & ID (50/50) und Dialog-Tabs (wie
+   Hauptansicht, beide 50 % breit). */
+.lit-dlg-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.lit-dlg-title { flex: 1 1 50%; font-size: 16px; font-weight: 700; }
+.lit-dlg-id {
+  flex: 1 1 50%;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #666;
+  word-break: break-all;
+}
+.lit-dlg-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0 8px;
+  border-bottom: 1px solid rgba(0, 0, 0, .12);
+}
+.lit-dlg-tab {
+  flex: 1 1 50%;
+  border: 0;
+  background: none;
+  padding: 6px 4px;
+  font: inherit;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.lit-dlg-tab.lit-tab--active {
+  background: none;
+  border-color: transparent;
+  border-bottom-color: currentColor;
+  font-weight: 600;
+}
+/* Runde 60: PDF-Editor - Aktionen je Seite unter dem Vorschaubild. */
+.lit-pdfrow { flex-direction: column; align-items: stretch; }
+.lit-pdfrow > canvas { max-width: 100%; max-height: 420px; margin: 0 auto; display: block; }
+.lit-pdfrow-actions { flex-direction: row; flex-wrap: wrap; }
+/* Runde 60: stilgetreue Vorschau im Bild-Editor. */
+.lit-styledprev-host { text-align: center; }
+.lit-styledprev-host canvas,
+.lit-styledprev-host img { max-width: 100%; background: #fff; }
