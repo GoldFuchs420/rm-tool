@@ -1,19 +1,25 @@
 /*
- * Gemeinsame Server-Verwaltungskomponente (reMarkable-Proxy-Liste:
- * hinzufügen/entfernen, Erreichbarkeits-Check, Basic-Auth-Login).
- * Wird identisch von popup.js UND vom Dateimanager (assets/js/
- * rmx-bridge.js) genutzt – ein Mount-Punkt, ein Code-Pfad, statt zweier
- * getrennter Implementierungen.
+ * Gemeinsame Server-Verwaltungskomponente (reMarkable-Proxy-Liste):
+ * mehrere Geräte verwalten, verbunden mit genau EINEM Gerät gleichzeitig.
+ *
+ * - Beim Mount wird automatisch der erste erreichbare Server verbunden.
+ * - Der Nutzer wechselt per „Verbinden“-Knopf; die Wahl wird gespeichert
+ *   (chrome.storage.local: activeServerId, über alle Fenster hinweg) und
+ *   hat Vorrang, solange der Server erreichbar ist. Fällt der verbundene
+ *   Server aus, schaltet die Komponente automatisch auf den ersten
+ *   erreichbaren Server um (in der Summary als „automatisch“ markiert).
+ * - api.js wird über rmx-bridge.js genau mit dieser einen Verbindung
+ *   konfiguriert; Aufruf-Fehler kommen per report() hierher.
  *
  * Nutzung:
  *   const srv = RMXServers.mount(containerEl, {
- *     onChange(readyServers) { ... }   // aufgerufen nach jedem Discovery-Lauf
+ *     onChange(activeServer) { ... }  // nach jedem Discovery-Lauf/Wechsel
  *   });
- *   srv.refresh();                     // manuell neu prüfen
- *   srv.readyServers();                // aktuell erreichbare (online) Server
- *   RMXServers.report(url, msg)        // Aufruf-Fehler melden: Server geht
- *                                      // auf offline (rot) + Fehlerzeile(n)
- *                                      // unter dem Server-Status
+ *   srv.refresh();                    // alle Server neu prüfen
+ *   srv.active();                     // verbundener Server oder null
+ *   RMXServers.report(url, msg)       // Aufruf-Fehler melden: Server geht
+ *                                     // auf offline (rot) + Fehlerzeile(n)
+ *                                     // unter dem Server-Status
  */
 (function (global) {
   "use strict";
@@ -25,14 +31,16 @@
 
     let servers = [];
     let editMode = false;
+    let activeId = null;       // id des verbundenen Servers
+    let autoFallback = false;  // Verbindung kam per Auto-Auswahl zustande
 
     root.innerHTML =
       '<div class="rmx-srv-head">' +
       '<div class="rmx-srv-left">' +
-      '<button type="button" class="rmx-srv-reload" data-rmx-srv-reload title="Verbindung erneut \u00fcberpr\u00fcfen" aria-label="Verbindung erneut \u00fcberpr\u00fcfen">↻</button>' +
+      '<button type="button" class="rmx-srv-reload" data-rmx-srv-reload title="Verbindung erneut überprüfen" aria-label="Verbindung erneut überprüfen">↻</button>' +
       '<span class="rmx-srv-summary" data-rmx-srv-summary></span>' +
       "</div>" +
-      '<button type="button" class="rmx-srv-toggle" data-rmx-srv-toggle title="Server verwalten / alle anzeigen" aria-label="Server verwalten / alle anzeigen">⚙</button>' +
+      '<button type="button" class="rmx-srv-toggle" data-rmx-srv-toggle title="Server verwalten" aria-label="Server verwalten">⚙</button>' +
       "</div>" +
       '<ul class="rmx-srv-list" data-rmx-srv-list></ul>' +
       '<form class="rmx-srv-add-form hidden" data-rmx-srv-addform>' +
@@ -59,7 +67,11 @@
     function T(key, fallback, vars) {
       const v = window.RMX && RMX.t ? RMX.t(key) : "";
       let out = v && v !== key ? v : fallback;
-      if (vars) out = out.replace(/\{(\w+)\}/g, function (m, n) { return vars[n] !== undefined ? vars[n] : m; });
+      if (vars) {
+        Object.keys(vars).forEach(function (k) {
+          out = out.split("{" + k + "}").join(String(vars[k]));
+        });
+      }
       return out;
     }
 
@@ -80,26 +92,44 @@
     async function saveServers() {
       await chrome.storage.local.set({ servers: plainServers() });
     }
+
+    async function loadActive() {
+      const d = await chrome.storage.local.get("activeServerId");
+      activeId = (d && d.activeServerId) || null;
+      autoFallback = false;
+    }
+
+    function activeServer() {
+      return servers.filter(function (s) { return s.id === activeId; })[0] || null;
+    }
+
+    /* Verbindung auf einen Server (oder null) umschalten und in der
+       Storage persistieren; der storage.onChanged-Listener unten hält
+       weitere offene Fenster (Popup + Dateimanager) im Gleichschritt. */
+    async function setActive(id, auto) {
+      activeId = id;
+      autoFallback = !!auto;
+      await chrome.storage.local.set({ activeServerId: id });
+      render();
+      onChange(activeServer());
+    }
+
     /* Immer eine Authorization mitschicken (ohne Credentials: ein leerer
-       Basic-Header). Ohne Header wuerde Chrome – nur im Tab, nicht im
-       Popup – bei 401 den nativen Login-Dialog oeffnen; der haengt am
-       selben fetch, den der Probe-Timeout nach 3,5 s abbricht. Der
-       Server sprang dann auf "offline" (rot), statt auf "auth" (gelb,
-       Inline-Login wie im Popup). Geraet/Proxy ohne Auth ignorieren den
-       Header einfach. */
+       Basic-Header). Ohne Header würde Chrome – nur im Tab, nicht im
+       Popup – bei 401 den nativen Login-Dialog öffnen; der hängt am
+       selben fetch, den der Probe-Timeout abbricht. Der Server sprang
+       dann auf "offline" (rot), statt auf "auth" (gelb, Inline-Login wie
+       im Popup). Gerät/Proxy ohne Auth ignorieren den Header einfach. */
     RMXServers.authHeaderFor = function (s) {
       if (!s) return null;
       return "Basic " + btoa((s.user || "") + ":" + (s.pass || ""));
     };
     const authHeaderFor = RMXServers.authHeaderFor;
-    function readyServers() {
-      return servers.filter(function (s) { return s._status === "online"; });
-    }
 
     /* Fehlermeldungen pro Server (s._errs, nicht persistiert): jede Zeile
        steht unter dem Status des betreffenden Servers und nennt den
        servernahen Grund; mehrere Meldungen ergeben mehrere Zeilen. Die
-       naechste erfolgreiche Pruefung raeumt sie wieder weg. */
+       nächste erfolgreiche Prüfung räumt sie wieder weg. */
     function addServerError(s, msg) {
       const errs = s._errs || (s._errs = []);
       if (errs[errs.length - 1] !== msg) errs.push(msg || "");
@@ -111,17 +141,19 @@
       return T("srvErrNet", "Netzwerkfehler");
     }
     /* Von popup.js (fetch-Upload) und api.js (Dateimanager-Aufrufe) gerufen,
-       wenn ein echter Aufruf fehlschlaegt: Server auf offline (rot) setzen
+       wenn ein echter Aufruf fehlschlägt: Server auf offline (rot) setzen
        und die Ursache unter dessen Status anzeigen. 401/403 werden hier
-       NICHT gemeldet – das bleibt der gelbe "Login noetig"-Fall. */
+       NICHT gemeldet – das bleibt der gelbe "Login nötig"-Fall. War der
+       betroffene Server gerade verbunden, fällt die Verbindung automatisch
+       auf den ersten erreichbaren Server zurück (stiller Re-Check). */
     function report(url, msg) {
       const s = servers.find(function (x) { return x.url === url; });
       if (!s) return;
-      const wasOnline = s._status === "online";
       s._status = "offline";
       addServerError(s, msg);
       render();
-      if (wasOnline) onChange(readyServers());
+      if (s.id === activeId) runDiscovery(true);
+      else onChange(activeServer());
     }
     RMXServers.report = report;
 
@@ -138,7 +170,7 @@
         let scheme = null;
         try {
           const chall = (res.headers.get("WWW-Authenticate") || "").trim();
-          if (chall) scheme = chall.split(/\s+/)[0];
+          if (chall) scheme = chall.split(" ")[0];
         } catch (e2) { /* Header evtl. nicht lesbar */ }
         if (res.ok) return { status: "online", scheme: scheme };
         if (res.status === 401 || res.status === 403) return { status: "auth", scheme: scheme, code: res.status };
@@ -151,15 +183,29 @@
 
     // Jedes Server-Objekt wird direkt mutiert (nicht per Index in der
     // äußeren Liste nachgeschlagen) – sonst würde ein zwischenzeitlich
-    // hinzugefügter/entfernter Server (neue, andere Länge von `servers`)
-    // zu "Cannot set properties of undefined" führen, falls ein älterer
-    // Discovery-Lauf noch läuft, wenn servers sich bereits geändert hat.
-    /* Manuelle Pruefung: ALLE Server werden sichtbar neu geprueft – auch
-       zuvor erreichbare gehen auf "checking" (graues Pulsieren), damit klar
-       ist, dass geprueft wird, und waehrenddessen nicht mehr als verfuegbar
-       gelten. `onChange` feuert zusaetzlich im checking-Stadium, damit
-       popup/dateimanager "Senden" deaktivieren, solange KEIN Server online
-       ist. Scheiternde Server bekommen ihre Fehlerzeilen unter dem eigenen Status. */
+    // hinzugefügter/entfernter Server zu "Cannot set properties of
+    // undefined" führen, falls ein älterer Discovery-Lauf noch läuft,
+    // während servers sich bereits geändert hat.
+    /* Nach jedem Prüflauf die Verbindungsentscheidung: Die gespeicherte
+       Wahl bleibt verbunden, solange sie online ist; sonst verbindet die
+       Komponente automatisch den ersten erreichbaren Server (bzw. trennt,
+       wenn keiner online ist). auto markiert den Auto-Fallback in der
+       Summary. */
+    async function settleConnection() {
+      const act = activeServer();
+      if (act && act._status === "online") { render(); onChange(act); return; }
+      const first = servers.filter(function (s) { return s._status === "online"; })[0] || null;
+      if (first) { await setActive(first.id, true); return; }
+      if (act) { await setActive(null, true); return; }
+      render();
+      onChange(null);
+    }
+
+    /* Manuelle Prüfung: ALLE Server werden sichtbar neu geprüft – auch
+       zuvor erreichbare gehen auf "checking" (graues Pulsieren), damit
+       klar ist, dass geprüft wird, und währenddessen nicht mehr als
+       verfügbar gelten. Scheiternde Server bekommen ihre Fehlerzeilen
+       unter dem eigenen Status. */
     let discovering = false;
     async function runDiscovery(silent) {
       if (discovering) return;
@@ -170,27 +216,26 @@
         if (!silent) {
           list.forEach(function (s) { s._status = "checking"; s._errs = null; });
           render();
-          onChange(readyServers());
+          onChange(activeServer());
         }
         await Promise.all(list.map(async function (s) {
           const r = await probe(s);
           s._status = r.status;
           if (r.status === "offline") addServerError(s, failReason(r));
         }));
-        render();
-        onChange(readyServers());
+        await settleConnection();
       } finally {
         discovering = false;
         elReload.classList.remove("spinning");
       }
     }
-    elReload.title = T("srvReload", "Verbindung erneut \u00fcberpr\u00fcfen");
+    elReload.title = T("srvReload", "Verbindung erneut überprüfen");
     elReload.addEventListener("click", function () { runDiscovery(); });
 
     /* Das Backend muss jederzeit erreichbar sein: stiller Re-Check alle
        30 Sekunden (nur im Vordergrund), damit ein Verbindungsabbruch
        sofort sichtbar wird, ohne dass die Liste jedes Mal auf "checking"
-       durchlaeuft. */
+       durchläuft. */
     setInterval(function () {
       if (discovering || (typeof document !== "undefined" && document.hidden)) return;
       runDiscovery(true);
@@ -204,8 +249,8 @@
         '<input type="text" class="rmx-srv-login__input ark-input" placeholder="' + esc(T("srvUser", "Benutzername")) + '" autocomplete="username" data-u />' +
         '<input type="password" class="rmx-srv-login__input ark-input" placeholder="' + esc(T("srvPass", "Passwort")) + '" autocomplete="current-password" data-p />' +
         '<div class="rmx-srv-login__row">' +
-        '<button type="button" class="rmx-srv-login__submit" data-submit>' + esc(T("srvLogin", "Anmelden")) + '</button>' +
-        '<span class="rmx-srv-login__err hidden" data-err>' + esc(T("srvLoginFail", "Anmeldung fehlgeschlagen.")) + '</span>' +
+        '<button type="button" class="rmx-srv-login__submit" data-submit>' + esc(T("srvLogin", "Anmelden")) + "</button>" +
+        '<span class="rmx-srv-login__err hidden" data-err>' + esc(T("srvLoginFail", "Anmeldung fehlgeschlagen.")) + "</span>" +
         "</div>";
       const userInput = card.querySelector("[data-u]");
       const passInput = card.querySelector("[data-p]");
@@ -220,8 +265,7 @@
         if (r.status === "online") {
           s.user = userInput.value; s.pass = passInput.value; s.hasCreds = true; s._status = "online";
           await saveServers();
-          render();
-          onChange(readyServers());
+          await setActive(s.id, false);
         } else {
           submitBtn.disabled = false;
           submitBtn.textContent = T("srvLogin", "Anmelden");
@@ -246,12 +290,12 @@
       btn.className = "rmx-srv-btn";
       btn.title = T("srvCopyAddr", "Adresse kopieren");
       btn.setAttribute("aria-label", btn.title + ": " + s.url);
-      btn.textContent = "\u2750";
+      btn.textContent = "❐";
       btn.addEventListener("click", function () {
         navigator.clipboard.writeText(s.url).then(function () {
-          btn.textContent = "\u2713";
+          btn.textContent = "✓";
           btn.classList.add("ok");
-          setTimeout(function () { btn.textContent = "\u2750"; btn.classList.remove("ok"); }, 1200);
+          setTimeout(function () { btn.textContent = "❐"; btn.classList.remove("ok"); }, 1200);
         });
       });
       return btn;
@@ -261,25 +305,24 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "rmx-srv-btn";
-      btn.title = T("srvOpenTab", "In neuem Tab \u00f6ffnen");
+      btn.title = T("srvOpenTab", "In neuem Tab öffnen");
       btn.setAttribute("aria-label", btn.title + ": " + s.url);
-      btn.textContent = "\u2197";
+      btn.textContent = "↗";
       btn.addEventListener("click", function () { window.open(s.url, "_blank", "noopener"); });
       return btn;
     }
 
     function render() {
-      /* Wenn kein Server online ist, alle zeigen (auch offline), damit die
-         Login-Karte und das Hinzufügen jederzeit erreichbar bleiben. */
-      const noneOnline = !servers.some(function (s) { return s._status === "online"; });
-      const visible = (editMode || noneOnline) ? servers
-        : servers.filter(function (s) { return s._status !== "offline" || (s._errs && s._errs.length); });
+      /* Alle Server bleiben sichtbar (der Browser muss auch offline
+         Zeilen und Login-Karten zeigen); die Zeile des verbundenen
+         Servers wird hervorgehoben. */
+      const act = activeServer();
       const frag = document.createDocumentFragment();
 
-      visible.forEach(function (s) {
+      servers.forEach(function (s) {
         const row = document.createElement("li");
         const rowDiv = document.createElement("div");
-        rowDiv.className = "rmx-srv-row";
+        rowDiv.className = "rmx-srv-row" + (act && s.id === act.id ? " rmx-srv-row--active" : "");
 
         const dot = document.createElement("span");
         dot.className = "rmx-srv-dot rmx-srv-dot--" + (s._status || "checking");
@@ -292,12 +335,25 @@
         label.className = "rmx-srv-state";
         label.textContent = { online: T("srvOnline", "bereit"), auth: T("srvAuth", "Login nötig"), offline: T("srvOffline", "offline"), checking: "…" }[s._status || "checking"];
 
-        rowDiv.append(dot, url, label);
+        /* Verbinden/Verbunden: genau eine Zeile ist verbunden. Offline-
+           Zeilen prüfen per Klick erneut; Login-Karten erscheinen bei
+           401/403 unterhalb der Zeile. */
+        const conn = document.createElement("button");
+        conn.type = "button";
+        conn.className = "rmx-srv-btn";
+        const isConnected = !!(act && s.id === act.id && s._status === "online");
+        conn.textContent = isConnected ? T("srvConnected", "Verbunden") : T("srvConnect", "Verbinden");
+        conn.disabled = isConnected || s._status === "checking" || s._status === "auth";
+        if (isConnected) conn.classList.add("ok");
+        conn.addEventListener("click", function () {
+          if (s._status === "online") setActive(s.id, false);
+          else if (s._status === "offline") runDiscovery();
+        });
+        rowDiv.append(dot, url, label, conn);
 
         if (editMode) {
-          /* Link oeffnen/kopieren gehoert in den Verwaltungsmodus: im
-             Normal-View steht nur Status + Zustand, damit die Liste
-             kompakt bleibt. */
+          /* Link öffnen/kopieren und Entfernen gehören in den
+             Verwaltungsmodus; im Normal-View steht Verbinden im Vordergrund. */
           rowDiv.append(buildCopyBtn(s), buildOpenBtn(s));
           const del = document.createElement("button");
           del.type = "button";
@@ -305,8 +361,10 @@
           del.title = T("remove", "Entfernen");
           del.textContent = "✕";
           del.addEventListener("click", async function () {
+            const wasActive = s.id === activeId;
             servers = servers.filter(function (x) { return x.id !== s.id; });
             await saveServers();
+            if (wasActive) await setActive(null, true);
             render();
             runDiscovery();
           });
@@ -329,7 +387,7 @@
         frag.appendChild(row);
       });
 
-      if (!visible.length) {
+      if (!servers.length) {
         const empty = document.createElement("li");
         empty.className = "rmx-srv-empty";
         empty.textContent = editMode ? T("srvEmptyEdit", "Keine Server hinterlegt.") : T("srvEmptyHint", "Kein Server erreichbar. ⚙ zeigt alle an.");
@@ -340,8 +398,9 @@
       elList.appendChild(frag);
       elAddForm.classList.toggle("hidden", !editMode);
 
-      const online = servers.filter(function (s) { return s._status === "online"; }).length;
-      elSummary.textContent = servers.length && online ? T("srvSummary", "{o}/{n} erreichbar", { o: online, n: servers.length }) : "";
+      elSummary.textContent = act && act._status === "online"
+        ? T("srvConnectedTo", "Verbunden mit {url}", { url: act.url }) + (autoFallback ? " · " + T("srvAuto", "automatisch") : "")
+        : "";
       elToggle.classList.toggle("active", editMode);
     }
 
@@ -353,8 +412,8 @@
       e.preventDefault();
       let val = (elAddInput.value || "").trim();
       if (!val) return;
-      if (!/^https?:\/\//i.test(val)) val = "https://" + val;
-      val = val.replace(/\/+$/, "");
+      if (val.toLowerCase().indexOf("http") !== 0) val = "https://" + val;
+      while (val.charAt(val.length - 1) === "/") val = val.slice(0, -1);
       servers.push({ id: crypto.randomUUID(), url: val, user: "", pass: "", hasCreds: false });
       await saveServers();
       elAddInput.value = "";
@@ -362,18 +421,31 @@
       runDiscovery();
     });
 
+    /* Weitere Fenster (Popup + Dateimanager) mitlaufen lassen: Wird dort
+       die Verbindung gewechselt, übernimmt dieses Fenster die Entscheidung,
+       statt weiter am alten Server zu hängen. */
+    if (chrome.storage && chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener(function (changes, area) {
+        if (area !== "local" || !changes.activeServerId) return;
+        activeId = changes.activeServerId.newValue || null;
+        autoFallback = false;
+        render();
+        onChange(activeServer());
+      });
+    }
+
     (async function init() {
       await loadServers();
+      await loadActive();
       render();
       await runDiscovery();
     })();
 
     return {
       refresh: runDiscovery,
-      readyServers: readyServers,
+      active: activeServer,
       redraw: render,
       report: report
     };
   };
 })(typeof window !== "undefined" ? window : this);
-

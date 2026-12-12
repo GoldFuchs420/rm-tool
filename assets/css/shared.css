@@ -430,3 +430,6 @@ body.hints-on .rmx-handbook { display: block; }
 @media (max-width: 640px) {
   .rmx-navmenu { left: 5px; top: 64px; }
 }
+
+/* Verbundene Server-Zeile: URL hervorgehoben. */
+.rmx-srv-row--active .rmx-srv-url { font-weight: 600; }

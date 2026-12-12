@@ -63,12 +63,13 @@ Aktualisieren-Knopf neu geladen wird.
 
 ## Erste Schritte
 
-1. **Server prüfen:** Im Popup steht die Serverliste mit Ampel-Status (grün =
-   erreichbar). Ohne erreichbaren Server bleiben Senden und weitere Bereiche
-   bewusst ausgeblendet.
+1. **Verbindung:** Beim Öffnen verbindet die Erweiterung sich automatisch
+   mit dem ersten erreichbaren Server; wechseln kannst du jederzeit über
+   den „Verbinden“-Knopf in der Serverliste. Ohne erreichbaren Server
+   bleiben Senden und weitere Bereiche bewusst ausgeblendet.
 2. **Senden:** Webseite öffnen, Popup öffnen, gewünschte Bereiche (Webseite,
    Bilder, Dokumente) ankreuzen, Senden klicken. Der Status-Expander zeigt je
-   Datei und je Server, ob es geklappt hat.
+   Datei, ob es geklappt hat.
 3. **Verwalten:** Über das Ablage-Symbol öffnet sich der Dateimanager mit
    Ordner-Navigation, Import, Export und Vorschau.
 4. **Literatur:** Über das Buch-Symbol öffnet sich die Literatur-Ansicht. Ein
@@ -111,8 +112,8 @@ Erklärungen und kompaktem Expertenmodus.
 - **Schriftgröße pro Website und Dokumenttyp** (Artikel, PDF, Code, Markdown)
   wird gespeichert, der letzte Wert gilt als Default.
 - **Kombinierbar:** Webseite, Dokumente und Bilder gehen mit einem Klick
-  gemeinsam an alle erreichbaren Server; der Status-Expander zeigt je Datei
-  ✓/✗ je Server. Leere Bereiche verschwinden vollständig.
+  gemeinsam an den verbundenen Server; der Status-Expander zeigt je Datei,
+  ob es geklappt hat. Leere Bereiche verschwinden vollständig.
 - **Verbindungs-Gating:** Ohne erreichbaren Server wird nur die Serverliste
   gezeigt, es gibt keinen Senden-Button, der ins Leere läuft.
 
@@ -220,9 +221,13 @@ drei Tabs: **Projekte** (vorn), **Quellen** und **Stile**.
 
 ## Server-Verwaltung
 
-- Mehrere Server (Standard `https://10.11.99.1`), Erreichbarkeits-Check mit
-  Ampel-Status (grün / pulsierend = verbinde / gelb = Basic-Auth nötig / rot).
-  Alle 30 Sekunden prüft ein stiller Hintergrund-Check alle Server erneut; bei
+- Mehrere Geräte lassen sich hinterlegen (Standard `https://10.11.99.1`),
+  verbunden ist immer genau eines: Beim Start wird automatisch der erste
+  erreichbare Server verbunden, der Wechsel erfolgt per „Verbinden“-Knopf;
+  fällt der verbundene Server aus, schaltet die Erweiterung automatisch auf
+  den ersten erreichbaren um. Erreichbarkeits-Check mit Ampel-Status
+  (grün / pulsierend = verbinde / gelb = Basic-Auth nötig / rot). Alle 30
+  Sekunden prüft ein stiller Hintergrund-Check alle Server erneut; bei
   Verbindungsproblemen zeigt der Server die konkrete Ursache an.
 - **Basic-Auth-Login** inline in der Serverliste (alternativ der
   Browser-Dialog); die Verwaltungs-Knöpfe (Adresse öffnen und kopieren,
@@ -257,8 +262,8 @@ minimaler Service Worker.
   Alle Aufrufe laufen streng nacheinander, das Gerät behält Zustand (ein Upload
   landet im zuletzt gelisteten Ordner). Server-URL und Basic-Auth-Header
   kommen aus der Serverwahl (`rmx-bridge.js`).
-- `servers.js` - Serverliste und Erreichbarkeits-Check, geteilt von allen
-  drei Fenstern.
+- `servers.js` - Serververwaltung (mehrere Geräte, genau eine aktive
+  Verbindung mit Auto-Connect), geteilt von allen drei Fenstern.
 - `i18n.js` - Übersetzungstabelle `key: [de, en, it, es, fr]`, Sprache aus
   URL-Parameter, gespeicherter Wahl oder Browsersprache.
 - `filename.js` - Dateinamen-Aufbereitung (`sanitizeFilename`,
@@ -398,9 +403,10 @@ einem der bekannten Community-Projekte); die Extension spricht simple
 HTTP-POSTs. Direkt per USB-Adresse `https://10.11.99.1` geht es ohne Proxy,
 sofern die Weboberfläche ergänzt wurde.
 
-**Kann ich mehrere Server parallel nutzen?**
-Ja. Der Senden-Klick lädt an alle aktuell erreichbaren Server; der Status wird
-je Datei und Server im Status-Expander aufgeschlüsselt.
+**Kann ich mehrere reMarkables verwalten?**
+Ja. Mehrere Server lassen sich hinterlegen, verbunden ist aber immer genau
+eines: automatisch der erste erreichbare beim Start, Wechsel jederzeit per
+„Verbinden“-Knopf in der Serverliste.
 
 **Warum sehe ich im Popup nur die Serverliste?**
 Bis mindestens ein Server als erreichbar geprüft ist, sind Senden und weitere

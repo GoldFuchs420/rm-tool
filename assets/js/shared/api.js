@@ -16,8 +16,9 @@
   /* ---------------------------------------------------------------------
    * Erweiterung für die Chrome-Extension: Im Original lief diese Seite
    * direkt auf dem Gerät (same-origin, keine Auth nötig). Hier kommt sie
-   * aus der Extension und spricht einen von mehreren konfigurierten
-   * Servern an, oft über einen Proxy mit Basic-Auth. request() wartet
+   * aus der Extension und spricht genau den verbundenen Server an (eine
+   * aktive Verbindung, Auswahl in der Server-Komponente), oft über einen
+   * Proxy mit Basic-Auth. request() wartet
    * daher auf R.ready, bevor der erste echte Request rausgeht (gesetzt
    * von assets/js/shared/rmx-bridge.js, sobald ein Server ausgewählt ist), und
    * stellt die Basis-URL + ggf. einen Authorization-Header voran.
