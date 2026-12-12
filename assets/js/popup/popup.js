@@ -90,8 +90,8 @@ function buildLangSelect() {
   });
 }
 
-function readyServers() {
-  return serverComponent ? serverComponent.readyServers() : [];
+function activeServer() {
+  return serverComponent ? serverComponent.active() : null;
 }
 
 /* Schriftgroesse wird je Seite (Hostname) UND je Dokumenttyp gespeichert
@@ -138,10 +138,7 @@ function sanitizeFilename(s) {
 }
 
 // Lädt eine Datei (vollständiger Dateiname inkl. Endung; EPUB wird
-// unverändert durchgereicht) an alle übergebenen Server (parallel) und
-// liefert das je-Server-Ergebnis zurück: { ok, fail, total, detail }. Eine
-// Zeile pro DATEI im Status-Expander fasst die Server-Ergebnisse zusammen;
-// im title-Attribut steht die Server-Liste für die Details.
+// unverändert durchgereicht) an den verbundenen Server hoch.
 async function uploadOne(blob, filename, server) {
   try {
     const form = new FormData();
@@ -155,26 +152,20 @@ async function uploadOne(blob, filename, server) {
   }
 }
 
-async function uploadToAllServers(blob, filename, targets) {
-  const results = await Promise.all(targets.map((server) => uploadOne(blob, filename, server)));
-  results.forEach((r, i) => {
-    if (r.ok || r.code === 401 || r.code === 403) return;
-    if (serverComponent && serverComponent.report) {
-      serverComponent.report(targets[i].url, r.code != null ? "HTTP " + r.code : r.msg || "");
-    }
-  });
-  let ok = 0;
-  const detail = results.map((r, i) => {
-    const url = targets[i].url;
-    if (r.ok) { ok++; return t("upOk", { url }, `✓ ${url}`); }
-    if (r.code != null) return t("upFailHttp", { url, code: r.code }, `✗ ${url} (HTTP ${r.code})`);
-    return t("upFail", { msg: `${url} ${r.msg || ""}`.trim() }, `✗ ${url} (${r.msg || ""})`);
-  });
-  return {
-    ok, fail: results.length - ok, total: results.length, detail: detail.join("\n"),
-    /* Ergebnisse je Server (fuer UUID-Rueck lookup nach dem Upload, runde 24) */
-    results: results.map((r, i) => ({ ok: !!r.ok, code: r.code != null ? r.code : null, msg: r.msg || null, server: targets[i] }))
-  };
+// Ein Upload-Ergebnis im Format des Status-Expanders ({ ok, fail, total,
+// detail }); Fehler werden an den Server-Browser gemeldet (Offline-
+// Markierung + Ursache), außer 401/403 – das bleibt der Login-Fall.
+async function uploadToActive(blob, filename, server) {
+  const r = await uploadOne(blob, filename, server);
+  if (!r.ok && r.code !== 401 && r.code !== 403 && serverComponent && serverComponent.report) {
+    serverComponent.report(server.url, r.code != null ? "HTTP " + r.code : r.msg || "");
+  }
+  const line = r.ok
+    ? t("upOk", { url: server.url }, "✓ " + server.url)
+    : r.code != null
+      ? t("upFailHttp", { url: server.url, code: r.code }, "✗ " + server.url + " (HTTP " + r.code + ")")
+      : t("upFail", { msg: (server.url + " " + (r.msg || "")).trim() }, "✗ " + server.url);
+  return { ok: r.ok ? 1 : 0, fail: r.ok ? 0 : 1, total: 1, detail: line };
 }
 
 /* ---------------------------------------------------------------------
@@ -1026,7 +1017,7 @@ async function waitForDocLinks() {
 
 /* ---------------------------------------------------------------------
  * Senden: Artikel, Dokumente und/oder Bilder, gemeinsam oder einzeln,
- * an alle aktuell erreichbaren Server.
+ * an den verbundenen Server.
  * ------------------------------------------------------------------- */
 function updateSendButton() {
   /* Der Zustand der Gruppen (aus-/eingeklappt) steuert, was gesendet wird. */
@@ -1041,10 +1032,10 @@ function updateSendButton() {
      sonst 1) plus gewaehlte Dokumente der Seite. */
   const files = (hasArticle ? 1 : 0) + (imgIncl && n > 0 ? (onePerPdf ? n : 1) : 0) + docs.length;
   const btn = $("sendBtn");
-  btn.disabled = files === 0 || readyServers().length === 0 || sending;
+  btn.disabled = files === 0 || !activeServer() || sending;
   /* Kein Server erreichbar: nur das Serverpanel zeigen (Senden/Konfiguration
      der restlichen Bereiche ist dann ohne Zweck). */
-  const noneReady = readyServers().length === 0;
+  const noneReady = !activeServer();
   /* Klasse fuer den Zustand ohne JS; hidden-Attribute als robuste Absicherung
      in Chrome, unabhaengig von CSS-Kaskade und Resource-Cache. */
   document.body.classList.toggle("rmx-nosrv", noneReady);
@@ -1082,7 +1073,6 @@ function setBadge(el, n) {
 const RES_GLYPHS = {
   ok: '<svg class="rmx-ico" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>',
   fail: '<svg class="rmx-ico" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32Z"/></svg>',
-  partial: '<svg class="rmx-ico" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM124,96a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,132,184Z"/></svg>'
 };
 
 function statusRow(label) {
@@ -1106,19 +1096,18 @@ function settleRow(li, cls, res) {
   }
   const g = document.createElement("span");
   g.className = "rrow-glyph";
-  g.innerHTML = RES_GLYPHS[cls] || RES_GLYPHS.partial;
+  g.innerHTML = RES_GLYPHS[cls] || RES_GLYPHS.fail;
   li.replaceChild(g, li.firstChild);
 }
 
 function resultClass(res) {
-  if (res.ok === res.total) return "ok";
-  return res.ok > 0 ? "partial" : "fail";
+  return res.ok === res.total ? "ok" : "fail";
 }
 
 async function sendNow({ article, images, docs } = {}) {
   if (sending) return;
-  const targets = readyServers();
-  if (!targets.length) return;
+  const server = activeServer();
+  if (!server) return;
   const wantArticle = !!article;
   const wantImages = Array.isArray(images) && images.length > 0;
   const docList = Array.isArray(docs) ? docs : [];
@@ -1192,33 +1181,33 @@ async function sendNow({ article, images, docs } = {}) {
           blob = await buildPdfFromArticle(articleData.title || "Artikel", articleData.content, fontSize, currentTabInfo?.url);
           filename = sanitizeFilename(articleData.title || "Artikel") + ".pdf";
         }
-        const res = await uploadToAllServers(blob, filename, targets);
+        const res = await uploadToActive(blob, filename, server);
         settle(i, resultClass(res), res);
       } else if (f.kind === "images") {
         const { blob, loadedCount, totalCount } = await buildImagesPdf(f.list);
         if (!blob || loadedCount === 0) { settle(i, "fail", { label: t("imgNoneLoaded") }); return; }
         const filenameBase = sanitizeFilename(t("imagesFrom", { title: (currentTabInfo?.pageTitle || currentTabInfo?.title || "").trim() || t("imagesHead") }));
-        const res = await uploadToAllServers(blob, filenameBase, targets);
+        const res = await uploadToActive(blob, filenameBase, server);
         if (loadedCount < totalCount) {
           const warn = t("imgSomeLoaded", { n: totalCount - loadedCount, m: totalCount });
           res.detail = warn + "\n" + res.detail;
-          settle(i, res.ok > 0 ? "partial" : "fail", res);
+          settle(i, "fail", res);
         } else {
           settle(i, resultClass(res), res);
         }
       } else if (f.kind === "doc") {
-        /* Verlinktes PDF/EPUB der Seite direkt herunterladen und an alle
-           Server senden - ganz ohne Literatur-Bezug. */
+        /* Verlinktes PDF/EPUB der Seite direkt herunterladen und an den
+           verbundenen Server senden - ganz ohne Literatur-Bezug. */
         const dl = await fetch(f.doc.href, { cache: "no-store" });
         if (!dl.ok) throw new Error("HTTP " + dl.status);
         const blob = await dl.blob();
         const filename = sanitizeFilename(f.doc.label) + (f.doc.kind === "epub" ? ".epub" : ".pdf");
-        const res = await uploadToAllServers(blob, filename, targets);
+        const res = await uploadToActive(blob, filename, server);
         settle(i, resultClass(res), res);
       } else {
         const { blob } = await buildImagesPdf([f.img]);
         if (!blob) { settle(i, "fail", { label: t("imgOneFail", { name: f.base }) }); return; }
-        const res = await uploadToAllServers(blob, f.base + ".pdf", targets);
+        const res = await uploadToActive(blob, f.base + ".pdf", server);
         settle(i, resultClass(res), res);
       }
     } catch (e) {
