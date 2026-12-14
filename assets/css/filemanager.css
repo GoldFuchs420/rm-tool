@@ -185,10 +185,6 @@
 
 .rmx-table .nm { display: flow-root; min-width: 0; }
 
-/* Runde 74: Reservestreifen unten, damit die absolut gesetzten Pills (bottom 0)
-   nicht ueber Pfad/Metadaten liegen. */
-.rmx-table .nm--doc { padding-bottom: 30px; }
-
 .rmx-table .nm p { white-space: normal; overflow-wrap: anywhere; }
 
 .rmx-star { display: inline-flex; flex: none; vertical-align: -2px; }
@@ -230,7 +226,7 @@
 /* Runde 67: Elterncontainer der Pills schrumpft auf Inhaltsbreite (width
    auto) und liegt rechts gefloatet; position: relative / right: 0px bleibt
    als Justage-Anker. */
-.rmx-acts--row { clear: both; flex-wrap: wrap; float: right; margin-top: 0; position: absolute; right: 0px; bottom: 0px; row-gap: 6px; width: auto; }
+.rmx-acts--row { clear: both; flex: 1 1 auto; flex-wrap: wrap; float: right; justify-content: flex-end; margin-top: 0; row-gap: 6px; width: auto; }
 .rmx-acts--row .rmx-pill { flex: 0 1 auto; justify-content: center; min-width: 0; }
 .rmx-acts--row .rmx-pill span { overflow: hidden; text-overflow: ellipsis; }
 
@@ -696,3 +692,19 @@
 /* Runde 75: Auswahl-Buttons und Zeitraum-Presets als Toggle-Pills. */
 .rmx-selbtn { width: auto; height: 26px; padding: 0 10px; gap: 6px; border-radius: 99px; }
 .rmx-presets .rmx-typebtn { width: auto; height: 26px; padding: 0 10px; gap: 6px; border-radius: 99px; }
+
+
+/* ---------- Runde 76: Button-Zeile der Dateiliste + Pill-Eingabefelder ---------- */
+/* Eigene Button-Zeile: links Details/Vorschau (fix auf die Breite des
+   Vorschaubilds), rechts PDF/RMDoc/Literatur, unten rechtsbuendig. */
+.rmx-btnrow { align-items: flex-start; display: flex; gap: 6px; margin-top: 4px; }
+.rmx-btnrow .rmx-docbtns { flex: none; margin-top: 0; width: 82px; }
+/* Alles auswaehlen / Auswahl aufheben: 50/50-Pills. */
+.rmx-selbar { display: flex; flex: 1 1 auto; gap: 6px; min-width: 0; }
+.rmx-selbtn { flex: 1 1 0; justify-content: center; min-width: 0; }
+/* Eingabefelder (ausser Suche) im Pill-Stil: weiss mit brauner Outline,
+   wenn aenderbar; ausgegraut, wenn nicht. */
+.ark-input:not(#f-q) { background: #fff; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a); }
+.ark-input:not(#f-q):not(:disabled):not([readonly]):focus { box-shadow: inset 0 0 0 2px var(--rmx-brown-focus, #6b4f3a); }
+.ark-input:not(#f-q):disabled { background: var(--ark-interaction-tertiary-default, #ececec); box-shadow: inset 0 0 0 1px var(--ark-divider-muted, #9a9a9a); color: var(--ark-text-muted, #9a9a9a); }
+.ark-input:not(#f-q)[readonly] { background: var(--ark-interaction-tertiary-default, #ececec); box-shadow: inset 0 0 0 1px var(--ark-divider-muted, #9a9a9a); }

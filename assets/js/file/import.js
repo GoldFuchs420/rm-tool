@@ -198,6 +198,7 @@
         '<div id="im-summary" class="responsive-body-sm" aria-live="polite" hidden></div></div>' +
         '<div class="rmx-dialog__foot" id="im-foot"></div>';
       dlg.setAttribute('aria-labelledby', 'dlg-import-title');
+    if (R.pillSelect) R.pillSelect($('#im-target'));
     }
 
     function readOptions() {

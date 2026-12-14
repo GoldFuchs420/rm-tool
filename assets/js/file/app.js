@@ -356,7 +356,8 @@
       return '<a href="' + href + '" target="_blank" rel="external noopener" class="ark-link"><span class="responsive-body-sm">' + esc(label) + '</span></a>';
     };
     $('#langsel').innerHTML = '<div class="ark-select rmx-lang"><select id="lang-select" aria-label="Language" title="Language">' +
-      R.langs.map(function (l) { return '<option value="' + l[0] + '" title="' + esc(l[1]) + '"' + (l[0] === R.lang ? ' selected' : '') + '>' + l[0].toUpperCase() + '</option>'; }).join('') + '</select>' + CHEV + '</div>';
+      R.langs.map(function (l) { return '<option value="' + l[0] + '" title="' + esc(l[1]) + '"' + (l[0] === R.lang ? ' selected' : '') + '>' + l[0].toUpperCase() + '</option>'; }).join('') + '</select></div>';
+    if (R.pillSelect) R.pillSelect($('#lang-select'));
     $('[data-rmx-footer]').innerHTML =
       '<a href="/log.txt" class="ark-link"><span class="responsive-body-sm">' + esc(t('downloadLogs')) + '</span></a>' +
       link('https://remarkable.com/', 'remarkable.com');
@@ -458,12 +459,12 @@
     const date = doc ? '<span class="rmx-date rmx-muted">' + esc(ago(it.ModifiedClient)) + '</span>' : '';
     /* Runde 70: Detail- und Vorschau-Knoepfe sitzen in der Pill-Reihe
        (actBtns); die Titelzelle enthaelt nur Titel, Metadaten und Pfad. */
-    return '<div class="nm' + (doc ? ' nm--doc' : '') + '">' +
+    return '<div class="nm">' +
       '<p class="responsive-body-sm">' + esc(title) + star + '</p>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +
       '</div>' +
-      (doc ? '<div class="rmx-acts rmx-acts--row">' + actBtns(it) + '</div>' : '');
+      (doc ? '<div class="rmx-btnrow">' + docSideBtns(it) + '<div class="rmx-acts rmx-acts--row">' + actBtns(it) + '</div></div>' : '');
   }
   /** Icon-Button mit Geraete-ID (runde 29 aus actBtns herausgezogen, damit
    *  auch die umstrukturierten Zellen ihn bauen koennen). */
@@ -528,7 +529,7 @@
       ? '<span class="c-type"><span class="c-thumbbox">' + thumb + '</span></span>'
       : '<span class="c-type">' + thumb + '</span>';
     return '<tr data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
-      '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + (!isFolder(it) ? docSideBtns(it) : '') + '</td>' +
+      '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '</td>' +
       '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>';
   }
   function favoritesHtml(favs) {
@@ -643,7 +644,7 @@
   function buildFilterbar() {
     const chev = '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>';
     const sel = function (id, label, opts) {
-      return '<label for="' + id + '" class="responsive-body-sm">' + esc(label) + '</label><div class="ark-select"><select id="' + id + '">' + opts + '</select>' + chev + '</div>';
+      return '<label for="' + id + '" class="responsive-body-sm">' + esc(label) + '</label><div class="ark-select"><select id="' + id + '">' + opts + '</select></div>';
     };
     /* Typfilter als Icon-Buttons (runde 34): braun/weiss invertiert,
        Favoriten (Stern) im selben Stil. */
@@ -671,6 +672,7 @@
       }).join('') +
       '<button type="button" class="rmx-typebtn rmx-preset" data-preset-reset title="' + esc(t('fDateReset')) + '" aria-label="' + esc(t('fDateReset')) + '">' + icon('calendarX', 18) + '<span class="rmx-btnlabel">' + esc(t('fDateReset')) + '</span></button></div>' +
       '</div></div>';
+    if (R.pillSelect && $('#f-folder')) R.pillSelect($('#f-folder'));
   }
   function syncFilterFields() {
     const f = state.filter;
@@ -708,6 +710,7 @@
           .sort(function (a, b) { return a.label.localeCompare(b.label, R.lang, { numeric: true }); }));
         sel.innerHTML = opts.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(o.label) + '</option>'; }).join('');
         sel.value = state.filter.folder;
+        if (sel._pillSel) sel._pillSel.refresh();
       }
     }
     const n = filterCount();

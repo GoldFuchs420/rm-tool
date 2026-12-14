@@ -26,7 +26,7 @@
       return '<div class="ark-field"><label for="' + p + '-target" class="responsive-body-md" style="font-weight:600">' + esc(t('target')) + '</label>' +
         '<div class="ark-select"><select id="' + p + '-target">' + folders.map(function (f) {
           return '<option value="' + esc(f.id) + '"' + (f.id === target ? ' selected' : '') + '>' + esc(f.label) + '</option>';
-        }).join('') + '</select>' + chev + '</div></div>' +
+        }).join('') + '</select></div></div>' +
         (withCreate ? '<label class="rmx-choice" id="' + p + '-createrow" hidden><input type="checkbox" class="ark-input-checkbox" id="' + p + '-create"><span class="txt"><span class="responsive-body-md">' + esc(t('createFolders')) + '</span><small>' + esc(t('createFoldersHint')) + '</small></span></label>' : '');
     };
     out.fieldValues = function (p) {
