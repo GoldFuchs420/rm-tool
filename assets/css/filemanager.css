@@ -177,7 +177,7 @@
 /* Runde 66: Titel/Metadaten weichen rechts um die Button-Spalte (absolute,
    sie umfliesst sie nicht mehr selbst); die Mindesthoehe haelt die Spalte
    frei, damit PDF/RMDoc/Literatur immer darunter liegen. */
-.rmx-table .nm--doc { min-height: 58px; padding-right: 34px; }
+.rmx-table .nm--doc { min-height: 58px; padding-right: 29px; }
 
 .rmx-table .nm p { white-space: normal; overflow-wrap: anywhere; }
 
@@ -229,9 +229,10 @@
    Spalte (Float). Abstand rundum und zwischen den Buttons: 2px. */
 /* Runde 66: absolut gesetzt (top/right am Zellenrahmen) - garantiert
    rechtsbündig; Abstände halbiert (Runde 65: 2px/2px/5px). */
-/* Runde 68: Spalte mittig ueber dem Literatur-Knopf (36px) ausgerichtet:
-   (36 - 26.5) / 2 = 4.75px vom Inhaltsrand + 8px Zellen-Padding = 12.75px. */
-.rmx-table .nm > .rmx-btnstack { align-items: center; display: flex; flex-direction: column; gap: 1px; position: absolute; right: 12.75px; top: 13px; }
+/* Runde 69: Literatur-Knopf und Button-Spalte sind praktisch gleich breit
+   (26px vs. 26.5px) - rechtsbuendig auf 0px Einrueckung ist zugleich
+   mittig (Mitte-Abweichung 0.25px). */
+.rmx-table .nm > .rmx-btnstack { align-items: center; display: flex; flex-direction: column; gap: 1px; position: absolute; right: 8px; top: 13px; }
 .rmx-btnstack .rmx-iconbtn { height: 27px; padding: 2.5px 2.5px 2.5px 2px; width: 26.5px; }
 .rmx-table td.c-side .c-thumbbox { position: relative; display: inline-flex; max-width: 100%; }
 /* ohne Vorschaubilder traegt der Auge-Button dieselbe weisse Kreisscheibe */
@@ -239,6 +240,10 @@
 /* Literature-Status am Buch-Button (runde 29): Eintrag vorhanden = braune
    Flaeche mit weissem Icon und weisser Umrandung; fehlt = graues Icon auf
    weissem Grund mit grauer Umrandung. */
+/* Runde 69: Durchmesser des Literatur-Knopfs = Hoehe der Pills (26px);
+   .rmx-iconbtn.rmx-iconbtn--lit schlaegt die 36px-Basis- und die
+   34px-Mobil-Regel. Nur dieser eine Knopf traegt die Klasse. */
+.rmx-iconbtn.rmx-iconbtn--lit { height: 26px; width: 26px; }
 .rmx-iconbtn--lit { border: 1px solid var(--ark-divider-muted); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
 .rmx-iconbtn--lit-on { border-color: var(--rmx-brown, #6b4f3a); background: var(--rmx-brown, #6b4f3a); color: #fff; }
 .rmx-iconbtn--lit-off { border-color: var(--ark-divider-muted); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
@@ -537,8 +542,6 @@
   .rmx-path { white-space: normal; }
 
   .rmx-iconbtn { width: 34px; height: 34px; }
-
-  .rmx-table .nm > .rmx-btnstack { right: 11.75px; }
 
   .rmx-thumbs-on .rmx-table tr { padding: 8px 8px 8px 12px; }
 
