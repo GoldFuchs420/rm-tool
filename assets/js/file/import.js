@@ -361,7 +361,7 @@
       f.innerHTML = mode === 'working'
         ? app.btn(t('cancel'), 'data-im="stop"')
         : mode === 'results'
-          ? '<button type="button" class="rmx-pill rmx-pill--upload rmx-pill--full" data-im="uploadall">' + icon('exportIcon', 16) + '<span>' + esc(t('uploadAll')) + '</span></button>'
+          ? '<button type="button" class="ark-button ark-button-large rmx-btn rmx-btn--upload" data-im="uploadall">' + icon('exportIcon', 18) + '<span>' + esc(t('uploadAll')) + '</span></button>'
           : '';
     }
 
