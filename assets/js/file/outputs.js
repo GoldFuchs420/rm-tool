@@ -104,7 +104,15 @@
           if (made.id) f = app.state.items.get(made.id);
           else { memo.noCreate = true; notes.push(made.junk ? t('createJunk', { name: parts[i] }) : t('createFailed')); }
         }
-        if (!f) { notes.push(t('foldersMissing', { path: parts.slice(i).join('/') })); break; }
+        if (!f) {
+          /* Runde 63: Fehlt ein Ordner der Zip-Struktur auf dem Gerät (oder
+             ließ er sich nicht anlegen), landen die Dateien direkt im im
+             Dialog gewählten Ziel (z. B. Root) statt im letzten vorhandenen
+             Unterordner. */
+          notes.push(t('foldersMissing', { path: parts.slice(i).join('/') }));
+          cur = root;
+          break;
+        }
         cur = f.ID;
       }
       const res = { id: cur, notes: notes };
@@ -172,6 +180,7 @@
           '<div class="oname"><input type="text" class="ark-input" value="' + esc(baseOf(it.name)) + '" aria-label="' + esc(t('renameField')) + '" spellcheck="false" autocomplete="off"></div>' +
           '</div>' +
           '<div class="opanel opanel--bot">' +
+          (it.srcIcon ? '<span class="oicon">' + icon(it.srcIcon, 16) + '</span>' : '') +
           '<span class="osize rmx-muted responsive-body-sm">' + esc(fmtSize(it.blob.size)) + '</span>' +
           '<span class="rmx-flex"></span>' +
           pill('dl', 'importIcon', dlText, dlTitle, ext === 'pdf' ? 'pdf' : ext === 'rmdoc' ? 'rmdoc' : 'plain') +

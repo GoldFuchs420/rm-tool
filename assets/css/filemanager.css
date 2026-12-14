@@ -219,12 +219,9 @@
    das Bild); ohne Vorschaubilder sitzt er buendig unter dem Dateityp-Icon
    (Abstand = Checkbox + Spalt, damit er unter dem ICON und nicht unter
    der Checkbox steht). */
-.rmx-iconbtn--pv { padding: 3px; width: 30px; height: 30px; }
+.rmx-iconbtn--pv { padding: 5px; width: 32px; height: 32px; }
 .rmx-table td.c-side .c-thumbbox { position: relative; display: inline-flex; max-width: 100%; }
-.rmx-table td.c-side .c-thumbbox .c-pv { position: absolute; right: 0; bottom: 0; margin: 0; padding: 1px; transform: translate(50%, 50%); background: #fff; color: #000; border: 2px solid #000; border-radius: 50%; z-index: 1; }
-.rmx-table td.c-side .c-pv--plain { display: inline-flex; margin: 2px 0 0 29px; }
 /* ohne Vorschaubilder traegt der Auge-Button dieselbe weisse Kreisscheibe */
-.rmx-table td.c-side .c-pv--plain .rmx-iconbtn--pv { border: 2px solid #000; background: #fff; color: #000; }
 
 /* Literature-Status am Buch-Button (runde 29): Eintrag vorhanden = braune
    Flaeche mit weissem Icon und weisser Umrandung; fehlt = graues Icon auf
@@ -235,14 +232,25 @@
 
 
 /* Own row within the file list row */
-.rmx-table .rmx-acts.far { justify-content: flex-end; margin-top: 4px; flex-wrap: wrap; row-gap: 2px; }
+/* Runde 63: Footer-Zeile unter dem Dateieintrag: Vorschau links aussen,
+   PDF/RMDoc/Literatur rechts aussen; Flex mit Umbruch statt Ueberlappung. */
+.rmx-table tr[data-row] { border-bottom: 0; }
 
-/* Thumbnail view: buttons bottom right, even when the preview is taller
-   than the right-hand part (title + meta); reserved space keeps the
-   buttons from overlapping the title. */
-.rmx-thumbs-on .rmx-table td.c-main { position: relative; padding-bottom: 44px; }
+.rmx-table tr.rmx-rowfoot-row { border-bottom: 1px solid var(--rmx-line); cursor: default; }
 
-.rmx-thumbs-on .rmx-table .rmx-acts.far { position: absolute; right: 8px; bottom: 8px; margin-top: 0; }
+.rmx-table tr.rmx-rowfoot-row:hover { background: transparent; }
+
+.rmx-table tr.rmx-rowfoot-row > td { border-top: 0; padding: 0 8px 10px 16px; }
+
+.rmx-rowfoot { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
+
+.rmx-rowfoot__pv { display: inline-flex; flex: none; }
+
+.rmx-rowfoot .rmx-acts { justify-content: flex-end; flex-wrap: wrap; }
+
+.rmx-table tr[data-selected="true"] + .rmx-rowfoot-row { background: var(--ark-interaction-primary-default-subtle); }
+
+
 
 .rmx-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid currentColor; border-radius: 99px; background: none; font: inherit; font-size: .8125rem; line-height: 1; white-space: nowrap; cursor: pointer; color: var(--ark-text-default); transition: background-color .2s; }
 
@@ -250,11 +258,9 @@
 
 .rmx-pill:hover:not(:disabled) { background: var(--rmx-surface); }
 
-/* Umbruch in den Dateizeilen (Runde 38): Export-Pills füllen ihre Reihe
-   gleichmäßig, damit umgebrochene Zeilen ruhig wirken. */
-.rmx-table .rmx-acts.far { row-gap: 6px; }
-.rmx-table .rmx-acts.far .rmx-pill { flex: 1 1 auto; min-width: 84px; justify-content: center; }
-.rmx-table .rmx-acts.far .rmx-pill span { overflow: hidden; text-overflow: ellipsis; }
+.rmx-rowfoot .rmx-acts { row-gap: 6px; }
+.rmx-rowfoot .rmx-acts .rmx-pill { flex: 0 1 auto; min-width: 84px; justify-content: center; }
+.rmx-rowfoot .rmx-acts .rmx-pill span { overflow: hidden; text-overflow: ellipsis; }
 
 .rmx-pill:focus-visible { outline: none; background: var(--rmx-brown-focus); color: inherit; }
 
@@ -529,16 +535,22 @@
   .rmx-table td.c-side { grid-area: side; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 
   .rmx-table td.c-side .c-side1, .rmx-table td.c-side .c-check, .rmx-table td.c-side .c-icon, .rmx-table td.c-side .c-type { display: inline-flex; margin: 0; }
-  /* Mobil (runde 30): Thumbbox bleibt genau so gross wie das Bild,
-     der Button liegt darin unten rechts; ohne Bild sitzt er mittig. */
+  /* Mobil: Thumbbox bleibt genau so gross wie das Bild (der Vorschau-
+     Button sitzt seit Runde 63 in der Footer-Zeile). */
   .rmx-table td.c-side .c-thumbbox { display: inline-flex; }
-  .rmx-table td.c-side .c-pv--plain { margin: 0; align-self: center; }
 
   .rmx-table td.c-main { grid-area: main; overflow: visible; }
 
   .rmx-thumb { height: 78px; max-width: 72px; }
 
-  .rmx-acts { justify-content: flex-start; flex-wrap: wrap; margin-left: -4px; }
+  /* Footer-Zeile mobil: gleiche Aufteilung, keine Doppel-Polsterung. */
+  .rmx-table tr.rmx-rowfoot-row { padding: 0 8px 8px 12px; }
+
+  .rmx-table tr.rmx-rowfoot-row > td { padding: 0; }
+
+  .rmx-rowfoot { gap: 4px; }
+
+  .rmx-rowfoot .rmx-acts { justify-content: flex-start; flex-wrap: wrap; }
 
   .rmx-table td p { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 
@@ -550,10 +562,7 @@
 
   .rmx-thumbs-on .rmx-table tr { padding: 8px 8px 8px 12px; }
 
-  /* Grid layout mobile: buttons back into the flow (no absolute positioning at the bottom) */
-  .rmx-thumbs-on .rmx-table td.c-main { position: static; padding-bottom: 0; }
 
-  .rmx-thumbs-on .rmx-table .rmx-acts.far { position: static; }
 
 
   /* dialogs */
@@ -634,8 +643,8 @@
 .rmx-addblock { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rmx-typeshint { line-height: 1.5; }
 
-/* Vorschau-Button sitzt buendig unter dem Dateityp-Icon, solange keine
-   Vorschaubilder aktiv sind; die feste Hoehe der Typ-Spalte gilt nur dort. */
+/* Runde 63: die feste Hoehe der Typ-Spalte gilt nur mit Vorschaubildern
+   (der Vorschau-Button sitzt jetzt in der Footer-Zeile des Eintrags). */
 .rmx-thumbs-on .rmx-table td.c-side .c-type { height: 78px; margin-top: 6px; }
 
 /* Schriftgroesse-Slider + Code-Schalter (runde 34): gleiche Optik wie der
@@ -650,3 +659,8 @@
 
 /* Vorschau: Steuerleiste (Schriftgroesse / Code) ueber dem Dokument. */
 .rmx-pv-ctl { border-bottom: 1px solid var(--rmx-divider, #d8d2c8); display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; }
+
+/* Runde 63: Quelldateityp-Icon links der Groesse in der Upload-Ergebnisliste. */
+.rmx-outs .opanel--bot .oicon { color: var(--ark-text-muted, inherit); display: inline-flex; flex: none; margin-right: 2px; }
+
+.rmx-outs .opanel--bot .oicon svg { display: block; }
