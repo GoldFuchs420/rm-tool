@@ -22,7 +22,7 @@
 
 .rmx-crumbs li > svg { width: 1rem; height: 1rem; opacity: .6; flex: none; }
 
-.rmx-actions { display: flex; flex-wrap: wrap; margin-left: -.75rem; }
+.rmx-actions { display: flex; flex-wrap: wrap; margin-left: 0; }
 
 .rmx-short { display: none; }
 
@@ -185,6 +185,10 @@
 
 .rmx-table .nm { display: flow-root; min-width: 0; }
 
+/* Runde 74: Reservestreifen unten, damit die absolut gesetzten Pills (bottom 0)
+   nicht ueber Pfad/Metadaten liegen. */
+.rmx-table .nm--doc { padding-bottom: 30px; }
+
 .rmx-table .nm p { white-space: normal; overflow-wrap: anywhere; }
 
 .rmx-star { display: inline-flex; flex: none; vertical-align: -2px; }
@@ -226,7 +230,7 @@
 /* Runde 67: Elterncontainer der Pills schrumpft auf Inhaltsbreite (width
    auto) und liegt rechts gefloatet; position: relative / right: 0px bleibt
    als Justage-Anker. */
-.rmx-acts--row { clear: both; flex-wrap: wrap; float: right; margin-top: 4px; position: relative; right: 0px; row-gap: 6px; width: auto; }
+.rmx-acts--row { clear: both; flex-wrap: wrap; float: right; margin-top: 0; position: absolute; right: 0px; bottom: 0px; row-gap: 6px; width: auto; }
 .rmx-acts--row .rmx-pill { flex: 0 1 auto; justify-content: center; min-width: 0; }
 .rmx-acts--row .rmx-pill span { overflow: hidden; text-overflow: ellipsis; }
 
@@ -254,16 +258,16 @@
 /* Runde 70: Outline aller Knoepfe braun (ausser Dateityp-Buttons). */
 /* Runde 73: Literatur-Knopf wie ein Toggle - aktiv: weiss + braune
    Outline + braunes Icon; inaktiv (kein Eintrag): komplett grau. */
-.rmx-iconbtn--lit { border: 1px solid var(--ark-divider-muted, #b3b3b3); color: var(--ark-text-muted, #9a9a9a); background: var(--ark-interaction-tertiary-default, #ececec); }
-.rmx-iconbtn--lit-on { border-color: var(--rmx-brown, #6b4f3a); background: #fff; color: var(--rmx-brown, #6b4f3a); }
-.rmx-iconbtn--lit-off { border-color: var(--ark-divider-muted, #b3b3b3); color: var(--ark-text-muted, #9a9a9a); background: var(--ark-interaction-tertiary-default, #ececec); }
+.rmx-iconbtn--lit { border: 1px solid var(--rmx-brown, #6b4f3a); background: #fff; color: var(--ark-text-muted, #9a9a9a); }
+.rmx-iconbtn--lit-on { color: var(--rmx-brown, #6b4f3a); }
+.rmx-iconbtn--lit-off { color: var(--ark-text-muted, #9a9a9a); }
 
 
 .rmx-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--rmx-brown, #6b4f3a); border-radius: 99px; background: #fff; font: inherit; font-size: .8125rem; line-height: 1; white-space: nowrap; cursor: pointer; color: var(--ark-text-default); transition: background-color .2s; }
 
 .rmx-pill svg { width: 16px; height: 16px; flex: none; }
 .rmx-fileico { position: relative; display: inline-flex; flex: none; }
-.rmx-fileico .rmx-dlarrow { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; padding: 1px; box-sizing: content-box; background: var(--rmx-surface, #fff); border-radius: 50%; }
+.rmx-fileico .rmx-dlarrow { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; padding: 1px; box-sizing: content-box; background: transparent; border-radius: 50%; }
 
 .rmx-pill:hover:not(:disabled) { background: var(--rmx-surface); }
 
@@ -436,7 +440,7 @@
 
 .rmx-outs .opanel--bot { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rmx-line); flex-wrap: wrap; row-gap: 4px; }
 
-.rmx-iconbtn--danger { color: var(--ark-interaction-danger-default); }
+.rmx-iconbtn--danger { color: var(--ark-interaction-danger-default); background: #fff; box-shadow: inset 0 0 0 1px var(--ark-interaction-danger-default); }
 
 .rmx-iconbtn--danger:hover:not(:disabled) { background: #da08101a; }
 
@@ -672,3 +676,16 @@
 .rmx-outs .opanel--bot .oicon { color: var(--ark-text-muted, inherit); display: inline-flex; flex: none; margin-right: 2px; }
 
 .rmx-outs .opanel--bot .oicon svg { display: block; }
+
+
+/* ---------- Runde 74: Import-/Export-Dialog-Knoepfe ---------- */
+/* Ganzzeilige Pills: "Dateien hinzufuegen", "Alle hochladen", "als PDF/RMDoc/Archiv exportieren". */
+.rmx-pill--full { width: 100%; justify-content: center; }
+/* Ordnerstruktur-Toggle im Export-Dialog (wie der Literatur-Knopf in der
+   Dateiliste): Hintergrund immer weiss, braune Outline, Icon grau (aus) /
+   braun (an); inaktiv (archiv=single) komplett grau. */
+.rmx-keeprow { display: flex; }
+#ex-keep { align-items: center; background: #fff; border: 0; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a); color: var(--ark-text-muted, #9a9a9a); cursor: pointer; display: inline-flex; gap: 6px; height: 26px; padding: 0 10px; }
+#ex-keep[aria-pressed="true"] { color: var(--rmx-brown, #6b4f3a); }
+#ex-keep:disabled { background: var(--ark-interaction-tertiary-default, #ececec); box-shadow: inset 0 0 0 1px var(--ark-divider-muted, #9a9a9a); color: var(--ark-text-muted, #9a9a9a); cursor: not-allowed; }
+#ex-start { border-radius: 99px; width: 100%; justify-content: center; }

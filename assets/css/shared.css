@@ -418,20 +418,24 @@ body.rmx-nosrv .rmx-footer { display: none; }
 .rmx-handbook { display: none; font-size: .8125rem; line-height: 1.45; color: var(--ark-text-muted); margin: 0; }
 body.hints-on .rmx-handbook { display: block; }
 
+/* Runde 74: Beschreibungen unter Wahlmoeglichkeiten (Export: Dateiformate,
+   Einzelne Datei; Import: Ordner anlegen) nur mit aktiven Hinweisen. */
+.rmx-choice small { display: none; }
+body.hints-on .rmx-choice small { display: inline; }
+
 /* Runde 71: Import/Export-Knoepfe werden mit Hinweisen zur Pill; die
    hochladbaren Dateitypen im Import-Dialog erscheinen nur mit Hinweisen;
    der Hinweis-Schalter ist eine Pill mit Text (in allen Fenstern). */
 body.hints-on #actions .rmx-iconbtn { gap: 6px; padding: 0 12px; width: auto; }
 body.hints-on .rmx-docbtns .rmx-iconbtn { gap: 5px; padding: 0 8px; width: auto; }
-body:not(.hints-on) #im-types,
-body:not(.hints-on) button[data-im="types"] { display: none !important; }
+body:not(.hints-on) #im-types { display: none !important; }
 /* Runde 73: Hinweise-Pill wie ein Toggle - aus: komplett grau mit
    Fragezeichen, an: weisser Hintergrund, braune Outline, brauner Text. */
-#lit-hints-wrap label { border: 1px solid var(--ark-divider-muted, #b3b3b3); border-radius: 99px; padding: 3px 12px; background: var(--ark-interaction-tertiary-default, #ececec); color: var(--ark-text-muted, #9a9a9a); }
+#lit-hints-wrap label { border: 1px solid #e5a23c; border-radius: 99px; padding: 3px 12px; background: #fff; color: var(--ark-text-muted, #9a9a9a); }
 #lit-hints-wrap .lit-switch-track { display: none; }
 #lit-hints-wrap .lit-switch-label { color: inherit; }
-#lit-hints-wrap .lit-switch-q { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; font-weight: 600; line-height: 1; flex: none; }
-#lit-hints-wrap label:has(input:checked) { background: #fff; border-color: var(--rmx-brown, #6b4f3a); color: var(--rmx-brown, #6b4f3a); }
+#lit-hints-wrap .lit-switch-q { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 50%; color: #f0b429; font-size: 10px; font-weight: 600; line-height: 1; flex: none; }
+#lit-hints-wrap label:has(input:checked) { color: var(--rmx-brown, #6b4f3a); }
   /* Hinweise-Modus (body.hints-on, gesetzt in lithints.js): Icon-Buttons
      bekommen Text-Labels. Die Regeln stehen hier, weil lithints.js nicht
      zum statisch geprueften Dateimanager-Korpus gehoert. */
