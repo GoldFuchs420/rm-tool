@@ -56,6 +56,13 @@
     thumb.className = 'lit-switch-thumb';
     track.appendChild(thumb);
 
+    /* Runde 73: Fragezeichen als Hinweis darauf, dass hier Hinweise
+       ein- und ausgeschaltet werden. */
+    const q = document.createElement('span');
+    q.className = 'lit-switch-q';
+    q.setAttribute('aria-hidden', 'true');
+    q.textContent = '?';
+
     const text = document.createElement('span');
     text.className = 'lit-switch-label';
     text.textContent = label();
@@ -65,6 +72,7 @@
     lab.setAttribute('style', 'display:inline-flex;align-items:center;gap:7px;cursor:pointer');
     lab.appendChild(input);
     lab.appendChild(track);
+    lab.appendChild(q);
     lab.appendChild(text);
     wrap.appendChild(lab);
     return wrap;
