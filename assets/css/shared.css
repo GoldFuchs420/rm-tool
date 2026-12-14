@@ -425,10 +425,11 @@ body.hints-on #actions .rmx-iconbtn { gap: 6px; padding: 0 12px; width: auto; }
 body.hints-on .rmx-docbtns .rmx-iconbtn { gap: 5px; padding: 0 8px; width: auto; }
 body:not(.hints-on) #im-types,
 body:not(.hints-on) button[data-im="types"] { display: none !important; }
-#lit-hints-wrap label { border: 1px solid var(--rmx-brown, #6b4f3a); border-radius: 99px; padding: 3px 10px 3px 8px; background: var(--rmx-surface, #fff); }
+#lit-hints-wrap label { border: 1px solid var(--rmx-brown, #6b4f3a); border-radius: 99px; padding: 3px 12px; background: var(--rmx-surface, #fff); }
+/* Runde 72: der Schalter selbst entfaellt - die Pill wirkt wie die
+   grauen Knopf-Buttons (Details/Vorschau/Literatur), aktiv = braun. */
+#lit-hints-wrap .lit-switch-track { display: none; }
 #lit-hints-wrap label:has(input:checked) { background: var(--rmx-brown, #6b4f3a); }
-#lit-hints-wrap label:has(input:checked) .lit-switch-track { background: rgba(255, 255, 255, .9); }
-#lit-hints-wrap label:has(input:checked) .lit-switch-thumb { background: var(--rmx-brown, #6b4f3a); }
 #lit-hints-wrap label:has(input:checked) .lit-switch-label { color: #fff; }
   /* Hinweise-Modus (body.hints-on, gesetzt in lithints.js): Icon-Buttons
      bekommen Text-Labels. Die Regeln stehen hier, weil lithints.js nicht

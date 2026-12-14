@@ -103,9 +103,9 @@
  /* shows when a function cannot be used */
 .rmx-viewbar { display: flex; align-items: center; gap: 20px; }
 
-/* Runde 71: Import/Export als runde Knopf-Buttons mit brauner Outline. */
+/* Runde 72: Import/Export als Pill-Buttons mit brauner Outline. */
 #actions { display: flex; align-items: center; gap: 6px; }
-.rmx-actbtn { width: 36px; height: 36px; background: var(--rmx-surface, #fff); border: 1px solid var(--rmx-brown, #6b4f3a); }
+.rmx-actbtn { width: auto; height: 26px; padding: 0 10px; gap: 6px; border-radius: 99px; background: var(--rmx-surface, #fff); border: 1px solid var(--rmx-brown, #6b4f3a); }
 
 .rmx-thumbtoggle { align-items: center; }
 
@@ -637,8 +637,9 @@
 
 /* Runde 41: beschrifteter Schaltbutton ("als Code rendern", Typen-Hinweis) */
 .rmx-typebtn--label { width: auto; padding: 0 12px; gap: 6px; }
-/* Runde 71: Typfilter als Toggle-Buttons in Pill-Form mit Text. */
-.rmx-typebtn .rmx-btnlabel { display: inline; }
+/* Runde 72: Typfilter als Toggle-Pills; der Text erscheint nur mit
+   Hinweisen (globale rmx-btnlabel-Regel), Hintergrund grau wie bei
+   Details/Vorschau/Literatur. */
 .rmx-typerow .rmx-typebtn { width: auto; height: 26px; padding: 0 10px; gap: 6px; border-radius: 99px; }
 .rmx-addblock { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rmx-typeshint { line-height: 1.5; }
