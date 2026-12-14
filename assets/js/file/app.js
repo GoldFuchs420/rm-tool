@@ -451,13 +451,20 @@
     const title = doc ? stripExt(it.VissibleName) : it.VissibleName;
     const pg = doc && it.CurrentPage > 0 ? '<span class="rmx-pg rmx-muted">' + esc(t('pageShort', { n: it.CurrentPage + 1 })) + '</span>' : '';
     const date = doc ? '<span class="rmx-date rmx-muted">' + esc(ago(it.ModifiedClient)) + '</span>' : '';
-    /* Info-Button (runde 29, Runde 64): rechtsbündig gesetzt, der Titeltext
-       umläuft ihn (Float, 5px Abstand); Titel und Stern bleiben linksbündig. */
-    return '<div class="nm">' + (doc ? ibBtn('data-info', 'info', 'infoIcon', t('info'), 'rmx-iconbtn--nmfloat', it) : '') +
-      '<p class="responsive-body-sm">' + esc(title) + star + '</p></div>' +
+    /* Runde 65: Info- und Vorschau-Button liegen rechtsbündig UNTEREINANDER
+       neben Titel, Aenderungsdatum und Seitenzahl (2px Abstand, der Text
+       umfliesst die Spalte); PDF/RMDoc/Literatur folgen darunter
+       rechtsbündig, rechts vom Vorschaubild. */
+    const stack = doc
+      ? '<span class="rmx-btnstack">' + ibBtn('data-info', 'info', 'infoIcon', t('info'), '', it) +
+        (app.previewDocument ? ibBtn('data-pv', 'pv', 'eye', t('preview'), '', it) : '') + '</span>'
+      : '';
+    return '<div class="nm">' + stack +
+      '<p class="responsive-body-sm">' + esc(title) + star + '</p>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +
-      ''; /* Runde 63: PDF/RMDoc/Literatur stehen jetzt in der Footer-Zeile des Eintrags */
+      '</div>' +
+      (doc ? '<div class="rmx-acts rmx-acts--row">' + actBtns(it) + '</div>' : '');
   }
   /** Icon-Button mit Geraete-ID (runde 29 aus actBtns herausgezogen, damit
    *  auch die umstrukturierten Zellen ihn bauen koennen). */
@@ -502,21 +509,16 @@
   }
   function docRow(it, showPath) {
     const st = docStat(it.ID);
-    /* Runde 63: Vorschau-, Download- und Literatur-Buttons wandern in eine
-       eigene Footer-Zeile unter dem Eintrag: Vorschau links aussen,
-       PDF/RMDoc/Literatur rechts aussen (Flex mit Umbruch, keine
-       Ueberlappung); der Info-Button bleibt oben rechts am Titel. */
-    const pvBtn = app.previewDocument ? ibBtn('data-pv', 'pv', 'eye', t('preview'), 'rmx-iconbtn--pv', it) : '';
+    /* Runde 65: keine Footer-Zeile mehr - links bleiben Checkbox, Dateityp
+       und Vorschaubild; rechts daneben Titel, darunter Aenderungsdatum und
+       Seitenzahl, alle Buttons sitzen in der Hauptzeile (Details unten). */
     const thumb = state.thumbs && app.thumbHtml ? app.thumbHtml(it) : '';
     const pv = state.thumbs
       ? '<span class="c-type"><span class="c-thumbbox">' + thumb + '</span></span>'
       : '<span class="c-type">' + thumb + '</span>';
-    const foot = '<tr class="rmx-rowfoot-row" data-foot="' + esc(it.ID) + '"><td colspan="2"><div class="rmx-rowfoot">' +
-      '<span class="rmx-rowfoot__pv">' + pvBtn + '</span><span class="rmx-flex"></span>' +
-      '<span class="rmx-acts">' + actBtns(it) + '</span></div></td></tr>';
     return '<tr data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
       '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '</td>' +
-      '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>' + foot;
+      '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>';
   }
   function favoritesHtml(favs) {
     if (!favs.length) return '';

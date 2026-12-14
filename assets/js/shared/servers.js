@@ -3,7 +3,7 @@
  * mehrere Geräte verwalten, verbunden mit genau EINEM Gerät gleichzeitig.
  *
  * - Beim Mount wird automatisch der erste erreichbare Server verbunden.
- * - Der Nutzer wechselt per „Verbinden“-Knopf; die Wahl wird gespeichert
+ * - Der Nutzer wechselt per Klick auf das Stecker-Symbol; die Wahl wird gespeichert
  *   (chrome.storage.local: activeServerId, über alle Fenster hinweg) und
  *   hat Vorrang, solange der Server erreichbar ist. Fällt der verbundene
  *   Server aus, schaltet die Komponente automatisch auf den ersten
@@ -24,6 +24,13 @@
 (function (global) {
   "use strict";
   const RMXServers = (global.RMXServers = global.RMXServers || {});
+
+  /* Runde 65: Status-Icons der Serverliste - Weltkugel (Erreichbarkeit:
+     gruen online, gelb Login noetig, rot offline, grau prueft) und
+     Stecker (Verbindung: gruen verbunden, grau bereit, rot nicht
+     verbunden); ein Status-Text in der Zeile entfaellt. */
+  const GLOBE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="16" aria-hidden="true"><circle cx="128" cy="128" r="96"/><ellipse cx="128" cy="128" rx="44" ry="96"/><path d="M38 96h180M38 160h180"/></svg>';
+  const PLUG_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v4M15 3v4"/><path d="M6 7h12v3a6 6 0 0 1-6 6 6 6 0 0 1-6-6Z"/><path d="M12 16v5"/></svg>';
 
   RMXServers.mount = function (root, opts) {
     opts = opts || {};
@@ -324,32 +331,40 @@
         const rowDiv = document.createElement("div");
         rowDiv.className = "rmx-srv-row" + (act && s.id === act.id ? " rmx-srv-row--active" : "");
 
-        const dot = document.createElement("span");
-        dot.className = "rmx-srv-dot rmx-srv-dot--" + (s._status || "checking");
+        /* Runde 65: Weltkugel statt farbigem Punkt - die Farbe zeigt die
+           Erreichbarkeit, ein Text-Label in der Zeile gibt es nicht mehr. */
+        const globe = document.createElement("span");
+        const stateKey = s._status || "checking";
+        const stateTitle = { online: T("srvOnline", "bereit"), auth: T("srvAuth", "Login nötig"), offline: T("srvOffline", "offline"), checking: T("srvChecking", "Prüft …") }[stateKey];
+        globe.className = "rmx-srv-globe rmx-srv-globe--" + stateKey;
+        globe.title = stateTitle;
+        globe.setAttribute("aria-label", stateTitle);
+        globe.innerHTML = GLOBE_SVG;
 
         const url = document.createElement("span");
         url.className = "rmx-srv-url";
         url.textContent = s.url;
 
-        const label = document.createElement("span");
-        label.className = "rmx-srv-state";
-        label.textContent = { online: T("srvOnline", "bereit"), auth: T("srvAuth", "Login nötig"), offline: T("srvOffline", "offline"), checking: "…" }[s._status || "checking"];
 
         /* Verbinden/Verbunden: genau eine Zeile ist verbunden. Offline-
            Zeilen prüfen per Klick erneut; Login-Karten erscheinen bei
            401/403 unterhalb der Zeile. */
         const conn = document.createElement("button");
         conn.type = "button";
-        conn.className = "rmx-srv-btn";
         const isConnected = !!(act && s.id === act.id && s._status === "online");
-        conn.textContent = isConnected ? T("srvConnected", "Verbunden") : T("srvConnect", "Verbinden");
+        /* Stecker (Runde 65): gruen = verbunden (inaktiv), grau = bereit
+           (Klick verbindet), rot = nicht verbunden (Klick prueft erneut). */
+        conn.className = "rmx-srv-btn rmx-srv-plug" + (isConnected ? " rmx-srv-plug--on" : (s._status === "offline" || s._status === "auth") ? " rmx-srv-plug--off" : " rmx-srv-plug--ready");
+        conn.innerHTML = PLUG_SVG;
         conn.disabled = isConnected || s._status === "checking" || s._status === "auth";
-        if (isConnected) conn.classList.add("ok");
+        const connTitle = isConnected ? T("srvConnected", "Verbunden") : s._status === "offline" ? T("srvOffline", "offline") : s._status === "auth" ? T("srvAuth", "Login nötig") : T("srvConnect", "Verbinden");
+        conn.title = connTitle;
+        conn.setAttribute("aria-label", connTitle);
         conn.addEventListener("click", function () {
           if (s._status === "online") setActive(s.id, false);
           else if (s._status === "offline") runDiscovery();
         });
-        rowDiv.append(dot, url, label, conn);
+        rowDiv.append(globe, url, conn);
 
         if (editMode) {
           /* Link öffnen/kopieren und Entfernen gehören in den
