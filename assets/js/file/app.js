@@ -451,9 +451,10 @@
     const title = doc ? stripExt(it.VissibleName) : it.VissibleName;
     const pg = doc && it.CurrentPage > 0 ? '<span class="rmx-pg rmx-muted">' + esc(t('pageShort', { n: it.CurrentPage + 1 })) + '</span>' : '';
     const date = doc ? '<span class="rmx-date rmx-muted">' + esc(ago(it.ModifiedClient)) + '</span>' : '';
-    /* Info-Button (runde 29) oben rechts neben dem Titel, der Titeltext
-       umfliesst ihn (5px Abstand); Vorschau sitzt unter dem Dateityp-Icon. */
-    return '<div class="nm"><p class="responsive-body-sm">' + esc(title) + '</p>' + star + (doc ? ibBtn('data-info', 'info', 'infoIcon', t('info'), 'rmx-iconbtn--nmfloat', it) : '') + '</div>' +
+    /* Info-Button (runde 29, Runde 64): rechtsbündig gesetzt, der Titeltext
+       umläuft ihn (Float, 5px Abstand); Titel und Stern bleiben linksbündig. */
+    return '<div class="nm">' + (doc ? ibBtn('data-info', 'info', 'infoIcon', t('info'), 'rmx-iconbtn--nmfloat', it) : '') +
+      '<p class="responsive-body-sm">' + esc(title) + star + '</p></div>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +
       ''; /* Runde 63: PDF/RMDoc/Literatur stehen jetzt in der Footer-Zeile des Eintrags */
