@@ -172,11 +172,11 @@
 
 .rmx-table td svg { display: block; }
 
-.rmx-table .nm { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.rmx-table .nm { display: flow-root; min-width: 0; }
 
 .rmx-table .nm p { white-space: normal; overflow-wrap: anywhere; }
 
-.rmx-star { display: inline-flex; flex: none; }
+.rmx-star { display: inline-flex; flex: none; vertical-align: -2px; }
 
 .rmx-pg { flex: none; font-size: .8125rem; }
 
@@ -212,7 +212,7 @@
 
 /* Info-Button (runde 29): oben rechts neben dem Titel, der Titeltext
    umfliesst ihn - 5px Abstand in alle Richtungen. */
-.rmx-table .nm > .rmx-iconbtn--nmfloat { flex: none; margin-left: auto; padding: 5px; width: 32px; height: 32px; }
+.rmx-table .nm > .rmx-iconbtn--nmfloat { float: right; margin: 2px 0 5px 8px; padding: 5px; width: 32px; height: 32px; }
 
 /* Vorschau-Button (runde 29/30): bei aktiven Vorschaubildern liegt er in
    einem eigenen Element unten rechts IM Bild (die Box umschliesst genau
@@ -245,6 +245,8 @@
 .rmx-rowfoot { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; }
 
 .rmx-rowfoot__pv { display: inline-flex; flex: none; }
+
+.rmx-rowfoot .rmx-flex { flex: 1 1 auto; min-width: 12px; }
 
 .rmx-rowfoot .rmx-acts { justify-content: flex-end; flex-wrap: wrap; }
 
@@ -554,7 +556,6 @@
 
   .rmx-table td p { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 
-  .rmx-table .nm { flex-wrap: wrap; row-gap: 2px; }
 
   .rmx-path { white-space: normal; }
 
