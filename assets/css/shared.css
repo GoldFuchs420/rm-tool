@@ -435,7 +435,7 @@ body:not(.hints-on) #im-types { display: none !important; }
 #lit-hints-wrap .lit-switch-track { display: none; }
 #lit-hints-wrap .lit-switch-label { color: inherit; }
 #lit-hints-wrap .lit-switch-q { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 1px solid currentColor; border-radius: 50%; color: #f0b429; font-size: 10px; font-weight: 600; line-height: 1; flex: none; }
-#lit-hints-wrap label:has(input:checked) { color: var(--rmx-brown, #6b4f3a); }
+#lit-hints-wrap label:has(input:checked) { background: #fcefdb; color: var(--rmx-brown, #6b4f3a); }
   /* Hinweise-Modus (body.hints-on, gesetzt in lithints.js): Icon-Buttons
      bekommen Text-Labels. Die Regeln stehen hier, weil lithints.js nicht
      zum statisch geprueften Dateimanager-Korpus gehoert. */

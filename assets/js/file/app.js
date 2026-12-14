@@ -409,7 +409,7 @@
     const pool = curResults ? curResults.filter(function (x) { return !isFolder(x); }).map(function (x) { return x.ID; }) : leaves(state.folder);
     const allSelected = !pool.length || pool.every(function (x) { return state.selected.has(x); });
     const btn = function (act, label, disabled, ico, ghost) {
-      return '<button type="button" class="ark-button ark-button--secondary ark-button-small" data-act="' + act + '" data-key="act:' + act + '"' + (disabled ? ' disabled' : '') + ' title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon(ico, 16, ghost ? 'class="rmx-ico--ghost"' : '') + '<p class="responsive-body-sm">' + esc(label) + '</p></button>';
+      return '<button type="button" class="rmx-typebtn rmx-selbtn" data-act="' + act + '" data-key="act:' + act + '"' + (disabled ? ' disabled' : '') + ' title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon(ico, 16, ghost ? 'class="rmx-ico--ghost"' : '') + '<span class="rmx-btnlabel">' + esc(label) + '</span></button>';
     };
     let html = curResults ? '<span class="rmx-resultcount responsive-body-md" aria-live="polite">' + esc(t('resultsCount', { n: curResults.length })) + '</span>' : '';
     html += '<div class="rmx-selbar">' + btn('select-all', t('selectAll'), allSelected, 'checks') + btn('clear', t('clearSelection'), !n, 'checks', true) + '</div>' +
@@ -655,7 +655,7 @@
       '<div class="rmx-search">' +
       '<div class="rmx-search__field">' + icon('search', 22) + '<input id="f-q" type="search" class="ark-input" autocomplete="off" spellcheck="false" placeholder="' + esc(t('searchPlaceholder')) + '" aria-label="' + esc(t('searchPlaceholder')) + '"></div>' +
       '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-medium" data-act="filter-toggle" id="f-toggle" aria-expanded="false" aria-controls="f-panel">' + icon('sliders', 20) + '<p class="responsive-body-md">' + esc(t('filters')) + '</p><span class="rmx-count" id="f-badge" hidden></span></button>' +
-      '<button type="button" class="rmx-iconbtn" data-act="filter-reset" id="f-reset" hidden aria-label="' + esc(t('filtersReset')) + '" title="' + esc(t('filtersReset')) + '">' + icon('funnelClear', 18) + '</button></div>' +
+      '<button type="button" class="rmx-iconbtn" data-act="filter-reset" id="f-reset" hidden aria-label="' + esc(t('filtersReset')) + '" title="' + esc(t('filtersReset')) + '">' + icon('funnelClear', 18) + '<span class="rmx-btnlabel">' + esc(t('filtersReset')) + '</span></button></div>' +
       '<div class="rmx-filters" id="f-panel" hidden>' +
       '<div class="ark-field"><label class="responsive-body-sm">' + esc(t('fType')) + '</label><div class="rmx-typerow">' + tbtn('f-t-pdf', 'pdf', 'PDF') + tbtn('f-t-epub', 'epub', 'EPUB') + tbtn('f-t-notebook', 'notebook', t('typeNotebook')) + tbtn('f-fav', 'fav', t('fFav')) + '</div></div>' +
       '<div class="ark-field">' + sel('f-folder', t('fFolder'), '') + '</div>' +
@@ -664,12 +664,12 @@
       '<div class="ark-field"><label for="f-to" class="responsive-body-sm">' + esc(t('fTo')) + '</label><input id="f-to" type="date" class="ark-input"></div>' +
       '<div class="rmx-presets">' + ['30', '14', '7'].map(function (p) {
         const labl = t(p === '30' ? 'fPreset30' : p === '14' ? 'fPreset14' : 'fPreset7');
-        return '<button type="button" class="ark-button ark-button--secondary ark-button-small rmx-preset" data-preset="' + p + '" title="' + esc(labl) + '" aria-label="' + esc(labl) + '">' +
+        return '<button type="button" class="rmx-typebtn rmx-preset" data-preset="' + p + '" aria-pressed="false" title="' + esc(labl) + '" aria-label="' + esc(labl) + '">' +
           '<span class="rmx-calpreset">' + icon('calendarBlank', 18) +
           '<svg class="rmx-ccw" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z"/></svg></span>' +
           '<span class="responsive-body-sm">' + p + '</span></button>';
       }).join('') +
-      '<button type="button" class="ark-button ark-button--secondary ark-button-small rmx-preset" data-preset-reset title="' + esc(t('fDateReset')) + '" aria-label="' + esc(t('fDateReset')) + '">' + icon('calendarX', 18) + '</button></div>' +
+      '<button type="button" class="rmx-typebtn rmx-preset" data-preset-reset title="' + esc(t('fDateReset')) + '" aria-label="' + esc(t('fDateReset')) + '">' + icon('calendarX', 18) + '<span class="rmx-btnlabel">' + esc(t('fDateReset')) + '</span></button></div>' +
       '</div></div>';
   }
   function syncFilterFields() {
@@ -685,6 +685,14 @@
     press('#f-t-epub', !!f.types.epub);
     press('#f-t-notebook', !!f.types.notebook);
     press('#f-fav', !!f.fav);
+    document.querySelectorAll('#filterbar [data-preset]').forEach(function (p) {
+      const k = p.getAttribute('data-preset');
+      const d = new Date();
+      d.setDate(d.getDate() - parseInt(k, 10));
+      const on = f.from === ymd(d) && f.to === ymd(new Date());
+      p.classList.toggle('rmx-typebtn--on', on);
+      p.setAttribute('aria-pressed', String(on));
+    });
     set('#f-from', f.from); set('#f-to', f.to);
     const fo = $('#f-folder'); if (fo) fo.value = f.folder;
   }
