@@ -26,6 +26,7 @@
 
   // Icons: Phosphor "regular" paths, the same set the original interface uses.
   const PATH = {
+    plus: 'M208,136H136v72a8,8,0,0,1-16,0V136H48a8,8,0,0,1,0-16h72V48a8,8,0,0,1,16,0v72h72a8,8,0,0,1,0,16Z',
     folderFull: 'M216,72H131.31L104,44.69A15.88,15.88,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.41,15.41,0,0,0,39.39,216h177.5A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40Z',
     folderEmpty: 'M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40ZM216,200H40V88H216Z',
     notebook: 'M184,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h64A8,8,0,0,1,184,112Zm-8,24H112a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16Zm48-88V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM48,208H72V48H48Zm160,0V48H88V208H208Z',
@@ -457,7 +458,7 @@
     const date = doc ? '<span class="rmx-date rmx-muted">' + esc(ago(it.ModifiedClient)) + '</span>' : '';
     /* Runde 70: Detail- und Vorschau-Knoepfe sitzen in der Pill-Reihe
        (actBtns); die Titelzelle enthaelt nur Titel, Metadaten und Pfad. */
-    return '<div class="nm">' +
+    return '<div class="nm' + (doc ? ' nm--doc' : '') + '">' +
       '<p class="responsive-body-sm">' + esc(title) + star + '</p>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +
@@ -1063,9 +1064,7 @@
       choice('radio', 'archive', 'zip', t('archZip'), '', true) +
       choice('radio', 'archive', 'tar.gz', t('archTar'), '', false) +
       choice('radio', 'archive', 'single', t('archSingle'), t('archSingleHint'), false) + '</div></fieldset>' +
-      '<div class="rmx-switchrow"><span class="ark-switch"><input type="checkbox" role="switch" class="ark-switch--input" id="ex-keep" checked>' +
-      '<span class="ark-switch--track"><span class="ark-switch--thumb"></span></span></span>' +
-      '<label for="ex-keep" class="txt" style="cursor:pointer"><span class="responsive-body-md">' + esc(t('keepStructure')) + '</span><small>' + esc(t('keepStructureHint')) + '</small></label></div>' +
+      '<div class="rmx-keeprow"><button type="button" id="ex-keep" aria-pressed="true">' + icon('folderFull', 16) + '<span class="rmx-btnlabel">' + esc(t('keepStructure')) + '</span></button></div>' +
       '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('nameTemplate')) + '</legend>' +
       '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="ex-date"' + (store('rmx.ex.date') === '1' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('datePrefix')) + '</span></span></label>' +
       '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="ex-ascii"' + (store('rmx.ex.ascii') === '1' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('asciiNames')) + '</span></span></label>' +
@@ -1093,7 +1092,7 @@
   function refreshExport() {
     let scope = exVal('scope');
     const fmt = exVal('format');
-    const keep = $('#ex-keep').checked;
+    const keep = $('#ex-keep').getAttribute('aria-pressed') === 'true';
     const info = {};
     ['selection', 'folder', 'all'].forEach(function (s) {
       const ids = scopeLeaves(s);
@@ -1137,7 +1136,7 @@
     const scope = exVal('scope');
     const fmt = exVal('format');
     const arch = exVal('archive');
-    const keep = $('#ex-keep').checked;
+    const keep = $('#ex-keep').getAttribute('aria-pressed') === 'true';
     const naming = currentNaming();
     store('rmx.ex.date', naming.prefix ? '1' : '0'); store('rmx.ex.ascii', naming.ascii ? '1' : '0');
     const plan = makePlan(scopeLeaves(scope), fmt, keep, naming);
@@ -1232,6 +1231,11 @@
       if (!ex.running) refreshExport();
     });
     dlg.addEventListener('click', function (e) {
+      if (e.target.closest('#ex-keep')) {
+        const k = $('#ex-keep');
+        if (!k.disabled) { k.setAttribute('aria-pressed', k.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); if (!ex.running) refreshExport(); }
+        return;
+      }
       const b = e.target.closest('[data-ex]');
       if (!b) return;
       const a = b.getAttribute('data-ex');
