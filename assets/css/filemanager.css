@@ -65,6 +65,11 @@
 .rmx-filters input[type="date"] { min-height: 2.25rem; font-size: .875rem; padding: 0 .5rem; cursor: pointer; }
 
 .rmx-filters input[type="date"]::-webkit-calendar-picker-indicator { opacity: 1; cursor: pointer; }
+
+/* Runde 71: Suchtreffer gruppiert - aktuelle Ordner-Sektion oben,
+   Unterordner in eigenen Gruppen mit dem Pfad als Header. */
+.rmx-srchgroup { margin-top: 16px; }
+.rmx-srchgroup:first-child { margin-top: 0; }
  /* Kalender immer sichtbar */
 /* Typfilter: drei Checkboxen in einer Zeile */
 .rmx-typerow { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
@@ -97,6 +102,10 @@
 .rmx-toolbar .spacer { flex: 1 1 0; }
  /* shows when a function cannot be used */
 .rmx-viewbar { display: flex; align-items: center; gap: 20px; }
+
+/* Runde 71: Import/Export als runde Knopf-Buttons mit brauner Outline. */
+#actions { display: flex; align-items: center; gap: 6px; }
+.rmx-actbtn { width: 36px; height: 36px; background: var(--rmx-surface, #fff); border: 1px solid var(--rmx-brown, #6b4f3a); }
 
 .rmx-thumbtoggle { align-items: center; }
 
@@ -228,7 +237,11 @@
    braune Outline wie der Literatur-Knopf. Hinweise aus = Icon ohne Text,
    Hinweise an = Icon + Text in der Pill (Klasse rmx-btnlabel). */
 .rmx-acts--row .rmx-iconbtn { height: 26px; width: 26px; }
-.rmx-acts--row .rmx-iconbtn--out { background: var(--rmx-surface, #fff); border: 1px solid var(--rmx-brown, #6b4f3a); color: var(--ark-text-muted, inherit); }
+/* Runde 71: Details/Vorschau in eigener, linksbuendiger Gruppe in der
+   linken Spalte der Zeile. */
+.rmx-docbtns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; margin-top: 3px; }
+.rmx-docbtns .rmx-iconbtn { height: 26px; width: 26px; }
+.rmx-docbtns .rmx-iconbtn--out { background: var(--rmx-surface, #fff); border: 1px solid var(--rmx-brown, #6b4f3a); color: var(--ark-text-muted, inherit); }
 .rmx-btnlabel { display: none; }
 .rmx-table td.c-side .c-thumbbox { position: relative; display: inline-flex; max-width: 100%; }
 /* ohne Vorschaubilder traegt der Auge-Button dieselbe weisse Kreisscheibe */
@@ -239,18 +252,24 @@
 /* Runde 70: Outline aller Knoepfe braun (ausser Dateityp-Buttons). */
 .rmx-iconbtn--lit { border: 1px solid var(--rmx-brown, #6b4f3a); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
 .rmx-iconbtn--lit-on { border-color: var(--rmx-brown, #6b4f3a); background: var(--rmx-brown, #6b4f3a); color: #fff; }
-.rmx-iconbtn--lit-off { border-color: var(--ark-divider-muted); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
+.rmx-iconbtn--lit-off { border-color: var(--rmx-brown, #6b4f3a); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
 
 
 .rmx-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--rmx-brown, #6b4f3a); border-radius: 99px; background: none; font: inherit; font-size: .8125rem; line-height: 1; white-space: nowrap; cursor: pointer; color: var(--ark-text-default); transition: background-color .2s; }
 
 .rmx-pill svg { width: 16px; height: 16px; flex: none; }
+.rmx-fileico { position: relative; display: inline-flex; flex: none; }
+.rmx-fileico .rmx-dlarrow { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; padding: 1px; box-sizing: content-box; background: var(--rmx-surface, #fff); border-radius: 50%; }
 
 .rmx-pill:hover:not(:disabled) { background: var(--rmx-surface); }
 
 .rmx-pill:focus-visible { outline: none; background: var(--rmx-brown-focus); color: inherit; }
 
 .rmx-pill:disabled { opacity: .45; cursor: progress; }
+
+/* Runde 71: nicht schaltbare Buttons bekommen eine graue Outline. */
+.rmx-iconbtn:disabled, .rmx-pill:disabled { border-color: var(--ark-divider-muted, #9a9a9a); }
+.rmx-typebtn:disabled { box-shadow: inset 0 0 0 1px var(--ark-divider-muted, #9a9a9a); }
 
 .rmx-pill--pdf { color: var(--rmx-pdf); }
 
@@ -618,6 +637,9 @@
 
 /* Runde 41: beschrifteter Schaltbutton ("als Code rendern", Typen-Hinweis) */
 .rmx-typebtn--label { width: auto; padding: 0 12px; gap: 6px; }
+/* Runde 71: Typfilter als Toggle-Buttons in Pill-Form mit Text. */
+.rmx-typebtn .rmx-btnlabel { display: inline; }
+.rmx-typerow .rmx-typebtn { width: auto; height: 26px; padding: 0 10px; gap: 6px; border-radius: 99px; }
 .rmx-addblock { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rmx-typeshint { line-height: 1.5; }
 

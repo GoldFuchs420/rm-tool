@@ -70,6 +70,8 @@
   }
 
   const CHEV = '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>';
+  /* Runde 71: Download-Pfeil (unten rechts) fuer die PDF/RMDoc-Datei-Pills. */
+  const DLARROW = '<svg class="rmx-dlarrow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M128,44V184"/><path d="M76,140l52,52,52-52"/></svg>';
   let rtf = null;
   try { rtf = new Intl.RelativeTimeFormat(R.lang, { numeric: 'auto' }); } catch (e) { /* old browser */ }
   function ago(value) {
@@ -303,6 +305,7 @@
   }
   function onRoute() {
     state.folder = readRoute();
+    filterFolderAuto = true; /* Runde 71: Ordnerwechsel setzt den Suchraum zurueck */
     state.sortOpen = false;
     state.rowLimit = 300;
     if (state.folder !== 'root') want(state.folder);
@@ -380,11 +383,13 @@
   function renderActions() {
     const n = selectedDocCount();
     const busy = state.crawling || !state.connection;
+    /* Runde 71: Import/Export als runde Knopf-Buttons nebeneinander; mit
+       Hinweisen erscheinen sie als Pill mit Icon + Text (rmx-btnlabel). */
     let html =
-      '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="import" data-key="act:import">' +
-      icon('importIcon') + label('import') + '</button>' +
-      '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-large" data-act="export" data-key="act:export"' + (busy ? ' disabled' : '') + '>' +
-      icon('exportIcon') + label('export') +
+      '<button type="button" class="rmx-iconbtn rmx-actbtn" data-act="import" data-key="act:import" title="' + esc(t('import')) + '" aria-label="' + esc(t('import')) + '">' +
+      icon('importIcon', 22) + '<span class="rmx-btnlabel">' + label('import') + '</span></button>' +
+      '<button type="button" class="rmx-iconbtn rmx-actbtn" data-act="export" data-key="act:export" title="' + esc(t('export')) + '" aria-label="' + esc(t('export')) + '"' + (busy ? ' disabled' : '') + '>' +
+      icon('exportIcon', 22) + '<span class="rmx-btnlabel">' + label('export') + '</span>' +
       (n ? '<span class="rmx-count">' + n + '</span>' : '') + '</button>';
     $('#actions').innerHTML = html;
   }
@@ -469,8 +474,12 @@
   function actBtns(it) {
     const doc = !isFolder(it);
     const id = esc(it.ID), nm = esc(stripExt(it.VissibleName));
-    const pill = function (fmt, label, title) {
-      return '<button type="button" class="rmx-pill rmx-pill--' + fmt + '" data-dl="' + id + '" data-fmt="' + fmt + '" data-key="dl' + fmt + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon('importIcon', 16) + '<span class="rmx-btnlabel">' + label + '</span></button>';
+    /* Runde 71: PDF-/RMDoc-Pills zeigen ein Datei-Icon mit Download-Pfeil
+       unten rechts; mit Hinweisen zusaetzlich den Text. */
+    const pill = function (fmt, label, title, ico) {
+      return '<button type="button" class="rmx-pill rmx-pill--' + fmt + '" data-dl="' + id + '" data-fmt="' + fmt + '" data-key="dl' + fmt + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' +
+        '<span class="rmx-fileico">' + icon(ico, 16) + DLARROW + '</span>' +
+        '<span class="rmx-btnlabel">' + label + '</span></button>';
     };
     const ib = function (attr, key, ico, title, cls) {
       return ibBtn(attr, key, ico, title, cls, it);
@@ -480,11 +489,16 @@
        grau auf weiss - in beiden Faellen oeffnet er die Literaturansicht
        zum Dokument (neuer Tab). Info und Vorschau sind umgezogen (runde 29). */
     const litBtn = ib('data-lit', 'lit', 'litIcon', t('litEditInLiterature'), 'rmx-iconbtn--lit');
-    /* Runde 70: Details und Vorschau ziehen mit in die Pill-Reihe (Outline
-       wie der Literatur-Knopf): PDF, RMDoc, Literatur, Details, Vorschau. */
-    return (doc ? pill('pdf', 'PDF', t('downloadPdf')) + pill('rmdoc', 'RMDoc', t('downloadRmdoc')) + litBtn +
-      ib('data-info', 'info', 'infoIcon', t('info'), 'rmx-iconbtn--out') +
-      (app.previewDocument ? ib('data-pv', 'pv', 'eye', t('preview'), 'rmx-iconbtn--out') : '') : '');
+    /* Runde 71: Details und Vorschau wandern links in einen eigenen
+       Container (docSideBtns, linke Spalte der Zeile). */
+    return (doc ? pill('pdf', 'PDF', t('downloadPdf'), 'pdf') + pill('rmdoc', 'RMDoc', t('downloadRmdoc'), 'notebook') + litBtn : '');
+  }
+  /* Details + Vorschau: eigene, linksbuendige Button-Gruppe (runde 71). */
+  function docSideBtns(it) {
+    return '<span class="rmx-docbtns">' +
+      ibBtn('data-info', 'info', 'infoIcon', t('info'), 'rmx-iconbtn--out', it) +
+      (app.previewDocument ? ibBtn('data-pv', 'pv', 'eye', t('preview'), 'rmx-iconbtn--out', it) : '') +
+      '</span>';
   }
 
   /* Literatureintrags-Farbe der Buch-Buttons: braun = Eintrag vorhanden,
@@ -514,7 +528,7 @@
       ? '<span class="c-type"><span class="c-thumbbox">' + thumb + '</span></span>'
       : '<span class="c-type">' + thumb + '</span>';
     return '<tr data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
-      '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '</td>' +
+      '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + (!isFolder(it) ? docSideBtns(it) : '') + '</td>' +
       '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>';
   }
   function favoritesHtml(favs) {
@@ -537,8 +551,15 @@
     return typeChecks(f).length + (f.fav ? 1 : 0) + (f.from || f.to ? 1 : 0) + (f.folder !== 'all' ? 1 : 0);
   }
   function filterActive() { return !!state.filter.q.trim() || filterCount() > 0; }
+  /* Runde 71: der aktuell geoeffnete Ordner ist automatisch der
+     Suchausgangspunkt (Unterordner immer einbezogen); eine manuelle
+     Auswahl im Filterpanel schaltet den Automatik-Modus ab, ein
+     Ordnerwechsel ueber die Navigation schaltet ihn wieder ein. */
+  let filterFolderAuto = true;
+  function scopeFolder() { return state.folder === 'root' ? 'all' : state.folder; }
   function resetFilter() {
-    state.filter = { q: '', types: {}, fav: false, from: '', to: '', folder: 'all', sub: true };
+    state.filter = { q: '', types: {}, fav: false, from: '', to: '', folder: scopeFolder(), sub: true };
+    filterFolderAuto = true;
     const q = $('#f-q'); if (q) q.value = '';
     syncFilterFields();
   }
@@ -586,13 +607,37 @@
     if (!res.length) {
       return state.crawling ? '' : '<p class="rmx-empty responsive-body-sm rmx-muted">' + esc(t('noResults')) + '</p>';
     }
-    const rows = res.slice(0, RESULT_CAP).map(function (it) {
-      if (!isFolder(it)) return docRow(it, true);
+    /* Runde 71: Treffer im aktuellen Ordner zuerst (eigene Sektion oben);
+       alle Unterordner folgen in eigenen Gruppen mit dem Pfad als Header. */
+    const scopeId = state.filter.folder === 'all' ? 'root' : state.filter.folder;
+    const shown = res.slice(0, RESULT_CAP);
+    const folderRows = shown.filter(function (it) { return isFolder(it); }).map(function (it) {
       return '<tr class="is-folder" data-goto="' + esc(it.ID) + '"><td class="c-side"><span class="c-side1"><span class="c-icon">' + folderIcon(it) + '</span></span></td>' +
         '<td class="c-main">' + nameCell(it, true) + '</td></tr>';
     });
-    return '<table class="rmx-table"><tbody>' + rows.join('') + '</tbody></table>' +
-      (res.length > RESULT_CAP ? '<p class="responsive-body-sm rmx-muted" style="margin-top:16px">' + esc(t('resultsLimited', { n: RESULT_CAP })) + '</p>' : '');
+    const docs = shown.filter(function (it) { return !isFolder(it); });
+    const inCur = function (d) { const p = pk(d); return p === scopeId || (scopeId === 'root' && (!p || p === 'root')); };
+    const curDocs = docs.filter(inCur);
+    const groups = new Map();
+    docs.forEach(function (d) {
+      if (inCur(d)) return;
+      const p = pk(d) || 'root';
+      if (!groups.has(p)) groups.set(p, []);
+      groups.get(p).push(d);
+    });
+    const table = function (rows) { return '<table class="rmx-table"><tbody>' + rows.join('') + '</tbody></table>'; };
+    const sec = function (title, inner) {
+      return '<section class="rmx-srchgroup"><h3 class="rmx-sec responsive-body-md">' + esc(title) + '</h3>' + inner + '</section>';
+    };
+    const curRows = folderRows.concat(curDocs.map(function (d) { return docRow(d); }));
+    let html = curRows.length ? sec(scopeId === 'root' ? t('myFiles') : pathLabel(scopeId), table(curRows)) : '';
+    Array.from(groups.keys()).map(function (pid) { return { pid: pid, label: pid === 'root' ? t('myFiles') : pathLabel(pid) }; })
+      .sort(function (a, b) { return a.label.localeCompare(b.label, R.lang, { numeric: true }); })
+      .forEach(function (g) { html += sec(g.label, table(groups.get(g.pid).map(function (d) { return docRow(d); }))); });
+    if (res.length > RESULT_CAP) {
+      html += '<p class="responsive-body-sm rmx-muted" style="margin-top:16px">' + esc(t('resultsLimited', { n: RESULT_CAP })) + '</p>';
+    }
+    return html;
   }
 
   let filterFolderSig = '';
@@ -600,9 +645,6 @@
     const chev = '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>';
     const sel = function (id, label, opts) {
       return '<label for="' + id + '" class="responsive-body-sm">' + esc(label) + '</label><div class="ark-select"><select id="' + id + '">' + opts + '</select>' + chev + '</div>';
-    };
-    const chk = function (id, label) {
-      return '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="' + id + '"><span class="txt"><span class="responsive-body-sm">' + esc(label) + '</span></span></label>';
     };
     /* Typfilter als Icon-Buttons (runde 34): braun/weiss invertiert,
        Favoriten (Stern) im selben Stil. */
@@ -617,7 +659,7 @@
       '<button type="button" class="rmx-iconbtn" data-act="filter-reset" id="f-reset" hidden aria-label="' + esc(t('filtersReset')) + '" title="' + esc(t('filtersReset')) + '">' + icon('funnelClear', 18) + '</button></div>' +
       '<div class="rmx-filters" id="f-panel" hidden>' +
       '<div class="ark-field"><label class="responsive-body-sm">' + esc(t('fType')) + '</label><div class="rmx-typerow">' + tbtn('f-t-pdf', 'pdf', 'PDF') + tbtn('f-t-epub', 'epub', 'EPUB') + tbtn('f-t-notebook', 'notebook', t('typeNotebook')) + tbtn('f-fav', 'fav', t('fFav')) + '</div></div>' +
-      '<div class="ark-field">' + sel('f-folder', t('fFolder'), '') + chk('f-sub', t('fSub')) + '</div>' +
+      '<div class="ark-field">' + sel('f-folder', t('fFolder'), '') + '</div>' +
       '<div class="rmx-daterow">' +
       '<div class="ark-field"><label for="f-from" class="responsive-body-sm">' + esc(t('fFrom')) + '</label><input id="f-from" type="date" class="ark-input"></div>' +
       '<div class="ark-field"><label for="f-to" class="responsive-body-sm">' + esc(t('fTo')) + '</label><input id="f-to" type="date" class="ark-input"></div>' +
@@ -645,7 +687,6 @@
     press('#f-t-notebook', !!f.types.notebook);
     press('#f-fav', !!f.fav);
     set('#f-from', f.from); set('#f-to', f.to);
-    const sub = $('#f-sub'); if (sub) sub.checked = f.sub;
     const fo = $('#f-folder'); if (fo) fo.value = f.folder;
   }
   function updateFilterbar() {
@@ -685,8 +726,7 @@
         case 'f-t-pdf': f.types.pdf = e.target.checked; break;
         case 'f-t-epub': f.types.epub = e.target.checked; break;
         case 'f-t-notebook': f.types.notebook = e.target.checked; break;
-        case 'f-folder': f.folder = e.target.value; break;
-        case 'f-sub': f.sub = e.target.checked; break;
+        case 'f-folder': f.folder = e.target.value; filterFolderAuto = false; break;
         case 'f-from': f.from = e.target.value; break;
         case 'f-to': f.to = e.target.value; break;
         case 'f-fav': f.fav = e.target.checked; break;
@@ -758,6 +798,7 @@
 
   function render() {
     statCache = new Map();
+    if (filterFolderAuto) { state.filter.folder = scopeFolder(); state.filter.sub = true; }
     curResults = filterActive() ? searchResults() : null;
     const active = document.activeElement;
     const focusKey = active && active.dataset ? active.dataset.key : null;

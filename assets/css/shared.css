@@ -303,7 +303,6 @@ body.rmx-nosrv .rmx-footer { display: none; }
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; margin-bottom: 4px;
 }
-.rmx-srv-summary { font-family: reMarkableSansStatic; font-size: .8125rem; color: var(--ark-text-muted); }
 .rmx-srv-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .rmx-srv-reload {
   border: 0; background: var(--ark-interaction-tertiary-neutral-default);
@@ -326,11 +325,6 @@ body.rmx-nosrv .rmx-footer { display: none; }
 
 /* Runde 70: Verbindungssymbol mittig unterm Zahnrad: gruen = verbunden,
    rot = nicht verbunden, ausgeblendet = kein Server erreichbar. */
-.rmx-srv-connwrap { display: inline-flex; flex: none; position: relative; }
-.rmx-srv-conn { align-items: center; display: flex; height: 1.1rem; justify-content: center; left: 50%; position: absolute; top: calc(100% + 2px); transform: translateX(-50%); width: 1.1rem; }
-.rmx-srv-conn svg { display: block; height: 100%; width: 100%; }
-.rmx-srv-conn--on { color: #2e9e4f; }
-.rmx-srv-conn--off { color: var(--ark-interaction-danger-default, #da0810); }
 
 .rmx-srv-list { list-style: none; margin: 0 0 4px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 /* Fehlerzeilen des jeweiligen Servers: eigener Block unter der Zeile,
@@ -423,6 +417,19 @@ body.rmx-nosrv .rmx-footer { display: none; }
    Expertenmodus. */
 .rmx-handbook { display: none; font-size: .8125rem; line-height: 1.45; color: var(--ark-text-muted); margin: 0; }
 body.hints-on .rmx-handbook { display: block; }
+
+/* Runde 71: Import/Export-Knoepfe werden mit Hinweisen zur Pill; die
+   hochladbaren Dateitypen im Import-Dialog erscheinen nur mit Hinweisen;
+   der Hinweis-Schalter ist eine Pill mit Text (in allen Fenstern). */
+body.hints-on #actions .rmx-iconbtn { gap: 6px; padding: 0 12px; width: auto; }
+body.hints-on .rmx-docbtns .rmx-iconbtn { gap: 5px; padding: 0 8px; width: auto; }
+body:not(.hints-on) #im-types,
+body:not(.hints-on) button[data-im="types"] { display: none !important; }
+#lit-hints-wrap label { border: 1px solid var(--rmx-brown, #6b4f3a); border-radius: 99px; padding: 3px 10px 3px 8px; background: var(--rmx-surface, #fff); }
+#lit-hints-wrap label:has(input:checked) { background: var(--rmx-brown, #6b4f3a); }
+#lit-hints-wrap label:has(input:checked) .lit-switch-track { background: rgba(255, 255, 255, .9); }
+#lit-hints-wrap label:has(input:checked) .lit-switch-thumb { background: var(--rmx-brown, #6b4f3a); }
+#lit-hints-wrap label:has(input:checked) .lit-switch-label { color: #fff; }
   /* Hinweise-Modus (body.hints-on, gesetzt in lithints.js): Icon-Buttons
      bekommen Text-Labels. Die Regeln stehen hier, weil lithints.js nicht
      zum statisch geprueften Dateimanager-Korpus gehoert. */
