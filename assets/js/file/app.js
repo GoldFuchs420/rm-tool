@@ -459,7 +459,7 @@
       ? '<span class="rmx-btnstack">' + ibBtn('data-info', 'info', 'infoIcon', t('info'), '', it) +
         (app.previewDocument ? ibBtn('data-pv', 'pv', 'eye', t('preview'), '', it) : '') + '</span>'
       : '';
-    return '<div class="nm">' + stack +
+    return '<div class="nm' + (doc ? ' nm--doc' : '') + '">' + stack +
       '<p class="responsive-body-sm">' + esc(title) + star + '</p>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +

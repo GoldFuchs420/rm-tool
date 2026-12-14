@@ -166,13 +166,18 @@
 .rmx-table td.c-side .c-type { display: flex; justify-content: flex-start; }
 
 /* Right column: title (variable height), below pages/date/buttons */
-.rmx-table td.c-main { overflow: hidden; padding-left: 16px; }
+.rmx-table td.c-main { overflow: hidden; padding-left: 16px; position: relative; }
  /* clear distance between the two panels */
 .rmx-table td p { margin: 0; }
 
 .rmx-table td svg { display: block; }
 
 .rmx-table .nm { display: flow-root; min-width: 0; }
+
+/* Runde 66: Titel/Metadaten weichen rechts um die Button-Spalte (absolute,
+   sie umfliesst sie nicht mehr selbst); die Mindesthoehe haelt die Spalte
+   frei, damit PDF/RMDoc/Literatur immer darunter liegen. */
+.rmx-table .nm--doc { min-height: 58px; padding-right: 30px; }
 
 .rmx-table .nm p { white-space: normal; overflow-wrap: anywhere; }
 
@@ -212,15 +217,17 @@
 
 /* Runde 65: PDF/RMDoc/Literatur rechtsbündig unter Titel/Metadaten und
    der Button-Spalte, rechts vom Vorschaubild (Umbruch erlaubt). */
-.rmx-acts--row { clear: both; flex-wrap: wrap; margin-top: 4px; row-gap: 6px; }
+.rmx-acts--row { clear: both; flex-wrap: wrap; justify-content: flex-end; margin-top: 4px; row-gap: 6px; }
 .rmx-acts--row .rmx-pill { flex: 0 1 auto; justify-content: center; min-width: 84px; }
 .rmx-acts--row .rmx-pill span { overflow: hidden; text-overflow: ellipsis; }
 
 /* Runde 65: Info- und Vorschau-Button liegen rechtsbündig UNTEREINANDER
    neben Titel, Aenderungsdatum und Seitenzahl; der Text umfliesst die
    Spalte (Float). Abstand rundum und zwischen den Buttons: 2px. */
-.rmx-table .nm > .rmx-btnstack { align-items: center; display: flex; flex-direction: column; float: right; gap: 2px; margin: 2px; }
-.rmx-btnstack .rmx-iconbtn { height: 32px; padding: 5px; width: 32px; }
+/* Runde 66: absolut gesetzt (top/right am Zellenrahmen) - garantiert
+   rechtsbündig; Abstände halbiert (Runde 65: 2px/2px/5px). */
+.rmx-table .nm > .rmx-btnstack { align-items: center; display: flex; flex-direction: column; gap: 1px; position: absolute; right: 9px; top: 13px; }
+.rmx-btnstack .rmx-iconbtn { height: 27px; padding: 2.5px; width: 27px; }
 .rmx-table td.c-side .c-thumbbox { position: relative; display: inline-flex; max-width: 100%; }
 /* ohne Vorschaubilder traegt der Auge-Button dieselbe weisse Kreisscheibe */
 
