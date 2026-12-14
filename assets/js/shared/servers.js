@@ -47,7 +47,10 @@
       '<button type="button" class="rmx-srv-reload" data-rmx-srv-reload title="Verbindung erneut überprüfen" aria-label="Verbindung erneut überprüfen">↻</button>' +
       '<span class="rmx-srv-summary" data-rmx-srv-summary></span>' +
       "</div>" +
+      '<span class="rmx-srv-connwrap">' +
       '<button type="button" class="rmx-srv-toggle" data-rmx-srv-toggle title="Server verwalten" aria-label="Server verwalten">⚙</button>' +
+      '<span class="rmx-srv-conn hidden" data-rmx-srv-conn></span>' +
+      '</span>' +
       "</div>" +
       '<ul class="rmx-srv-list" data-rmx-srv-list></ul>' +
       '<form class="rmx-srv-add-form hidden" data-rmx-srv-addform>' +
@@ -413,9 +416,28 @@
       elList.appendChild(frag);
       elAddForm.classList.toggle("hidden", !editMode);
 
+      /* Runde 70: kein "Verbunden mit"-Text mehr, nur die URL; der
+         Verbindungs-Zustand zeigt das Plug-Symbol unterm Zahnrad:
+         gruen = verbunden, rot = nicht verbunden, ausgeblendet, wenn
+         kein Server erreichbar ist. */
       elSummary.textContent = act && act._status === "online"
-        ? T("srvConnectedTo", "Verbunden mit {url}", { url: act.url }) + (autoFallback ? " · " + T("srvAuto", "automatisch") : "")
+        ? act.url + (autoFallback ? " · " + T("srvAuto", "automatisch") : "")
         : "";
+      const elConn = root.querySelector("[data-rmx-srv-conn]");
+      const anyOnline = servers.some(function (x) { return x._status === "online"; });
+      if (act && act._status === "online") {
+        elConn.className = "rmx-srv-conn rmx-srv-conn--on";
+        elConn.innerHTML = PLUG_SVG;
+        elConn.title = T("srvConnected", "Verbunden");
+      } else if (anyOnline) {
+        elConn.className = "rmx-srv-conn rmx-srv-conn--off";
+        elConn.innerHTML = PLUG_SVG;
+        elConn.title = T("srvConnect", "Verbinden");
+      } else {
+        elConn.className = "rmx-srv-conn hidden";
+        elConn.innerHTML = "";
+        elConn.title = "";
+      }
       elToggle.classList.toggle("active", editMode);
     }
 

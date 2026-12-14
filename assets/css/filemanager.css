@@ -174,11 +174,6 @@
 
 .rmx-table .nm { display: flow-root; min-width: 0; }
 
-/* Runde 66: Titel/Metadaten weichen rechts um die Button-Spalte (absolute,
-   sie umfliesst sie nicht mehr selbst); die Mindesthoehe haelt die Spalte
-   frei, damit PDF/RMDoc/Literatur immer darunter liegen. */
-.rmx-table .nm--doc { min-height: 58px; padding-right: 29px; }
-
 .rmx-table .nm p { white-space: normal; overflow-wrap: anywhere; }
 
 .rmx-star { display: inline-flex; flex: none; vertical-align: -2px; }
@@ -221,7 +216,7 @@
    auto) und liegt rechts gefloatet; position: relative / right: 0px bleibt
    als Justage-Anker. */
 .rmx-acts--row { clear: both; flex-wrap: wrap; float: right; margin-top: 4px; position: relative; right: 0px; row-gap: 6px; width: auto; }
-.rmx-acts--row .rmx-pill { flex: 0 1 auto; justify-content: center; min-width: 84px; }
+.rmx-acts--row .rmx-pill { flex: 0 1 auto; justify-content: center; min-width: 0; }
 .rmx-acts--row .rmx-pill span { overflow: hidden; text-overflow: ellipsis; }
 
 /* Runde 65: Info- und Vorschau-Button liegen rechtsbündig UNTEREINANDER
@@ -229,27 +224,25 @@
    Spalte (Float). Abstand rundum und zwischen den Buttons: 2px. */
 /* Runde 66: absolut gesetzt (top/right am Zellenrahmen) - garantiert
    rechtsbündig; Abstände halbiert (Runde 65: 2px/2px/5px). */
-/* Runde 69: Literatur-Knopf und Button-Spalte sind praktisch gleich breit
-   (26px vs. 26.5px) - rechtsbuendig auf 0px Einrueckung ist zugleich
-   mittig (Mitte-Abweichung 0.25px). */
-.rmx-table .nm > .rmx-btnstack { align-items: center; display: flex; flex-direction: column; gap: 1px; position: absolute; right: 8px; top: 13px; }
-.rmx-btnstack .rmx-iconbtn { height: 27px; padding: 2.5px 2.5px 2.5px 2px; width: 26.5px; }
+/* Runde 70: Details und Vorschau sind Pill-Reihen-Knoepfe: 26px hoch,
+   braune Outline wie der Literatur-Knopf. Hinweise aus = Icon ohne Text,
+   Hinweise an = Icon + Text in der Pill (Klasse rmx-btnlabel). */
+.rmx-acts--row .rmx-iconbtn { height: 26px; width: 26px; }
+.rmx-acts--row .rmx-iconbtn--out { background: var(--rmx-surface, #fff); border: 1px solid var(--rmx-brown, #6b4f3a); color: var(--ark-text-muted, inherit); }
+.rmx-btnlabel { display: none; }
 .rmx-table td.c-side .c-thumbbox { position: relative; display: inline-flex; max-width: 100%; }
 /* ohne Vorschaubilder traegt der Auge-Button dieselbe weisse Kreisscheibe */
 
 /* Literature-Status am Buch-Button (runde 29): Eintrag vorhanden = braune
    Flaeche mit weissem Icon und weisser Umrandung; fehlt = graues Icon auf
    weissem Grund mit grauer Umrandung. */
-/* Runde 69: Durchmesser des Literatur-Knopfs = Hoehe der Pills (26px);
-   .rmx-iconbtn.rmx-iconbtn--lit schlaegt die 36px-Basis- und die
-   34px-Mobil-Regel. Nur dieser eine Knopf traegt die Klasse. */
-.rmx-iconbtn.rmx-iconbtn--lit { height: 26px; width: 26px; }
-.rmx-iconbtn--lit { border: 1px solid var(--ark-divider-muted); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
+/* Runde 70: Outline aller Knoepfe braun (ausser Dateityp-Buttons). */
+.rmx-iconbtn--lit { border: 1px solid var(--rmx-brown, #6b4f3a); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
 .rmx-iconbtn--lit-on { border-color: var(--rmx-brown, #6b4f3a); background: var(--rmx-brown, #6b4f3a); color: #fff; }
 .rmx-iconbtn--lit-off { border-color: var(--ark-divider-muted); color: var(--ark-text-muted, inherit); background: var(--rmx-surface, #fff); }
 
 
-.rmx-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid currentColor; border-radius: 99px; background: none; font: inherit; font-size: .8125rem; line-height: 1; white-space: nowrap; cursor: pointer; color: var(--ark-text-default); transition: background-color .2s; }
+.rmx-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--rmx-brown, #6b4f3a); border-radius: 99px; background: none; font: inherit; font-size: .8125rem; line-height: 1; white-space: nowrap; cursor: pointer; color: var(--ark-text-default); transition: background-color .2s; }
 
 .rmx-pill svg { width: 16px; height: 16px; flex: none; }
 
@@ -620,6 +613,8 @@
 .rmx-typebtn { align-items: center; background: var(--rmx-surface, #fff); border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a); color: var(--rmx-brown, #6b4f3a); cursor: pointer; display: inline-flex; height: 2.25rem; justify-content: center; width: 2.25rem; }
 .rmx-typebtn svg { display: block; }
 .rmx-typebtn--on { background: var(--rmx-brown, #6b4f3a); color: #fff; }
+
+/* Runde 70: Hinweise an = Icon + Text auch bei den Dateityp-Buttons. */
 
 /* Runde 41: beschrifteter Schaltbutton ("als Code rendern", Typen-Hinweis) */
 .rmx-typebtn--label { width: auto; padding: 0 12px; gap: 6px; }

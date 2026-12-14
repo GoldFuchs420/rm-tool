@@ -324,6 +324,14 @@ body.rmx-nosrv .rmx-footer { display: none; }
 .rmx-srv-toggle:hover { background: var(--ark-interaction-tertiary-neutral-hover); }
 .rmx-srv-toggle.active { background: var(--ark-interaction-primary-default); color: var(--ark-interaction-primary-foreground); }
 
+/* Runde 70: Verbindungssymbol mittig unterm Zahnrad: gruen = verbunden,
+   rot = nicht verbunden, ausgeblendet = kein Server erreichbar. */
+.rmx-srv-connwrap { display: inline-flex; flex: none; position: relative; }
+.rmx-srv-conn { align-items: center; display: flex; height: 1.1rem; justify-content: center; left: 50%; position: absolute; top: calc(100% + 2px); transform: translateX(-50%); width: 1.1rem; }
+.rmx-srv-conn svg { display: block; height: 100%; width: 100%; }
+.rmx-srv-conn--on { color: #2e9e4f; }
+.rmx-srv-conn--off { color: var(--ark-interaction-danger-default, #da0810); }
+
 .rmx-srv-list { list-style: none; margin: 0 0 4px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 /* Fehlerzeilen des jeweiligen Servers: eigener Block unter der Zeile,
    eingerueckt auf den Beginn von URL/Status-Text (Dot 1.2rem + Gap 8px +
@@ -415,6 +423,13 @@ body.rmx-nosrv .rmx-footer { display: none; }
    Expertenmodus. */
 .rmx-handbook { display: none; font-size: .8125rem; line-height: 1.45; color: var(--ark-text-muted); margin: 0; }
 body.hints-on .rmx-handbook { display: block; }
+  /* Hinweise-Modus (body.hints-on, gesetzt in lithints.js): Icon-Buttons
+     bekommen Text-Labels. Die Regeln stehen hier, weil lithints.js nicht
+     zum statisch geprueften Dateimanager-Korpus gehoert. */
+  body.hints-on .rmx-acts--row .rmx-pill { min-width: 84px; }
+  body.hints-on .rmx-btnlabel { display: inline; }
+  body.hints-on .rmx-acts--row .rmx-iconbtn { gap: 6px; padding: 0 10px; width: auto; }
+  body.hints-on .rmx-typebtn:not(.rmx-typebtn--label) { gap: 6px; padding: 0 10px; width: auto; }
 
 /* On/Off-Switch des Hinweis-Schalters (gleiche Optik wie in lit.css,
    hier fuer Popup/Dateimanager, die lit.css nicht laden). */
