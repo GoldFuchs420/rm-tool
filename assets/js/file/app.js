@@ -451,15 +451,9 @@
     const title = doc ? stripExt(it.VissibleName) : it.VissibleName;
     const pg = doc && it.CurrentPage > 0 ? '<span class="rmx-pg rmx-muted">' + esc(t('pageShort', { n: it.CurrentPage + 1 })) + '</span>' : '';
     const date = doc ? '<span class="rmx-date rmx-muted">' + esc(ago(it.ModifiedClient)) + '</span>' : '';
-    /* Runde 65: Info- und Vorschau-Button liegen rechtsbündig UNTEREINANDER
-       neben Titel, Aenderungsdatum und Seitenzahl (2px Abstand, der Text
-       umfliesst die Spalte); PDF/RMDoc/Literatur folgen darunter
-       rechtsbündig, rechts vom Vorschaubild. */
-    const stack = doc
-      ? '<span class="rmx-btnstack">' + ibBtn('data-info', 'info', 'infoIcon', t('info'), '', it) +
-        (app.previewDocument ? ibBtn('data-pv', 'pv', 'eye', t('preview'), '', it) : '') + '</span>'
-      : '';
-    return '<div class="nm' + (doc ? ' nm--doc' : '') + '">' + stack +
+    /* Runde 70: Detail- und Vorschau-Knoepfe sitzen in der Pill-Reihe
+       (actBtns); die Titelzelle enthaelt nur Titel, Metadaten und Pfad. */
+    return '<div class="nm">' +
       '<p class="responsive-body-sm">' + esc(title) + star + '</p>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +
@@ -470,13 +464,13 @@
    *  auch die umstrukturierten Zellen ihn bauen koennen). */
   function ibBtn(attr, key, ico, title, cls, it) {
     const id = esc(it.ID), nm = esc(stripExt(it.VissibleName));
-    return '<button type="button" class="rmx-iconbtn' + (cls ? ' ' + cls : '') + '" ' + attr + '="' + id + '" data-key="' + key + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon(ico, 22) + '</button>';
+    return '<button type="button" class="rmx-iconbtn' + (cls ? ' ' + cls : '') + '" ' + attr + '="' + id + '" data-key="' + key + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon(ico, 22) + '<span class="rmx-btnlabel">' + esc(title) + '</span></button>';
   }
   function actBtns(it) {
     const doc = !isFolder(it);
     const id = esc(it.ID), nm = esc(stripExt(it.VissibleName));
     const pill = function (fmt, label, title) {
-      return '<button type="button" class="rmx-pill rmx-pill--' + fmt + '" data-dl="' + id + '" data-fmt="' + fmt + '" data-key="dl' + fmt + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon('importIcon', 16) + '<span>' + label + '</span></button>';
+      return '<button type="button" class="rmx-pill rmx-pill--' + fmt + '" data-dl="' + id + '" data-fmt="' + fmt + '" data-key="dl' + fmt + ':' + id + '" aria-label="' + esc(title) + ': ' + nm + '" title="' + esc(title) + '">' + icon('importIcon', 16) + '<span class="rmx-btnlabel">' + label + '</span></button>';
     };
     const ib = function (attr, key, ico, title, cls) {
       return ibBtn(attr, key, ico, title, cls, it);
@@ -486,8 +480,11 @@
        grau auf weiss - in beiden Faellen oeffnet er die Literaturansicht
        zum Dokument (neuer Tab). Info und Vorschau sind umgezogen (runde 29). */
     const litBtn = ib('data-lit', 'lit', 'litIcon', t('litEditInLiterature'), 'rmx-iconbtn--lit');
-    return (doc ? pill('pdf', 'PDF', t('downloadPdf')) + pill('rmdoc', 'RMDoc', t('downloadRmdoc')) : '') +
-      (doc ? litBtn : '');
+    /* Runde 70: Details und Vorschau ziehen mit in die Pill-Reihe (Outline
+       wie der Literatur-Knopf): PDF, RMDoc, Literatur, Details, Vorschau. */
+    return (doc ? pill('pdf', 'PDF', t('downloadPdf')) + pill('rmdoc', 'RMDoc', t('downloadRmdoc')) + litBtn +
+      ib('data-info', 'info', 'infoIcon', t('info'), 'rmx-iconbtn--out') +
+      (app.previewDocument ? ib('data-pv', 'pv', 'eye', t('preview'), 'rmx-iconbtn--out') : '') : '');
   }
 
   /* Literatureintrags-Farbe der Buch-Buttons: braun = Eintrag vorhanden,
@@ -611,7 +608,7 @@
        Favoriten (Stern) im selben Stil. */
     const tbtn = function (id, key, label) {
       const ic = key === 'pdf' ? 'pdf' : key === 'epub' ? 'litIcon' : key === 'fav' ? 'starFill' : 'notebook';
-      return '<button type="button" class="rmx-typebtn" id="' + id + '" data-t="' + key + '" aria-pressed="false" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon(ic, 20) + '</button>';
+      return '<button type="button" class="rmx-typebtn" id="' + id + '" data-t="' + key + '" aria-pressed="false" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + icon(ic, 20) + '<span class="rmx-btnlabel">' + esc(label) + '</span></button>';
     };
     $('#filterbar').innerHTML =
       '<div class="rmx-search">' +

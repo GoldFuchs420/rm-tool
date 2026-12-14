@@ -157,7 +157,7 @@
       const memo = { cache: new Map(), noCreate: false };
       let abort = null;
       let skipped = 0;
-      const pill = function (a, ico, text, title, cls) { return '<button type="button" class="rmx-pill rmx-pill--' + cls + '" data-o="' + a + '" aria-label="' + esc(title) + '" title="' + esc(title) + '">' + icon(ico, 16) + '<span>' + esc(text) + '</span></button>'; };
+      const pill = function (a, ico, text, title, cls) { return '<button type="button" class="rmx-pill rmx-pill--' + cls + '" data-o="' + a + '" aria-label="' + esc(title) + '" title="' + esc(title) + '">' + icon(ico, 16) + '<span class="rmx-btnlabel">' + esc(text) + '</span></button>'; };
       // Left next to the title: small preview; the eye badge sits inside the
       // tile and opens the PDF preview (same interaction as in the import list).
       const leadHtml = function (ext) {
