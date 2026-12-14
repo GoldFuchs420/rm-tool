@@ -423,6 +423,13 @@ body.rmx-nosrv .rmx-footer { display: none; }
    Expertenmodus. */
 .rmx-handbook { display: none; font-size: .8125rem; line-height: 1.45; color: var(--ark-text-muted); margin: 0; }
 body.hints-on .rmx-handbook { display: block; }
+  /* Hinweise-Modus (body.hints-on, gesetzt in lithints.js): Icon-Buttons
+     bekommen Text-Labels. Die Regeln stehen hier, weil lithints.js nicht
+     zum statisch geprueften Dateimanager-Korpus gehoert. */
+  body.hints-on .rmx-acts--row .rmx-pill { min-width: 84px; }
+  body.hints-on .rmx-btnlabel { display: inline; }
+  body.hints-on .rmx-acts--row .rmx-iconbtn { gap: 6px; padding: 0 10px; width: auto; }
+  body.hints-on .rmx-typebtn:not(.rmx-typebtn--label) { gap: 6px; padding: 0 10px; width: auto; }
 
 /* On/Off-Switch des Hinweis-Schalters (gleiche Optik wie in lit.css,
    hier fuer Popup/Dateimanager, die lit.css nicht laden). */
