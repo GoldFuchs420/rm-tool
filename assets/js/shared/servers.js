@@ -42,15 +42,14 @@
     let autoFallback = false;  // Verbindung kam per Auto-Auswahl zustande
 
     root.innerHTML =
+      /* Runde 71: Kopf nur mit Refresh und Zahnrad - die verbundene
+         Adresse als Text und das Verbindungs-Symbol unterm Zahnrad sind
+         weg; Verbindungs- und Erreichbarkeitsstatus stehen in der Liste. */
       '<div class="rmx-srv-head">' +
       '<div class="rmx-srv-left">' +
       '<button type="button" class="rmx-srv-reload" data-rmx-srv-reload title="Verbindung erneut überprüfen" aria-label="Verbindung erneut überprüfen">↻</button>' +
-      '<span class="rmx-srv-summary" data-rmx-srv-summary></span>' +
       "</div>" +
-      '<span class="rmx-srv-connwrap">' +
       '<button type="button" class="rmx-srv-toggle" data-rmx-srv-toggle title="Server verwalten" aria-label="Server verwalten">⚙</button>' +
-      '<span class="rmx-srv-conn hidden" data-rmx-srv-conn></span>' +
-      '</span>' +
       "</div>" +
       '<ul class="rmx-srv-list" data-rmx-srv-list></ul>' +
       '<form class="rmx-srv-add-form hidden" data-rmx-srv-addform>' +
@@ -58,7 +57,6 @@
       '<button type="submit" class="rmx-srv-add-btn">+</button>' +
       "</form>";
 
-    const elSummary = root.querySelector("[data-rmx-srv-summary]");
     const elToggle = root.querySelector("[data-rmx-srv-toggle]");
     const elReload = root.querySelector("[data-rmx-srv-reload]");
     const elList = root.querySelector("[data-rmx-srv-list]");
@@ -330,6 +328,10 @@
       const frag = document.createDocumentFragment();
 
       servers.forEach(function (s) {
+        /* Runde 71: im Normal-Modus zeigt die Liste nur den verbundenen
+           Server (Erreichbarkeits- + Verbindungsstatus); alle Server
+           stehen im Verwaltungsmodus (Zahnrad). */
+        if (!editMode && !(act && s.id === act.id)) return;
         const row = document.createElement("li");
         const rowDiv = document.createElement("div");
         rowDiv.className = "rmx-srv-row" + (act && s.id === act.id ? " rmx-srv-row--active" : "");
@@ -405,10 +407,10 @@
         frag.appendChild(row);
       });
 
-      if (!servers.length) {
+      if (!servers.length || (!editMode && !act)) {
         const empty = document.createElement("li");
         empty.className = "rmx-srv-empty";
-        empty.textContent = editMode ? T("srvEmptyEdit", "Keine Server hinterlegt.") : T("srvEmptyHint", "Kein Server erreichbar. ⚙ zeigt alle an.");
+        empty.textContent = !servers.length || editMode ? T("srvEmptyEdit", "Keine Server hinterlegt.") : T("srvEmptyHint", "Kein Server erreichbar. ⚙ zeigt alle an.");
         frag.appendChild(empty);
       }
 
@@ -416,28 +418,6 @@
       elList.appendChild(frag);
       elAddForm.classList.toggle("hidden", !editMode);
 
-      /* Runde 70: kein "Verbunden mit"-Text mehr, nur die URL; der
-         Verbindungs-Zustand zeigt das Plug-Symbol unterm Zahnrad:
-         gruen = verbunden, rot = nicht verbunden, ausgeblendet, wenn
-         kein Server erreichbar ist. */
-      elSummary.textContent = act && act._status === "online"
-        ? act.url + (autoFallback ? " · " + T("srvAuto", "automatisch") : "")
-        : "";
-      const elConn = root.querySelector("[data-rmx-srv-conn]");
-      const anyOnline = servers.some(function (x) { return x._status === "online"; });
-      if (act && act._status === "online") {
-        elConn.className = "rmx-srv-conn rmx-srv-conn--on";
-        elConn.innerHTML = PLUG_SVG;
-        elConn.title = T("srvConnected", "Verbunden");
-      } else if (anyOnline) {
-        elConn.className = "rmx-srv-conn rmx-srv-conn--off";
-        elConn.innerHTML = PLUG_SVG;
-        elConn.title = T("srvConnect", "Verbinden");
-      } else {
-        elConn.className = "rmx-srv-conn hidden";
-        elConn.innerHTML = "";
-        elConn.title = "";
-      }
       elToggle.classList.toggle("active", editMode);
     }
 

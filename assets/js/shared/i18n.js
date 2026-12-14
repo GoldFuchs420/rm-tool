@@ -212,7 +212,6 @@ litCiteDetected: ["Wissenschaftliche Publikation erkannt", "Scientific publicati
     srvEmptyHint: ["Kein Server erreichbar. \u2699 zeigt alle an.", "No server reachable. \u2699 shows all.", "Nessun server raggiungibile. \u2699 li mostra tutti.", "Ningún servidor accesible. \u2699 los muestra.", "Aucun serveur accessible. \u2699 les affiche."],
       srvConnected: ["Verbunden", "Connected", "Connesso", "Conectado", "Connecté"],
     srvConnect: ["Verbinden", "Connect", "Connetti", "Conectar", "Connecter"],
-    srvAuto: ["automatisch", "automatic", "automatico", "automático", "automatique"],
     srvReload: ["Verbindung erneut pr\u00fcfen", "Re-check connection", "Riverifica la connessione", "Comprobar la conexi\u00f3n de nuevo", "Rev\u00e9rifier la connexion"],
     litSimilarFound: ["Ähnliches Dokument bereits in der Literatur: {title} — Daten werden aktualisiert.", "A similar document already exists in Literature: {title} — data will be updated.", "Un documento simile esiste già in Letteratura: {title} — i dati verranno aggiornati.", "Ya existe un documento similar en Literatura: {title} — los datos se actualizarán.", "Un document similaire existe déjà dans la littérature : {title} — les données seront mises à jour."],
     litSimilarUpdated: ["Bestehende Quelle aktualisiert.", "Existing source updated.", "Fonte esistente aggiornata.", "Fuente existente actualizada.", "Source existante mise à jour."],
