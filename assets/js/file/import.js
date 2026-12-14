@@ -341,6 +341,16 @@
       return items.filter(function (x) { return String(x.id) === String(id); })[0];
     }
 
+    /* Runde 63: Quelldateityp als Icon in der Ergebnisliste (links der
+       Groesse): PDF nativ, EPUB als Buch, RMDoc/Notebook als Heft, Bilder
+       und Text mit eigenem Icon-Typ. */
+    function srcIconOf(it) {
+      if (it.kind === 'image') return 'image';
+      if (it.kind === 'text') return 'code';
+      const ext = extOf(it.file.name);
+      return ext === 'pdf' ? 'pdf' : ext === 'epub' ? 'litIcon' : 'notebook';
+    }
+
     function addRowHtml() {
       const open = app.store('rmx.im.types') !== '0';
       return '<div class="rmx-addblock"><div class="rmx-addrow"><button type="button" class="ark-button ark-button--secondary ark-button-medium" data-im="add"><p class="responsive-body-md">' + esc(t('addFiles')) + '</p></button>' +
@@ -379,14 +389,14 @@
         const it = list[k];
         if (abort.signal.aborted) break;
         try {
-          const meta = { folderPath: it.folderPath, fromArchive: it.fromArchive };
+          const meta = { folderPath: it.folderPath, fromArchive: it.fromArchive, srcIcon: srcIconOf(it) };
           if (it.kind === 'native') {
             outs.push(Object.assign({ name: it.file.name, blob: it.file }, meta));
           } else if (it.kind === 'image' && merge && !it.fromArchive) {
             if (!mergedDone) {
               images.forEach(function (im) { setItemState(im.id, 'working', t('converting')); });
               const f = await R.convert.imagesToPdf(images.map(function (x) { return x.file; }), { pageMode: page, name: (vals.mergeName || images[0].file.name.replace(/\.[^.]+$/, '')).trim() });
-              outs.push({ name: f.name, blob: f });
+              outs.push({ name: f.name, blob: f, srcIcon: 'image' });
               mergedDone = true;
               images.forEach(function (im) { setItemState(im.id, 'done', '', 'check'); });
             }

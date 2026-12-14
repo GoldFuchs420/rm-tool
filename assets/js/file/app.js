@@ -57,7 +57,8 @@
      Groesse/Extra kommen wie bei den Pfad-Icons vom Aufruf. */
   const STROKE_ICONS = {
     funnelClear: '<line x1="62" y1="130" x2="178" y2="130"/><line x1="32" y1="84" x2="178" y2="84"/><line x1="98" y1="176" x2="144" y2="176"/><line x1="160" y1="164" x2="204" y2="208"/><line x1="204" y1="164" x2="160" y2="208"/>',
-    calendarX: '<rect x="40" y="40" width="176" height="176" rx="8"/><line x1="176" y1="24" x2="176" y2="56"/><line x1="80" y1="24" x2="80" y2="56"/><line x1="40" y1="88" x2="216" y2="88"/><line x1="152" y1="128" x2="104" y2="176"/><line x1="152" y1="176" x2="104" y2="128"/>'
+    calendarX: '<rect x="40" y="40" width="176" height="176" rx="8"/><line x1="176" y1="24" x2="176" y2="56"/><line x1="80" y1="24" x2="80" y2="56"/><line x1="40" y1="88" x2="216" y2="88"/><line x1="152" y1="128" x2="104" y2="176"/><line x1="152" y1="176" x2="104" y2="128"/>',
+    image: '<rect x="40" y="40" width="176" height="176" rx="8"/><circle cx="96" cy="96" r="16"/><path d="M40,184l52-52,28,28,44-44,52,52"/>'
   };
   function icon(name, size, extra) {
     const s = size || 24;
@@ -455,7 +456,7 @@
     return '<div class="nm"><p class="responsive-body-sm">' + esc(title) + '</p>' + star + (doc ? ibBtn('data-info', 'info', 'infoIcon', t('info'), 'rmx-iconbtn--nmfloat', it) : '') + '</div>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +
-      (doc ? '<div class="rmx-acts far">' + actBtns(it) + '</div>' : '');
+      ''; /* Runde 63: PDF/RMDoc/Literatur stehen jetzt in der Footer-Zeile des Eintrags */
   }
   /** Icon-Button mit Geraete-ID (runde 29 aus actBtns herausgezogen, damit
    *  auch die umstrukturierten Zellen ihn bauen koennen). */
@@ -500,18 +501,21 @@
   }
   function docRow(it, showPath) {
     const st = docStat(it.ID);
-    /* Vorschau-Button (runde 29/30): bei aktiven Vorschaubildern liegt er
-       unten rechts IM Vorschaubild (eigenes Element ueber dem Bild, wie
-       beim Upload/Import); ohne Vorschaubilder sitzt er buendig unter dem
-       Dateityp-Icon. */
+    /* Runde 63: Vorschau-, Download- und Literatur-Buttons wandern in eine
+       eigene Footer-Zeile unter dem Eintrag: Vorschau links aussen,
+       PDF/RMDoc/Literatur rechts aussen (Flex mit Umbruch, keine
+       Ueberlappung); der Info-Button bleibt oben rechts am Titel. */
     const pvBtn = app.previewDocument ? ibBtn('data-pv', 'pv', 'eye', t('preview'), 'rmx-iconbtn--pv', it) : '';
     const thumb = state.thumbs && app.thumbHtml ? app.thumbHtml(it) : '';
     const pv = state.thumbs
-      ? '<span class="c-type"><span class="c-thumbbox">' + thumb + '<span class="c-pv">' + pvBtn + '</span></span></span>'
-      : '<span class="c-pv c-pv--plain">' + pvBtn + '</span><span class="c-type">' + thumb + '</span>';
+      ? '<span class="c-type"><span class="c-thumbbox">' + thumb + '</span></span>'
+      : '<span class="c-type">' + thumb + '</span>';
+    const foot = '<tr class="rmx-rowfoot-row" data-foot="' + esc(it.ID) + '"><td colspan="2"><div class="rmx-rowfoot">' +
+      '<span class="rmx-rowfoot__pv">' + pvBtn + '</span><span class="rmx-flex"></span>' +
+      '<span class="rmx-acts">' + actBtns(it) + '</span></div></td></tr>';
     return '<tr data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
       '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '</td>' +
-      '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>';
+      '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>' + foot;
   }
   function favoritesHtml(favs) {
     if (!favs.length) return '';
