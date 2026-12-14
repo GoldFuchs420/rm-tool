@@ -352,10 +352,8 @@
     }
 
     function addRowHtml() {
-      const open = app.store('rmx.im.types') !== '0';
-      return '<div class="rmx-addblock"><div class="rmx-addrow"><button type="button" class="ark-button ark-button--secondary ark-button-medium" data-im="add"><p class="responsive-body-md">' + esc(t('addFiles')) + '</p></button>' +
-        '<button type="button" class="rmx-typebtn rmx-typebtn--label" data-im="types" aria-expanded="' + (open ? 'true' : 'false') + '"><span class="responsive-body-sm">' + esc(t('importTypesQ')) + '</span></button></div>' +
-        '<div class="rmx-typeshint responsive-body-sm rmx-muted" id="im-types"' + (open ? '' : ' hidden') + '>' + esc(t('importTypes')) + '</div></div>';
+      return '<div class="rmx-addblock"><div class="rmx-addrow"><button type="button" class="rmx-pill rmx-pill--full" data-im="add">' + icon('plus', 16) + '<span>' + esc(t('addFiles')) + '</span></button></div>' +
+        '<div class="rmx-typeshint responsive-body-sm rmx-muted" id="im-types">' + esc(t('importTypes')) + '</div></div>';
     }
 
     function renderFoot() {
@@ -363,7 +361,7 @@
       f.innerHTML = mode === 'working'
         ? app.btn(t('cancel'), 'data-im="stop"')
         : mode === 'results'
-          ? app.btn(t('uploadAll'), 'data-im="uploadall"', 'primary')
+          ? '<button type="button" class="rmx-pill rmx-pill--upload rmx-pill--full" data-im="uploadall">' + icon('exportIcon', 16) + '<span>' + esc(t('uploadAll')) + '</span></button>'
           : '';
     }
 
@@ -510,15 +508,6 @@
         case 'close': if (ctrl) ctrl.abort(); if (abort) abort.abort(); dlg.close(); break;
         case 'stop': if (ctrl) ctrl.abort(); if (abort) abort.abort(); dlg.close(); break;
         case 'add': $('#import-input').click(); break;
-        case 'types': {
-          const hint = $('#im-types');
-          const open2 = hint ? !hint.hidden : true;
-          if (hint) hint.hidden = open2;
-          const tb = dlg.querySelector('[data-im="types"]');
-          if (tb) tb.setAttribute('aria-expanded', String(!open2));
-          app.store('rmx.im.types', open2 ? '0' : '1');
-          break;
-        }
         case 'uploadall': uploadAll(); break;
       }
     });
