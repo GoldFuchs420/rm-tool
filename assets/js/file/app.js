@@ -305,7 +305,6 @@
   }
   function onRoute() {
     state.folder = readRoute();
-    filterFolderAuto = true; /* Runde 71: Ordnerwechsel setzt den Suchraum zurueck */
     state.sortOpen = false;
     state.rowLimit = 300;
     if (state.folder !== 'root') want(state.folder);
@@ -387,9 +386,9 @@
        Hinweisen erscheinen sie als Pill mit Icon + Text (rmx-btnlabel). */
     let html =
       '<button type="button" class="rmx-iconbtn rmx-actbtn" data-act="import" data-key="act:import" title="' + esc(t('import')) + '" aria-label="' + esc(t('import')) + '">' +
-      icon('importIcon', 22) + '<span class="rmx-btnlabel">' + label('import') + '</span></button>' +
+      icon('importIcon', 16) + '<span class="rmx-btnlabel">' + label('import') + '</span></button>' +
       '<button type="button" class="rmx-iconbtn rmx-actbtn" data-act="export" data-key="act:export" title="' + esc(t('export')) + '" aria-label="' + esc(t('export')) + '"' + (busy ? ' disabled' : '') + '>' +
-      icon('exportIcon', 22) + '<span class="rmx-btnlabel">' + label('export') + '</span>' +
+      icon('exportIcon', 16) + '<span class="rmx-btnlabel">' + label('export') + '</span>' +
       (n ? '<span class="rmx-count">' + n + '</span>' : '') + '</button>';
     $('#actions').innerHTML = html;
   }
@@ -548,18 +547,17 @@
   }
   function filterCount() {
     const f = state.filter;
-    return typeChecks(f).length + (f.fav ? 1 : 0) + (f.from || f.to ? 1 : 0) + (f.folder !== 'all' ? 1 : 0);
+    /* Runde 72: der Suchausgangspunkt zaehlt nicht selbst als Filter. */
+    return typeChecks(f).length + (f.fav ? 1 : 0) + (f.from || f.to ? 1 : 0);
   }
   function filterActive() { return !!state.filter.q.trim() || filterCount() > 0; }
-  /* Runde 71: der aktuell geoeffnete Ordner ist automatisch der
-     Suchausgangspunkt (Unterordner immer einbezogen); eine manuelle
-     Auswahl im Filterpanel schaltet den Automatik-Modus ab, ein
-     Ordnerwechsel ueber die Navigation schaltet ihn wieder ein. */
-  let filterFolderAuto = true;
+  /* Runde 72: der Suchausgangspunkt wird beim Fokus auf das Suchfeld
+     und beim Oeffnen des Filterpanels automatisch auf den aktuell
+     geoeffneten Ordner gesetzt (Unterordner immer einbezogen) und kann
+     dort manuell geaendert werden; allein aktiviert er keine Suche. */
   function scopeFolder() { return state.folder === 'root' ? 'all' : state.folder; }
   function resetFilter() {
     state.filter = { q: '', types: {}, fav: false, from: '', to: '', folder: scopeFolder(), sub: true };
-    filterFolderAuto = true;
     const q = $('#f-q'); if (q) q.value = '';
     syncFilterFields();
   }
@@ -711,6 +709,7 @@
     const tg = $('#f-toggle'); if (tg) tg.setAttribute('aria-expanded', String(state.filterOpen));
   }
   let qTimer = null;
+  let qBlurTimer = null;
   function initFilterbar() {
     buildFilterbar();
     const bar = $('#filterbar');
@@ -720,13 +719,34 @@
       clearTimeout(qTimer);
       qTimer = setTimeout(render, 160);
     });
+    /* Runde 72: Fokus aufs Suchfeld setzt den Suchausgangspunkt auf den
+       aktuellen Ordner (nur bei geschlossenem Filterpanel); beim
+       Verlassen des Suchfeldes endet die Suche - ausser es wurde in die
+       Ergebnisse geklickt (onClick bricht den Timer ab). */
+    bar.addEventListener('focusin', function (e) {
+      if (e.target.id !== 'f-q' || state.filterOpen) return;
+      state.filter.folder = scopeFolder();
+      state.filter.sub = true;
+      syncFilterFields();
+    });
+    bar.addEventListener('focusout', function (e) {
+      if (e.target.id !== 'f-q' || !state.filter.q.trim()) return;
+      if (qBlurTimer) clearTimeout(qBlurTimer);
+      qBlurTimer = setTimeout(function () {
+        qBlurTimer = null;
+        state.filter.q = '';
+        const q = $('#f-q'); if (q) q.value = '';
+        syncFilterFields();
+        render();
+      }, 250);
+    });
     bar.addEventListener('change', function (e) {
       const f = state.filter;
       switch (e.target.id) {
         case 'f-t-pdf': f.types.pdf = e.target.checked; break;
         case 'f-t-epub': f.types.epub = e.target.checked; break;
         case 'f-t-notebook': f.types.notebook = e.target.checked; break;
-        case 'f-folder': f.folder = e.target.value; filterFolderAuto = false; break;
+        case 'f-folder': f.folder = e.target.value; break;
         case 'f-from': f.from = e.target.value; break;
         case 'f-to': f.to = e.target.value; break;
         case 'f-fav': f.fav = e.target.checked; break;
@@ -798,7 +818,6 @@
 
   function render() {
     statCache = new Map();
-    if (filterFolderAuto) { state.filter.folder = scopeFolder(); state.filter.sub = true; }
     curResults = filterActive() ? searchResults() : null;
     const active = document.activeElement;
     const focusKey = active && active.dataset ? active.dataset.key : null;
@@ -844,6 +863,8 @@
   }
 
   function onClick(e) {
+    /* Runde 72: Klick auf eine Zeile/Bedienelement behaelt die Suchtreffer. */
+    if (qBlurTimer && e.target.closest('[data-row], [data-goto], button, a, input, select, label')) { clearTimeout(qBlurTimer); qBlurTimer = null; }
     const target = e.target;
     const chk = target.closest('[data-chk]');
     if (chk) { e.stopPropagation(); toggleSelect(chk.getAttribute('data-chk')); return; }
@@ -877,7 +898,13 @@
             .forEach(function (x) { state.selected.add(x); });
           refreshSelectionUI(); break;
         case 'more': state.rowLimit += 300; render(); break;
-        case 'filter-toggle': state.filterOpen = !state.filterOpen; updateFilterbar(); break;
+        /* Runde 72: beim Oeffnen des Filterpanels den Suchausgangspunkt
+           automatisch auf den aktuellen Ordner setzen; solange das Panel
+           offen ist, geschieht das nicht erneut. */
+        case 'filter-toggle':
+          state.filterOpen = !state.filterOpen;
+          if (state.filterOpen) { state.filter.folder = scopeFolder(); state.filter.sub = true; syncFilterFields(); }
+          updateFilterbar(); break;
         case 'filter-reset': resetFilter(); render(); break;
         case 'clear': state.selected.clear(); refreshSelectionUI(); break;
         case 'sort-menu': state.sortOpen = !state.sortOpen; render(); break;
