@@ -102,6 +102,8 @@
 .rmx-toolbar .spacer { flex: 1 1 0; }
  /* shows when a function cannot be used */
 .rmx-viewbar { display: flex; align-items: center; gap: 20px; }
+/* Runde 80: Vorschau-Toggle als runder Knopf-Button (wie Literature/Auge-Knoepfe). */
+#thumb-toggle.rmx-typebtn { border-radius: 4999px; }
 /* Runde 79: Sortierung immer rechtsbuendig (auch nach Zeilenumbruch). */
 .rmx-toolbar .rmx-viewbar { margin-left: auto; }
 
@@ -705,10 +707,6 @@
 .rmx-btntr > td { padding: 0 0 6px; }
 /* Runde 79: Trennlinie oberhalb der Pills-Zeile entfaellt (nur Dokumente). */
 .rmx-table tr.rmx-docrow { border-bottom: 0; }
-/* Runde 79: Vorschaubild als Knopf-Button (oeffnet die Vorschau). */
-.rmx-thumbbtn { align-items: center; background: #fff; border: 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a); cursor: pointer; display: inline-flex; justify-content: center; padding: 3px; }
-.rmx-thumbbtn:hover { background: var(--rmx-hover, rgb(0 0 0 / .05)); }
-.rmx-thumbbtn .rmx-thumb { display: block; }
 .rmx-btntr .rmx-btnrow { margin: 0; }
 /* Filter-Eingaben (ab/bis) auf Pill-Hoehe. */
 .rmx-filters .ark-input, .rmx-filters .ark-input[type="date"] { height: 26px; padding: 0 10px; }
