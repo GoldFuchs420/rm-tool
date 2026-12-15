@@ -534,10 +534,13 @@
        und Vorschaubild; rechts daneben Titel, darunter Aenderungsdatum und
        Seitenzahl, alle Buttons sitzen in der Hauptzeile (Details unten). */
     const thumb = state.thumbs && app.thumbHtml ? app.thumbHtml(it) : '';
+    /* Runde 79: Vorschaubild als Knopf-Button - Klick oeffnet die Vorschau. */
     const pv = state.thumbs
-      ? '<span class="c-type"><span class="c-thumbbox">' + thumb + '</span></span>'
+      ? '<span class="c-type"><span class="c-thumbbox">' + (app.previewDocument
+          ? '<button type="button" class="rmx-thumbbtn" data-pv="' + esc(it.ID) + '" data-key="pv:' + esc(it.ID) + '" aria-label="' + esc(t('preview')) + '" title="' + esc(t('preview')) + '">' + thumb + '</button>'
+          : thumb) + '</span></span>'
       : '<span class="c-type">' + thumb + '</span>';
-    return '<tr data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
+    return '<tr' + (!isFolder(it) ? ' class="rmx-docrow"' : '') + ' data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
       '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '</td>' +
       '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>' +
       (!isFolder(it) ? '<tr class="rmx-btntr"><td colspan="2"><div class="rmx-btnrow">' + docSideBtns(it) + '<div class="rmx-acts rmx-acts--row">' + actBtns(it) + '</div></div></td></tr>' : '');
