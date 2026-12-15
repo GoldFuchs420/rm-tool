@@ -59,7 +59,9 @@
     host.innerHTML = '<div class="ark-select rmx-lang"><select id="lang-select" aria-label="Language" title="Language">' +
       langs.map(function (l) {
         return '<option value="' + l[0] + '" title="' + l[1] + '"' + (l[0] === lang() ? ' selected' : '') + '>' + l[0].toUpperCase() + '</option>';
-      }).join('') + '</select>' + LANG_CHEV + '</div>';
+      }).join('') + '</select></div>';
+    /* Runde 81: Sprachwahl als Pill-Select - identisch zum Dateimanager. */
+    if (window.RMX && RMX.pillSelect) RMX.pillSelect(host.querySelector('#lang-select'));
     host.querySelector('#lang-select').addEventListener('change', function (e) {
       if (window.RMX && window.RMX.setLang) window.RMX.setLang(e.target.value);
       LT.setLang(e.target.value);

@@ -722,3 +722,32 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 .lit-citeview-c,
 .lit-toc-row,
 .lit-bib-row { font-size: var(--lit-base-fs, 10px); }
+
+
+/* ---------- Runde 81: Eingaben und Buttons wie im Dateimanager ---------- */
+/* Eingaben im Pill-Stil: weiss mit brauner Outline (identisch zu
+   .ark-input:not(#f-q) im Dateimanager); Fokus mit 2px braun,
+   deaktiviert/readonly ausgegraut. */
+.lit-input {
+  background: #fff; border: 0; border-radius: 99px;
+  box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a);
+}
+.lit-input:not(:disabled):not([readonly]):focus { box-shadow: inset 0 0 0 2px var(--rmx-brown-focus, #6b4f3a); outline: none; }
+.lit-input:disabled, .lit-input[readonly] { background: var(--ark-interaction-tertiary-default, #ececec); box-shadow: inset 0 0 0 1px var(--ark-divider-muted, #9a9a9a); }
+/* Mehrzeilige Eingaben: weiche Ecken statt Pille. */
+.lit-input--area { border-radius: 12px; }
+/* Suche: ebenfalls weisse Pille mit brauner Outline. */
+.lit-searchbar .lit-input, .lit-searchbar .lit-input:focus { background: #fff; }
+/* Buttons im Pill-Stil: weiss mit brauner Outline (identisch zu den
+   Pills im Dateimanager). */
+.lit-btn {
+  background: #fff; border: 0; border-radius: 99px;
+  box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a);
+  color: var(--ark-text-default, #222);
+}
+.lit-btn:hover { background: var(--rmx-hover, rgb(0 0 0 / .05)); }
+.lit-btn--ghost { background: transparent; box-shadow: none; }
+.lit-btn--round { border-radius: 4999px; }
+/* Primaer-Button bleibt dunkel (wie der primaere ark-button im
+   Dateimanager), rundum ohne Outline. */
+.lit-btn--primary { background: rgba(20, 20, 20, .92); box-shadow: none; }
