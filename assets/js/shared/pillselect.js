@@ -4,14 +4,15 @@
  * (unsichtbar, 1px) und behaelt value, Optionen und change-Events, sodass
  * vorhandene Listener unveraendert weiterarbeiten.
  *   RMX.pillSelect(selectEl)  - Einzelauswahl; Mehrfachauswahl, wenn das
- *     Select `multiple` ist (kompakte Zeilen mit Checkbox, Abwaehlen per
- *     Klick). Default = die vorbelegte Option.
+ *     Select `multiple` ist (Auswahl per Klick umschalten). Default = die
+ *     vorbelegte Option. Runde 78: keine Checkboxen mehr - die aktuelle
+ *     Auswahl wird hellbraun hervorgehoben. Optionen mit data-icon zeigen
+ *     ein Symbol, auch im geschlossenen Button (statt Text).
  */
 (function () {
   'use strict';
   const R = (window.RMX = window.RMX || {});
   const CHEV = '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>';
-  const CHECK = '<svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>';
   let openOne = null;
   function close(wrap) { wrap.classList.remove('pill-select--open'); if (openOne === wrap) openOne = null; }
   document.addEventListener('click', function (e) { if (openOne && !openOne.contains(e.target)) close(openOne); });
@@ -48,13 +49,18 @@
         b.className = 'pill-select__opt';
         b.setAttribute('role', 'option');
         b.setAttribute('aria-selected', o.selected ? 'true' : 'false');
-        const chk = document.createElement('span');
-        chk.className = 'pill-select__check';
-        chk.innerHTML = o.selected ? CHECK : '';
-        const txt = document.createElement('span');
-        txt.textContent = o.textContent;
-        b.appendChild(chk);
-        b.appendChild(txt);
+        const ico = o.getAttribute('data-icon');
+        if (ico) {
+          const ic = document.createElement('span');
+          ic.className = 'pill-select__optico';
+          ic.innerHTML = ico;
+          b.appendChild(ic);
+        }
+        if (o.textContent) {
+          const txt = document.createElement('span');
+          txt.textContent = o.textContent;
+          b.appendChild(txt);
+        }
         if (o.disabled) { b.disabled = true; b.classList.add('pill-select__opt--off'); }
         b.addEventListener('click', function () {
           if (multi) o.selected = !o.selected;
@@ -75,7 +81,9 @@
       return picked.map(function (o) { return o.textContent; }).join(', ');
     }
     function sync() {
-      lab.textContent = labelText();
+      const picked = Array.prototype.filter.call(sel.options, function (o) { return o.selected; });
+      const pico = picked.length === 1 ? picked[0].getAttribute('data-icon') : null;
+      if (pico) lab.innerHTML = pico; else lab.textContent = labelText();
       const off = sel.disabled;
       wrap.classList.toggle('pill-select--disabled', off);
       btn.disabled = off;

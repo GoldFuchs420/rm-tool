@@ -113,17 +113,6 @@
 
 .rmx-sort[data-reverse="true"] .rmx-sort__dir svg { transform: scaleY(-1); }
 
-.rmx-menu { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; min-width: 14rem; padding: 8px 0; border-radius: 4px; background: var(--rmx-page); box-shadow: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1), 0 12px 24px rgb(0 0 0 / .08); }
-
-.rmx-menu button { display: block; width: 100%; padding: 12px 16px; text-align: left; background: none; border: 0; }
-
-.rmx-menu button:hover { background: var(--rmx-hover); }
-
-.rmx-menu button[aria-checked="true"] { font-weight: 600; }
-
-.rmx-menu button:focus-visible { outline: none; background: var(--rmx-brown-focus); color: inherit; }
-
-
 /* ---------- folders, favourites, list ---------- */
 .rmx-tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 
@@ -711,14 +700,12 @@
 /* ---------- Runde 77 ---------- */
 /* Button-Zeile als eigene Tabellenzeile unten im Eintrag, ueber der Trennlinie. */
 .rmx-btntr { cursor: default; }
-.rmx-btntr > td { padding: 0 8px 10px 16px; }
-.rmx-btntr .rmx-btnrow { margin-top: 2px; }
-/* Sortiermenue: Icon + Text (Text nur mit Hinweisen). */
-.rmx-sortitem { align-items: center; display: flex; gap: 8px; }
+.rmx-btntr > td { padding: 0 0 6px; }
+.rmx-btntr .rmx-btnrow { margin: 2px 0; }
 /* Filter-Eingaben (ab/bis) auf Pill-Hoehe. */
 .rmx-filters .ark-input, .rmx-filters .ark-input[type="date"] { height: 26px; padding: 0 10px; }
 
 @media (max-width: 640px) {
   .rmx-table tr.rmx-btntr { display: block; }
-  .rmx-btntr > td { padding: 0 8px 10px 12px; }
+  .rmx-btntr > td { padding: 0 8px 6px; }
 }

@@ -60,10 +60,11 @@
     funnelClear: '<line x1="62" y1="130" x2="178" y2="130"/><line x1="32" y1="84" x2="178" y2="84"/><line x1="98" y1="176" x2="144" y2="176"/><line x1="160" y1="164" x2="204" y2="208"/><line x1="204" y1="164" x2="160" y2="208"/>',
     calendarX: '<rect x="40" y="40" width="176" height="176" rx="8"/><line x1="176" y1="24" x2="176" y2="56"/><line x1="80" y1="24" x2="80" y2="56"/><line x1="40" y1="88" x2="216" y2="88"/><line x1="152" y1="128" x2="104" y2="176"/><line x1="152" y1="176" x2="104" y2="128"/>',
     image: '<rect x="40" y="40" width="176" height="176" rx="8"/><circle cx="96" cy="96" r="16"/><path d="M40,184l52-52,28,28,44-44,52,52"/>',
-    /* Runde 77: Sortiermodi */
-    sortRecent: '<circle cx="128" cy="128" r="88"/><path d="M128,72v56l40,24"/>',
-    sortAlpha: '<path d="M96,192 128,64 160,192"/><line x1="108" y1="146" x2="148" y2="146"/>',
-    sortType: '<rect x="40" y="40" width="80" height="80" rx="8"/><rect x="136" y="40" width="80" height="80" rx="8"/><rect x="40" y="136" width="80" height="80" rx="8"/><rect x="136" y="136" width="80" height="80" rx="8"/>'
+    /* Runde 78: Sortiermodi als Symbole - Stift+Uhr, A-Z, Z-A, Datei mit Typ. */
+    sortRecent: '<circle cx="104" cy="104" r="64"/><path d="M104,72v32l24,16"/><path d="M150,214l56-56-20-20-56,56-8,28z"/>',
+    sortAlpha: '<path d="M36,168 72,64 108,168"/><path d="M50,132h44"/><path d="M132,88h72l-72,72h72"/>',
+    sortZA: '<path d="M52,88h72l-72,72h72"/><path d="M156,168 192,64 228,168"/><path d="M170,132h44"/>',
+    sortType: '<path d="M56,24h96l48,48v160H56z"/><path d="M152,24v48h48"/><path d="M96,144h64"/><path d="M128,144v48"/>'
   };
   function icon(name, size, extra) {
     const s = size || 24;
@@ -144,7 +145,6 @@
     selected: new Set(),    // leaf ids: documents and empty folders
     sortKey: 'lastModified',
     sortReverse: false,
-    sortOpen: false,
     filter: { q: '', types: {}, fav: false, from: '', to: '', folder: 'all', sub: true },
     filterOpen: false,
     ver: 0,
@@ -310,7 +310,6 @@
   }
   function onRoute() {
     state.folder = readRoute();
-    state.sortOpen = false;
     state.rowLimit = 300;
     if (state.folder !== 'root') want(state.folder);
     window.scrollTo(0, 0);
@@ -419,17 +418,24 @@
     let html = curResults ? '<span class="rmx-resultcount responsive-body-md" aria-live="polite">' + esc(t('resultsCount', { n: curResults.length })) + '</span>' : '';
     html += '<div class="rmx-selbar">' + btn('select-all', t('selectAll'), allSelected, 'checks') + btn('clear', t('clearSelection'), !n, 'checks', true) + '</div>' +
       '<span class="spacer"></span><div class="rmx-viewbar">' +
-      '<button type="button" class="rmx-typebtn" id="thumb-toggle" data-act="thumb-toggle" data-key="thumb:toggle" aria-pressed="' + (state.thumbs ? 'true' : 'false') + '" title="' + esc(t('thumbnails')) + '" aria-label="' + esc(t('thumbnails')) + '">' + icon('image', 16) + '<span class="rmx-btnlabel">' + esc(t('thumbnails')) + '</span></button>';
+      '<button type="button" class="rmx-typebtn' + (state.thumbs ? ' rmx-typebtn--on' : '') + '" id="thumb-toggle" data-act="thumb-toggle" data-key="thumb:toggle" aria-pressed="' + (state.thumbs ? 'true' : 'false') + '" title="' + esc(t('thumbnails')) + '" aria-label="' + esc(t('thumbnails')) + '">' + icon('image', 16) + '<span class="rmx-btnlabel">' + esc(t('thumbnails')) + '</span></button>';
 
+    /* Runde 78: Sortierung als Symbol-Dropdown wie die Sprachwahl im Header. */
+    const sortVal = state.sortKey === 'visibleName' ? (state.sortReverse ? 'name-desc' : 'name-asc') : state.sortKey;
+    const sortOpt = function (v, ico, label) {
+      return '<option value="' + v + '" data-icon="' + esc(icon(ico, 16)) + '" title="' + esc(label) + '"' + (sortVal === v ? ' selected' : '') + '></option>';
+    };
     html += '<div class="rmx-sort" data-reverse="' + state.sortReverse + '">' +
-      '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-small" data-act="sort-menu" aria-haspopup="menu" aria-expanded="' + state.sortOpen + '" data-key="act:sort"><p class="responsive-body-sm">' + esc(sortLabels[state.sortKey]) + '</p></button>' +
+      '<div class="ark-select rmx-sortsel"><select id="sort-select" aria-label="' + esc(sortLabels[state.sortKey]) + '">' +
+      sortOpt('lastModified', 'sortRecent', sortLabels.lastModified) +
+      sortOpt('name-asc', 'sortAlpha', sortLabels.visibleName) +
+      sortOpt('name-desc', 'sortZA', t('sortReverse') + ' - ' + sortLabels.visibleName) +
+      sortOpt('fileType', 'sortType', sortLabels.fileType) +
+      '</select></div>' +
       '<button type="button" class="rmx-sort__dir ark-button ark-button--tertiary-neutral ark-button-medium !rounded-none" style="border-radius:0" data-act="sort-reverse" aria-label="' + esc(t('sortReverse')) + '" data-key="act:sortdir">' + icon('sort', 24) + '</button>';
-    if (state.sortOpen) {
-      html += '<div class="rmx-menu" role="menu">' + ['lastModified', 'visibleName', 'fileType'].map(function (k) {
-        return '<button type="button" role="menuitemradio" aria-checked="' + (state.sortKey === k) + '" data-sort="' + k + '" data-key="sort:' + k + '" class="responsive-body-sm rmx-sortitem">' + icon(k === 'lastModified' ? 'sortRecent' : k === 'visibleName' ? 'sortAlpha' : 'sortType', 16) + '<span class="rmx-btnlabel">' + esc(sortLabels[k]) + '</button>';
-      }).join('') + '</div>';
-    }
     $('#toolbar').innerHTML = html + '</div></div>';
+    const ssel = $('#sort-select');
+    if (ssel && R.pillSelect) R.pillSelect(ssel);
   }
 
   function checkboxHtml(id, name, st, key) {
@@ -691,6 +697,7 @@
     press('#f-t-epub', !!f.types.epub);
     press('#f-t-notebook', !!f.types.notebook);
     press('#f-fav', !!f.fav);
+    press('#thumb-toggle', !!state.thumbs);
     document.querySelectorAll('#filterbar [data-preset]').forEach(function (p) {
       const k = p.getAttribute('data-preset');
       const d = new Date();
@@ -852,10 +859,6 @@
       const again = document.querySelector('[data-key="' + focusKey.replace(/"/g, '\\"') + '"]');
       if (again && again !== active) again.focus({ preventScroll: true });
     }
-    if (state.sortOpen) {
-      const first = document.querySelector('.rmx-menu [aria-checked="true"]') || document.querySelector('.rmx-menu button');
-      if (first && !(active && active.closest && active.closest('.rmx-menu'))) first.focus();
-    }
   }
 
   /* ================= events ================= */
@@ -894,15 +897,6 @@
     if (dlBtn) { e.stopPropagation(); if (app.downloadDocument) app.downloadDocument(dlBtn.getAttribute('data-dl'), dlBtn, dlBtn.getAttribute('data-fmt')); return; }
     const goRow = target.closest('tr[data-goto]');
     if (goRow && !target.closest('button')) { const gid = goRow.getAttribute('data-goto'); resetFilter(); if (readRoute() === gid) render(); else navigate(gid); return; }
-    const sortBtn = target.closest('[data-sort]');
-    if (sortBtn) {
-      const k = sortBtn.getAttribute('data-sort');
-      if (k !== state.sortKey) { state.sortKey = k; state.sortReverse = false; }
-      state.sortOpen = false;
-      render();
-      const again = $('[data-key="act:sort"]'); if (again) again.focus();
-      return;
-    }
     const act = target.closest('[data-act]');
     if (act) {
       switch (act.getAttribute('data-act')) {
@@ -924,7 +918,6 @@
         case 'filter-reset': resetFilter(); render(); break;
         case 'clear': state.selected.clear(); refreshSelectionUI(); break;
         case 'thumb-toggle': state.thumbs = !state.thumbs; store('rmx.thumbs', state.thumbs ? '1' : '0'); render(); break;
-        case 'sort-menu': state.sortOpen = !state.sortOpen; render(); break;
         case 'sort-reverse': state.sortReverse = !state.sortReverse; render(); break;
       }
       return;
@@ -936,19 +929,6 @@
       if (!isFolder(it)) toggleSelect(rid);
       return;
     }
-    if (state.sortOpen && !target.closest('.rmx-sort')) { state.sortOpen = false; render(); }
-  }
-  function onKey(e) {
-    if (e.key === 'Escape' && state.sortOpen) {
-      state.sortOpen = false; render();
-      const b = $('[data-key="act:sort"]'); if (b) b.focus();
-    }
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && e.target.closest && e.target.closest('.rmx-menu')) {
-      e.preventDefault();
-      const items = Array.from(document.querySelectorAll('.rmx-menu button'));
-      const i = items.indexOf(e.target);
-      items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
-    }
   }
   function onChange(e) {
     if (e.target.id === 'lang-select') {
@@ -959,7 +939,13 @@
       renderFrame(); buildFilterbar(); $('#f-q').value = q; syncFilterFields(); filterFolderSig = ''; render();
       if (R.serversRedraw) R.serversRedraw();
     }
-    else if (e.target.id === 'thumb-toggle') { state.thumbs = e.target.checked; store('rmx.thumbs', state.thumbs ? '1' : '0'); render(); }
+    else if (e.target.id === 'sort-select') {
+      const v = e.target.value;
+      if (v === 'name-asc') { state.sortKey = 'visibleName'; state.sortReverse = false; }
+      else if (v === 'name-desc') { state.sortKey = 'visibleName'; state.sortReverse = true; }
+      else if (v) state.sortKey = v;
+      render();
+    }
     else if (e.target.id === 'import-input') {
       const files = Array.from(e.target.files || []);
       e.target.value = '';
@@ -1275,7 +1261,6 @@
     renderFrame();
     const content = $('#content');
     document.addEventListener('click', onClick);
-    document.addEventListener('keydown', onKey);
     document.addEventListener('change', onChange);
     window.addEventListener('hashchange', onRoute);
     initExportDialog();
