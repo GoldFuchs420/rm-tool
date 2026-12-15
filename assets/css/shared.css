@@ -441,10 +441,13 @@ body.hints-on .rmx-choice small { display: inline; }
 .pill-select--open .pill-select__panel { display: flex; }
 .pill-select__opt { align-items: center; background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; display: flex; font: inherit; font-size: .8125rem; gap: 8px; padding: 3px 8px; text-align: left; }
 .pill-select__opt:hover { background: var(--rmx-hover, rgb(0 0 0 / .05)); }
-.pill-select__opt[aria-selected="true"] { background: #f2eae2; color: var(--rmx-brown, #6b4f3a); }
+.pill-select__opt[aria-selected="true"] { background: #f2eae2; color: var(--rmx-brown, #6b4f3a); font-weight: 600; }
 .pill-select__opt--off { color: var(--ark-text-muted, #9a9a9a); cursor: not-allowed; opacity: .5; }
-.pill-select__check { align-items: center; border: 1px solid currentColor; border-radius: 4px; display: inline-flex; flex: none; height: 1.5rem; justify-content: center; width: 1.5rem; }
-.pill-select__check svg { height: 14px; width: 14px; }
+.pill-select__optico { align-items: center; display: inline-flex; flex: none; }
+.pill-select__optico svg { display: block; height: 16px; width: 16px; }
+.pill-select__label svg { display: block; height: 16px; width: 16px; transform: none; }
+.pill-select--open .pill-select__label svg { transform: none; }
+.rmx-sortsel .pill-select__panel { left: auto; right: 0; }
 
 
 /* Runde 71: Import/Export-Knoepfe werden mit Hinweisen zur Pill; die
