@@ -59,7 +59,11 @@
   const STROKE_ICONS = {
     funnelClear: '<line x1="62" y1="130" x2="178" y2="130"/><line x1="32" y1="84" x2="178" y2="84"/><line x1="98" y1="176" x2="144" y2="176"/><line x1="160" y1="164" x2="204" y2="208"/><line x1="204" y1="164" x2="160" y2="208"/>',
     calendarX: '<rect x="40" y="40" width="176" height="176" rx="8"/><line x1="176" y1="24" x2="176" y2="56"/><line x1="80" y1="24" x2="80" y2="56"/><line x1="40" y1="88" x2="216" y2="88"/><line x1="152" y1="128" x2="104" y2="176"/><line x1="152" y1="176" x2="104" y2="128"/>',
-    image: '<rect x="40" y="40" width="176" height="176" rx="8"/><circle cx="96" cy="96" r="16"/><path d="M40,184l52-52,28,28,44-44,52,52"/>'
+    image: '<rect x="40" y="40" width="176" height="176" rx="8"/><circle cx="96" cy="96" r="16"/><path d="M40,184l52-52,28,28,44-44,52,52"/>',
+    /* Runde 77: Sortiermodi */
+    sortRecent: '<circle cx="128" cy="128" r="88"/><path d="M128,72v56l40,24"/>',
+    sortAlpha: '<path d="M96,192 128,64 160,192"/><line x1="108" y1="146" x2="148" y2="146"/>',
+    sortType: '<rect x="40" y="40" width="80" height="80" rx="8"/><rect x="136" y="40" width="80" height="80" rx="8"/><rect x="40" y="136" width="80" height="80" rx="8"/><rect x="136" y="136" width="80" height="80" rx="8"/>'
   };
   function icon(name, size, extra) {
     const s = size || 24;
@@ -415,14 +419,14 @@
     let html = curResults ? '<span class="rmx-resultcount responsive-body-md" aria-live="polite">' + esc(t('resultsCount', { n: curResults.length })) + '</span>' : '';
     html += '<div class="rmx-selbar">' + btn('select-all', t('selectAll'), allSelected, 'checks') + btn('clear', t('clearSelection'), !n, 'checks', true) + '</div>' +
       '<span class="spacer"></span><div class="rmx-viewbar">' +
-      '<label class="rmx-choice rmx-thumbtoggle"><input type="checkbox" class="ark-input-checkbox" id="thumb-toggle" data-key="thumb:toggle"' + (state.thumbs ? ' checked' : '') + '><span class="txt"><span class="responsive-body-sm">' + esc(t('thumbnails')) + '</span></span></label>';
+      '<button type="button" class="rmx-typebtn" id="thumb-toggle" data-act="thumb-toggle" data-key="thumb:toggle" aria-pressed="' + (state.thumbs ? 'true' : 'false') + '" title="' + esc(t('thumbnails')) + '" aria-label="' + esc(t('thumbnails')) + '">' + icon('image', 16) + '<span class="rmx-btnlabel">' + esc(t('thumbnails')) + '</span></button>';
 
     html += '<div class="rmx-sort" data-reverse="' + state.sortReverse + '">' +
       '<button type="button" class="ark-button ark-button--tertiary-neutral ark-button-small" data-act="sort-menu" aria-haspopup="menu" aria-expanded="' + state.sortOpen + '" data-key="act:sort"><p class="responsive-body-sm">' + esc(sortLabels[state.sortKey]) + '</p></button>' +
       '<button type="button" class="rmx-sort__dir ark-button ark-button--tertiary-neutral ark-button-medium !rounded-none" style="border-radius:0" data-act="sort-reverse" aria-label="' + esc(t('sortReverse')) + '" data-key="act:sortdir">' + icon('sort', 24) + '</button>';
     if (state.sortOpen) {
       html += '<div class="rmx-menu" role="menu">' + ['lastModified', 'visibleName', 'fileType'].map(function (k) {
-        return '<button type="button" role="menuitemradio" aria-checked="' + (state.sortKey === k) + '" data-sort="' + k + '" data-key="sort:' + k + '" class="responsive-body-sm">' + esc(sortLabels[k]) + '</button>';
+        return '<button type="button" role="menuitemradio" aria-checked="' + (state.sortKey === k) + '" data-sort="' + k + '" data-key="sort:' + k + '" class="responsive-body-sm rmx-sortitem">' + icon(k === 'lastModified' ? 'sortRecent' : k === 'visibleName' ? 'sortAlpha' : 'sortType', 16) + '<span class="rmx-btnlabel">' + esc(sortLabels[k]) + '</button>';
       }).join('') + '</div>';
     }
     $('#toolbar').innerHTML = html + '</div></div>';
@@ -463,8 +467,7 @@
       '<p class="responsive-body-sm">' + esc(title) + star + '</p>' +
       (doc ? '<div class="rmx-meta">' + pg + date + '</div>' : '') +
       (showPath ? '<small class="rmx-path">' + esc(pathLabel(pk(it))) + '</small>' : '') +
-      '</div>' +
-      (doc ? '<div class="rmx-btnrow">' + docSideBtns(it) + '<div class="rmx-acts rmx-acts--row">' + actBtns(it) + '</div></div>' : '');
+      '</div>';
   }
   /** Icon-Button mit Geraete-ID (runde 29 aus actBtns herausgezogen, damit
    *  auch die umstrukturierten Zellen ihn bauen koennen). */
@@ -530,7 +533,8 @@
       : '<span class="c-type">' + thumb + '</span>';
     return '<tr data-row="' + esc(it.ID) + '" data-selected="' + (st.sel === 1) + '">' +
       '<td class="c-side"><span class="c-side1"><span class="c-check">' + checkboxHtml(it.ID, it.VissibleName, st, 'chk:' + it.ID) + '</span><span class="c-icon">' + docIcon(it) + '</span></span>' + pv + '</td>' +
-      '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>';
+      '<td class="c-main">' + nameCell(it, showPath) + '</td></tr>' +
+      (!isFolder(it) ? '<tr class="rmx-btntr"><td colspan="2"><div class="rmx-btnrow">' + docSideBtns(it) + '<div class="rmx-acts rmx-acts--row">' + actBtns(it) + '</div></div></td></tr>' : '');
   }
   function favoritesHtml(favs) {
     if (!favs.length) return '';
@@ -919,6 +923,7 @@
           updateFilterbar(); break;
         case 'filter-reset': resetFilter(); render(); break;
         case 'clear': state.selected.clear(); refreshSelectionUI(); break;
+        case 'thumb-toggle': state.thumbs = !state.thumbs; store('rmx.thumbs', state.thumbs ? '1' : '0'); render(); break;
         case 'sort-menu': state.sortOpen = !state.sortOpen; render(); break;
         case 'sort-reverse': state.sortReverse = !state.sortReverse; render(); break;
       }

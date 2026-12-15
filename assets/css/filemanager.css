@@ -107,9 +107,7 @@
 #actions { display: flex; align-items: center; gap: 6px; }
 /* Runde 73: spezifischer als .rmx-iconbtn (border:0) - sonst verliert
    die Pill ihre braune Outline; Hintergrund weiss. */
-.rmx-iconbtn.rmx-actbtn { width: auto; height: 26px; padding: 0 10px; gap: 6px; border-radius: 99px; background: #fff; border: 1px solid var(--rmx-brown, #6b4f3a); color: var(--rmx-brown, #6b4f3a); }
-
-.rmx-thumbtoggle { align-items: center; }
+.rmx-iconbtn.rmx-actbtn { width: auto; height: 2.5rem; padding: 0 12px; gap: 6px; border-radius: 99px; background: #fff; border: 1px solid var(--rmx-brown, #6b4f3a); color: var(--rmx-brown, #6b4f3a); }
 
 .rmx-sort { position: relative; display: flex; }
 
@@ -708,3 +706,19 @@
 .ark-input:not(#f-q):not(:disabled):not([readonly]):focus { box-shadow: inset 0 0 0 2px var(--rmx-brown-focus, #6b4f3a); }
 .ark-input:not(#f-q):disabled { background: var(--ark-interaction-tertiary-default, #ececec); box-shadow: inset 0 0 0 1px var(--ark-divider-muted, #9a9a9a); color: var(--ark-text-muted, #9a9a9a); }
 .ark-input:not(#f-q)[readonly] { background: var(--ark-interaction-tertiary-default, #ececec); box-shadow: inset 0 0 0 1px var(--ark-divider-muted, #9a9a9a); }
+
+
+/* ---------- Runde 77 ---------- */
+/* Button-Zeile als eigene Tabellenzeile unten im Eintrag, ueber der Trennlinie. */
+.rmx-btntr { cursor: default; }
+.rmx-btntr > td { padding: 0 8px 10px 16px; }
+.rmx-btntr .rmx-btnrow { margin-top: 2px; }
+/* Sortiermenue: Icon + Text (Text nur mit Hinweisen). */
+.rmx-sortitem { align-items: center; display: flex; gap: 8px; }
+/* Filter-Eingaben (ab/bis) auf Pill-Hoehe. */
+.rmx-filters .ark-input, .rmx-filters .ark-input[type="date"] { height: 26px; padding: 0 10px; }
+
+@media (max-width: 640px) {
+  .rmx-table tr.rmx-btntr { display: block; }
+  .rmx-btntr > td { padding: 0 8px 10px 12px; }
+}
