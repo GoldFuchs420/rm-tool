@@ -168,6 +168,8 @@
         vals.asCode = app.store('rmx.im.code') === '1';
         vals.datePrefix = app.store('rmx.im.date') === '1';
         vals.ascii = app.store('rmx.im.ascii') !== '0';
+        vals.len = app.store('rmx.im.len') || 'hint';
+        vals.lenmax = parseInt(app.store('rmx.im.lenmax'), 10) || 50;
         buildShell();
         dlg.showModal();
         renderMain();   /* also with an empty dialog: this creates the "Add files" button */
@@ -208,6 +210,9 @@
       const mn = $('#im-mergename'); if (mn) vals.mergeName = mn.value;
       const d = $('#im-date'); if (d) vals.datePrefix = d.checked;
       const a = $('#im-ascii'); if (a) vals.ascii = a.checked;
+      /* Runde 82: Namenslaengen-Option (A strippen / B Hinweis / C belassen) */
+      const lr = dlg.querySelector('input[name="im-len"]:checked'); if (lr) vals.len = lr.value;
+      const lm = $('#im-lenmax'); if (lm) vals.lenmax = parseInt(lm.value, 10) || 50;
     }
 
     function renderMain() {
@@ -532,11 +537,27 @@
         fillRange(e.target);
       }
     });
+    dlg.addEventListener('input', function (e) {
+      if (e.target.id === 'im-lenmax') {
+        const b = e.target.parentElement.querySelector('.rmx-lenbadge');
+        if (b) b.textContent = e.target.value;
+      }
+    });
     dlg.addEventListener('change', function (e) {
       if (e.target.id === 'im-date' || e.target.id === 'im-ascii') {
         readOptions();
         app.store('rmx.im.date', vals.datePrefix ? '1' : '0');
         app.store('rmx.im.ascii', vals.ascii ? '1' : '0');
+        return;
+      }
+      /* Runde 82: Namenslaengen-Option merken und Hinweise auffrischen */
+      if (e.target.name === 'im-len' || e.target.id === 'im-lenmax') {
+        readOptions();
+        app.store('rmx.im.len', vals.len || 'hint');
+        app.store('rmx.im.lenmax', String(vals.lenmax || 50));
+        const lms = $('#im-lenmax');
+        if (lms && e.target.name === 'im-len') lms.disabled = vals.len === 'keep';
+        if (ctrl && ctrl.refreshNotes) ctrl.refreshNotes();
         return;
       }
       if (e.target.id === 'im-code') {

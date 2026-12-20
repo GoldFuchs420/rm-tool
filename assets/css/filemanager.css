@@ -715,3 +715,12 @@
   .rmx-table tr.rmx-btntr { display: block; }
   .rmx-btntr > td { padding: 0 8px 6px; }
 }
+
+
+/* ---------- Runde 82: Namenslaengen-Option (Import/Export) ---------- */
+.rmx-lengroup { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.rmx-lengroup > small { font-weight: 600; }
+.rmx-lenrow { align-items: center; display: flex; gap: 10px; margin-top: 6px; }
+.rmx-lenrow .rmx-lenslider { accent-color: var(--rmx-brown, #6b4f3a); flex: 1 1 auto; min-width: 0; }
+.rmx-lenrow .rmx-lenbadge { flex: none; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
+.rmx-namehint, .onote { align-items: center; color: var(--rmx-brown, #6b4f3a); display: flex; gap: 6px; margin-top: 4px; }

@@ -970,11 +970,18 @@
   function baseOf(it, naming) {
     let s = it.VissibleName;
     if (!isFolder(it) && naming && naming.prefix) s = ymd(it.ModifiedClient) + ' ' + s; // modification date before the title
-    return naming && naming.ascii ? asciiName(s) : s;
+    if (naming && naming.ascii) s = asciiName(s);
+    /* Runde 82: Namenslaengen-Option - Limit inkl. Datum, ohne Endung. */
+    s = RMXShared.limitName(s, naming && naming.len, (naming && naming.lenmax) || 50);
+    return s;
   }
   function currentNaming() {
     const d = $('#ex-date');
-    return d ? { prefix: d.checked, ascii: $('#ex-ascii').checked } : { prefix: false, ascii: false };
+    const lr = document.querySelector('input[name="ex-len"]:checked');
+    const lm = $('#ex-lenmax');
+    const len = lr ? lr.value : 'hint';
+    const lenmax = lm ? (parseInt(lm.value, 10) || 50) : 50;
+    return d ? { prefix: d.checked, ascii: $('#ex-ascii').checked, len: len, lenmax: lenmax } : { prefix: false, ascii: false, len: len, lenmax: lenmax };
   }
   function nameResolver(fmt, naming) {
     const cache = new Map();
@@ -1053,7 +1060,7 @@
       '<p class="responsive-body-sm rmx-muted" style="margin:0">' + esc(t('exportIntro')) + '</p>' +
       '<div id="ex-options" style="display:flex;flex-direction:column;gap:14px">' +
       '<div class="ark-field"><label for="ex-name" class="responsive-body-md" style="font-weight:600">' + esc(t('archiveName')) + '</label>' +
-      '<div class="rmx-namefield"><input id="ex-name" class="ark-input" type="text" autocomplete="off" spellcheck="false" value=""></div></div>' +
+      '<div class="rmx-namefield"><input id="ex-name" class="ark-input" type="text" autocomplete="off" spellcheck="false" value=""></div><div class="rmx-namehint responsive-body-sm" id="ex-namehint" hidden></div></div>' +
       '<div class="rmx-summary responsive-body-sm" id="ex-summary" aria-live="polite"></div>' +
       '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('scope')) + '</legend>' +
       choice('radio', 'scope', 'selection', t('scopeSelection'), '', defaultScope === 'selection') +
@@ -1070,6 +1077,13 @@
       '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('nameTemplate')) + '</legend>' +
       '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="ex-date"' + (store('rmx.ex.date') === '1' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('datePrefix')) + '</span></span></label>' +
       '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="ex-ascii"' + (store('rmx.ex.ascii') === '1' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('asciiNames')) + '</span></span></label>' +
+      '<div class="rmx-lengroup" role="radiogroup" aria-label="' + esc(t('nameLen')) + '">' +
+      '<label class="rmx-choice"><input type="radio" name="ex-len" value="strip"' + (store('rmx.ex.len') === 'strip' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('nameLenStrip')) + '</span></span></label>' +
+      '<label class="rmx-choice"><input type="radio" name="ex-len" value="hint"' + (store('rmx.ex.len') !== 'strip' && store('rmx.ex.len') !== 'keep' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('nameLenHint')) + '</span></span></label>' +
+      '<label class="rmx-choice"><input type="radio" name="ex-len" value="keep"' + (store('rmx.ex.len') === 'keep' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('nameLenKeep')) + '</span></span></label>' +
+      '<div class="rmx-lenrow"><small class="rmx-muted responsive-body-sm" style="flex:none">' + esc(t('nameLenMax')) + '</small>' +
+      '<input type="range" class="rmx-lenslider" id="ex-lenmax" min="15" max="255" step="1" value="' + (parseInt(store('rmx.ex.lenmax'), 10) || 50) + '" aria-label="' + esc(t('nameLenMax')) + '" title="' + esc(t('nameLenMax')) + '"' + (store('rmx.ex.len') === 'keep' ? ' disabled' : '') + '>' +
+      '<span class="rmx-lenbadge">' + (parseInt(store('rmx.ex.lenmax'), 10) || 50) + '</span></div></div>' +
       '<small class="rmx-muted responsive-body-sm" id="ex-sample" style="word-break:break-all;margin-top:4px"></small></fieldset>' +
       '</div>' +
       '<div id="ex-run" class="rmx-run" hidden><div class="name responsive-body-md" id="ex-status"></div><div class="rmx-progress" id="ex-bar"><i></i></div><ul class="rmx-errlist" id="ex-errors" hidden></ul></div>' +
@@ -1125,12 +1139,25 @@
       const one = plan.docs.length === 1 ? plan.docs[0].path.split('/').pop().replace(/\.[^.]+$/, '') : '';
       $('#ex-name').value = one || (today() + ' remarkable-backup');
     }
+    /* Runde 82: Hinweis am Archivnamen (wird nur manuell vergeben) */
+    {
+      const nh = $('#ex-namehint');
+      if (nh) { const nv = ($('#ex-name').value || '').trim(); nh.hidden = nv.length <= 50; nh.innerHTML = nv.length > 50 ? icon('warn', 14) + ' <span>' + esc(t('nameTooLong', { n: 50 })) + '</span>' : ''; }
+      const lmEl = $('#ex-lenmax');
+      if (lmEl) lmEl.disabled = naming.len === 'keep';
+    }
     const kind = arch === 'single' ? fmt : 'archive';
     $('#ex-start').className = 'ark-button ark-button-large rmx-btn rmx-btn--' + kind;
     $('#ex-start').innerHTML = rmxBtnInner(kind, exportLabel(arch, fmt));
     $('#ex-name').disabled = arch === 'single';
     $('#ex-keep').disabled = arch === 'single';
     $('#ex-summary').textContent = t('dDocs', { n: plan.docs.length }) + (plan.dirs.length ? ' · ' + t('dFolders', { n: plan.dirs.length }) : '');
+    /* Runde 82: Hinweis, wie viele Eintraege das Limit ueberschreiten (Option B) */
+    if (naming.len === 'hint') {
+      const max = naming.lenmax || 50;
+      const nlong = plan.docs.filter(function (dd) { return dd.path.split('/').pop().replace(/\.[^.]+$/, '').length > max; }).length;
+      if (nlong) $('#ex-summary').textContent += ' · ' + t('nameTooLongCount', { n: nlong });
+    }
     $('#ex-start').disabled = !plan.docs.length && !plan.dirs.length;
   }
 
@@ -1227,9 +1254,23 @@
 
   function initExportDialog() {
     const dlg = $('#dlg-export');
-    dlg.addEventListener('input', function (e) { if (e.target.id === 'ex-name') ex.nameTouched = true; });
+    dlg.addEventListener('input', function (e) {
+      if (e.target.id === 'ex-name') {
+        ex.nameTouched = true;
+        const nh = $('#ex-namehint');
+        if (nh) { const v = ($('#ex-name').value || '').trim(); nh.hidden = v.length <= 50; nh.innerHTML = v.length > 50 ? icon('warn', 14) + ' <span>' + esc(t('nameTooLong', { n: 50 })) + '</span>' : ''; }
+      }
+      /* Runde 82: Slider fuer das Namenslimit - Zaehler mitziehen */
+      if (e.target.id === 'ex-lenmax') {
+        const b = e.target.parentElement.querySelector('.rmx-lenbadge');
+        if (b) b.textContent = e.target.value;
+      }
+    });
     dlg.addEventListener('change', function (e) {
       if (e.target.name === 'archive') ex.touchedArchive = true;
+      /* Runde 82: Namenslaengen-Option merken */
+      if (e.target.name === 'ex-len') store('rmx.ex.len', e.target.value);
+      if (e.target.id === 'ex-lenmax') store('rmx.ex.lenmax', e.target.value);
       if (!ex.running) refreshExport();
     });
     dlg.addEventListener('click', function (e) {
