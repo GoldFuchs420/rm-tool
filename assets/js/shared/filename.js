@@ -41,5 +41,14 @@
     const p = function (n) { return String(n).padStart(2, "0"); };
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   };
+  // Namenslaenge (Runde 82): Portale verlangen beim Upload oft max. 50
+  // Zeichen (inkl. Datum). 'strip' kuerzt auf max Zeichen, 'hint'/'keep'
+  // lassen den Namen unveraendert.
+  RMXShared.limitName = function (name, mode, max) {
+    const s = String(name || "");
+    if (mode !== "strip") return s;
+    const m = max || 50;
+    return s.length > m ? s.slice(0, m) : s;
+  };
 })(typeof window !== "undefined" ? window : this);
 

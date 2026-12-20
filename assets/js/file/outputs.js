@@ -32,14 +32,23 @@
     out.fieldValues = function (p) {
       const c = app.$('#' + p + '-create');
       const d = app.$('#' + p + '-date'), a = app.$('#' + p + '-ascii');
-      return { target: app.$('#' + p + '-target').value, create: !!(c && c.checked), datePrefix: !!(d && d.checked), ascii: !!(a && a.checked) };
+      const lr = document.querySelector('input[name="' + p + '-len"]:checked');
+      const lm = document.querySelector('#' + p + '-lenmax');
+      return { target: app.$('#' + p + '-target').value, create: !!(c && c.checked), datePrefix: !!(d && d.checked), ascii: !!(a && a.checked), len: lr ? lr.value : 'hint', lenmax: lm ? (parseInt(lm.value, 10) || 50) : 50 };
     };
 
     /** Naming options like in the export dialog (date prefix, plain characters only). */
     out.namingFieldsHtml = function (p, vals) {
       return '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('nameTemplate')) + '</legend>' +
         '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="' + p + '-date"' + (vals.datePrefix ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('datePrefix')) + '</span></span></label>' +
-        '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="' + p + '-ascii"' + (vals.ascii ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('asciiNames')) + '</span></span></label></fieldset>';
+        '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="' + p + '-ascii"' + (vals.ascii ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('asciiNames')) + '</span></span></label>' +
+        '<div class="rmx-lengroup" role="radiogroup" aria-label="' + esc(t('nameLen')) + '">' +
+        '<label class="rmx-choice"><input type="radio" name="' + p + '-len" value="strip"' + (vals.len === 'strip' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('nameLenStrip')) + '</span></span></label>' +
+        '<label class="rmx-choice"><input type="radio" name="' + p + '-len" value="hint"' + (vals.len !== 'strip' && vals.len !== 'keep' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('nameLenHint')) + '</span></span></label>' +
+        '<label class="rmx-choice"><input type="radio" name="' + p + '-len" value="keep"' + (vals.len === 'keep' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('nameLenKeep')) + '</span></span></label>' +
+        '<div class="rmx-lenrow"><small class="rmx-muted responsive-body-sm" style="flex:none">' + esc(t('nameLenMax')) + '</small>' +
+        '<input type="range" class="rmx-lenslider" id="' + p + '-lenmax" min="15" max="255" step="1" value="' + (vals.lenmax || 50) + '" aria-label="' + esc(t('nameLenMax')) + '" title="' + esc(t('nameLenMax')) + '"' + (vals.len === 'keep' ? ' disabled' : '') + '>' +
+        '<span class="rmx-lenbadge">' + (vals.lenmax || 50) + '</span></div></div></fieldset>';
     };
 
     function cleanBase(s) { return window.RMXShared.sanitizeFilename(s); }
@@ -187,6 +196,7 @@
           '<button type="button" class="rmx-iconbtn rmx-iconbtn--danger" data-o="rm" aria-label="' + esc(rmTitle) + '" title="' + esc(rmTitle) + '">' + icon('trash', 20) + '</button>' +
           '</div></div></div>' +
           (it.folderPath && it.folderPath.length ? '<div class="opath responsive-body-sm rmx-muted">' + icon('folderFull', 16) + '<span>' + esc(it.folderPath.join(' / ')) + '</span></div>' : '') +
+          '<div class="onote responsive-body-sm" hidden></div>' +
           /* Runde 39: Text-Optionen bleiben bis zum Upload sichtbar und wirksam */
           (it.topts && !it._uploaded
             ? '<div class="rmx-iopts"><input type="range" class="rmx-fontslider" data-rfont="' + i + '" min="10" max="28" step="1" value="' + (it.topts.fsize || 16) + '" aria-label="' + esc(t('fontSize')) + '">' +
@@ -236,6 +246,7 @@
         },
         get skipped() { return skipped; },
         abort: function () { if (abort) abort.abort(); },
+        refreshNotes: function () { updateNotes(); },
         nameOf: nameOf,
         addBatch: function (additions) {
           additions.forEach(function (o) {
@@ -246,6 +257,7 @@
               if (extOf(o.name) === 'pdf') paintThumb(li(i).querySelector('.othumb'), o.blob);
             }
           });
+          if (updateNotes) updateNotes();
         },
         async uploadOne(i) {
           const ctx = getCtx();
@@ -267,6 +279,8 @@
             // naming options like in the export dialog
             if (ctx.ascii) base = app.asciiName(base);
             if (ctx.datePrefix) base = app.ymd(new Date()) + ' ' + base;
+            /* Runde 82: Namenslaengen-Option - Limit inkl. Datum, ohne Endung. */
+            base = window.RMXShared.limitName(base, ctx.len, ctx.lenmax || 50);
             // 2) archive entries: identical documents are skipped, different ones are numbered
             if (item.fromArchive) {
               const found = await findIdentical(folder, cleanBase(base), ext, item.blob, signal);
@@ -403,6 +417,41 @@
         btn.setAttribute('aria-pressed', String(!!it.topts.asCode));
         reconvert(i);
       });
+      /* Runde 82: Hinweise zur Namenslaenge (Option B) und zu bereits
+         vorhandenen Dateien direkt an der Namenseingabe. */
+      const noteEl = function (i) { const r = li(i); return r ? r.querySelector('.onote') : null; };
+      const finalBase = function (i) {
+        const c0 = getCtx();
+        let b = baseOf(nameOf(i));
+        if (c0.ascii) b = app.asciiName(b);
+        if (c0.datePrefix) b = app.ymd(new Date()) + ' ' + b;
+        return b;
+      };
+      const updateNote = function (i) {
+        const el = noteEl(i);
+        if (!el) return;
+        const c0 = getCtx();
+        if (c0.len === 'strip' || c0.len === 'keep') { el.hidden = true; el.innerHTML = ''; return; }
+        const max = c0.lenmax || 50;
+        const b = finalBase(i);
+        let msg = '';
+        if (b.length > max) msg = t('nameTooLong', { n: max });
+        else {
+          const key = lc(R.archive.sanitizeSegment(b));
+          const clash = app.children(c0.target).some(function (x) { return !app.isFolder(x) && lc(R.archive.sanitizeSegment(x.VissibleName)) === key; }) ||
+            items.some(function (x, j) { return j !== i && lc(R.archive.sanitizeSegment(baseOf(nameOf(j)))) === key; });
+          if (clash) msg = t('nameExists');
+        }
+        el.hidden = !msg;
+        el.innerHTML = msg ? icon('warn', 16) + '<span>' + esc(msg) + '</span>' : '';
+      };
+      const updateNotes = function () { for (let i = 0; i < items.length; i++) updateNote(i); };
+      host.addEventListener('input', function (e) {
+        if (!e.target.closest || !e.target.closest('.oname')) return;
+        const row = e.target.closest('li[data-i]');
+        if (row) updateNote(parseInt(row.getAttribute('data-i'), 10));
+      });
+      updateNotes();
       return ctrl;
     };
   });
