@@ -142,7 +142,31 @@ check("ymd: ungültig -> leerer String", function () {
 
 check("Namespace enthält nur die drei Helfer", function () {
   const keys = Object.keys(S).sort();
-  assert(JSON.stringify(keys) === JSON.stringify(["asciiName", "sanitizeFilename", "ymd"]), "erhalten: " + keys.join(","));
+  assert(JSON.stringify(keys) === JSON.stringify(["asciiName", "limitName", "sanitizeFilename", "ymd"]), "erhalten: " + keys.join(","));
+});
+
+check("limitName: strip kürzt auf max Zeichen (inkl. Grenzfall genau)", function () {
+  assert(S.limitName("x".repeat(80), "strip", 50).length === 50, "Länge: " + S.limitName("x".repeat(80), "strip", 50).length);
+  assert(S.limitName("kurz", "strip", 50) === "kurz", "kurz bleibt");
+  assert(S.limitName("x".repeat(50), "strip", 50).length === 50, "genau 50 bleibt");
+});
+
+check("limitName: hint/keep lassen den Namen unverändert", function () {
+  const s = "x".repeat(80);
+  assert(S.limitName(s, "hint", 50) === s, "hint ändert nicht");
+  assert(S.limitName(s, "keep", 50) === s, "keep ändert nicht");
+  assert(S.limitName(s, undefined, 50) === s, "ohne Modus ändert nicht");
+});
+
+check("limitName: Limit einstellbar (15 und 255)", function () {
+  assert(S.limitName("x".repeat(80), "strip", 15).length === 15, "Limit 15");
+  assert(S.limitName("x".repeat(300), "strip", 255).length === 255, "Limit 255");
+});
+
+check("limitName: leere/fehlende Eingabe", function () {
+  assert(S.limitName("", "strip", 50) === "", "leer");
+  assert(S.limitName(null, "strip", 50) === "", "null");
+  assert(S.limitName("abc", "strip") === "abc", "unter Default 50 bleibt");
 });
 
 /* ---------- 2. i18n-Tabelle laden (Objekt-Literal isoliert auswerten) ---------- */
