@@ -498,3 +498,7 @@ body:not(.hints-on) #im-types { display: none !important; }
 
 /* Verbundene Server-Zeile: URL hervorgehoben. */
 .rmx-srv-row--active .rmx-srv-url { font-weight: 600; }
+
+
+/* Runde 83: Hinweis-Schalter kompakt (Beschriftung ausgeblendet). */
+.lit-hints--compact .lit-switch-label { display: none; }

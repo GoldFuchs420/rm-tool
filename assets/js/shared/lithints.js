@@ -22,7 +22,40 @@
     try { return window.localStorage.getItem(KEY) === '1'; } catch (e) { return false; }
   }
 
+  /* Runde 83: beim ersten Einschalten kurz erklaeren, was der Schalter tut,
+     inkl. Option, den Button-Text kuenftig auszublenden (kompakter Schalter). */
+  function compactOn() {
+    try { return window.localStorage.getItem(KEY + '.compact') === '1'; } catch (e) { return false; }
+  }
+  function applyCompact() {
+    const wrap = document.getElementById('lit-hints-wrap');
+    if (wrap) wrap.classList.add('lit-hints--compact');
+  }
+  function introIfNeeded() {
+    try { if (window.localStorage.getItem(KEY + '.intro') === '1') return; window.localStorage.setItem(KEY + '.intro', '1'); } catch (e) { return; }
+    const RMXt = window.RMX && RMX.t ? RMX.t : function (k) { return k; };
+    let dlg = document.getElementById('rmx-hintintro');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'rmx-hintintro';
+      dlg.className = 'lit-dialog';
+      dlg.innerHTML = '<h2 class="responsive-heading-sm" style="margin:0 0 6px">' + RMXt('hintIntroTitle') + '</h2>' +
+        '<p class="responsive-body-sm" style="margin:0 0 10px">' + RMXt('hintIntroText') + '</p>' +
+        '<label class="rmx-choice" style="display:flex;align-items:center;gap:8px;margin-bottom:10px;cursor:pointer"><input type="checkbox" class="ark-input-checkbox" id="rmx-hintintro-hide"><span class="txt"><span class="responsive-body-sm">' + RMXt('hintIntroHide') + '</span></span></label>' +
+        '<div style="display:flex;justify-content:flex-end"><button type="button" class="ark-button ark-button--primary ark-button-small" id="rmx-hintintro-ok">' + RMXt('close') + '</button></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector('#rmx-hintintro-ok').addEventListener('click', function () {
+        if (dlg.querySelector('#rmx-hintintro-hide').checked) {
+          try { window.localStorage.setItem(KEY + '.compact', '1'); } catch (e) { /* ignore */ }
+          applyCompact();
+        }
+        dlg.close();
+      });
+    }
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+  }
   function set(value) {
+    if (value) introIfNeeded();
     try { window.localStorage.setItem(KEY, value ? '1' : '0'); } catch (e) { /* ignorieren */ }
     document.body.classList.toggle('hints-on', !!value);
     const input = document.getElementById('lit-hints-toggle');
@@ -91,6 +124,7 @@
     if (langsel && langsel.parentNode === host) host.insertBefore(sw, langsel);
     else host.insertBefore(sw, host.firstChild);
     document.body.classList.toggle('hints-on', on());
+    if (compactOn()) applyCompact();
   }
 
   /** Beschriftung nach einem Sprachwechsel aktualisieren (runde 33):

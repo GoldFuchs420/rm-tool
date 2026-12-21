@@ -6,6 +6,10 @@
  * ------------------------------------------------------------------- */
 let currentTabInfo = null;   // { id, url, title, hostname }
 let serverComponent = null;  // von RMXServers.mount() (assets/js/shared/servers.js)
+/* Runde 83: bis zum ersten Verbindungs-Check gelten Bereiche + Senden als
+   aktiv; erst ein fehlgeschlagener Check blendet sie aus. */
+let connPending = true;
+let uiReady = false;
 
 // Artikel
 let articleData = null;      // { title, content } von Readability
@@ -81,9 +85,12 @@ function buildLangSelect() {
   if (!window.RMX || !RMX.langs) return;
   const sel = $("lang-select");
   sel.innerHTML = RMX.langs.map((l) => '<option value="' + l[0] + '"' + (l[0] === RMX.lang ? ' selected' : '') + '>' + l[0].toUpperCase() + '</option>').join("");
+  /* Runde 83: Sprachwahl im Pill-Stil wie im Dateimanager/Literatur. */
+  if (window.RMX && RMX.pillSelect) RMX.pillSelect(sel);
   sel.addEventListener("change", (e) => {
     RMX.setLang(e.target.value);
     applyI18n();
+    if (window.RMXLitHints && RMXLitHints.relabel) RMXLitHints.relabel();
     redrawStatuses();
     if (serverComponent) serverComponent.redraw();
     updateSendButton();
@@ -1032,14 +1039,15 @@ function updateSendButton() {
      sonst 1) plus gewaehlte Dokumente der Seite. */
   const files = (hasArticle ? 1 : 0) + (imgIncl && n > 0 ? (onePerPdf ? n : 1) : 0) + docs.length;
   const btn = $("sendBtn");
-  btn.disabled = files === 0 || !activeServer() || sending;
+  btn.disabled = files === 0 || (!activeServer() && !connPending) || sending;
   /* Kein Server erreichbar: nur das Serverpanel zeigen (Senden/Konfiguration
      der restlichen Bereiche ist dann ohne Zweck). */
-  const noneReady = !activeServer();
+  const noneReady = !activeServer() && !connPending;
   /* Klasse fuer den Zustand ohne JS; hidden-Attribute als robuste Absicherung
      in Chrome, unabhaengig von CSS-Kaskade und Resource-Cache. */
   document.body.classList.toggle("rmx-nosrv", noneReady);
-  $("grpPage").hidden = noneReady;
+  /* Runde 83: Seite als PDF nur zeigen, wenn wirklich etwas verwertbar ist. */
+  $("grpPage").hidden = noneReady || !articleReady;
   /* Bilder (runde 30): ganz ausblenden, wenn NICHTS auswaehlbar uebrig bleibt
      - ausser der Nutzer hat selbst per Slider alles weggefiltert (dann bleibt
      die Gruppe mit Statusmeldung sichtbar, damit der Slider erreichbar ist). */
@@ -1048,6 +1056,9 @@ function updateSendButton() {
   $("grpDocs").hidden = noneReady || pageDocLinks.length === 0;
   $("sendPanel").hidden = noneReady;
   if (noneReady) $("statusBox").hidden = true;
+  /* Runde 83: kein Bereich mit verwertbaren Inhalten -> Hinweis statt leerem Popup. */
+  const nc = $("noContent");
+  if (nc) nc.hidden = noneReady || !uiReady || !($("grpPage").hidden && $("grpLiterature").hidden && $("grpImages").hidden && $("grpDocs").hidden);
   if (!sending) {
     btn.textContent = files > 0 ? t("sendPdfCount", { n: files }) : t("sendBtnLabel", null, "Senden");
   }
@@ -1251,12 +1262,14 @@ $("openLiterature").addEventListener("click", () => {
   updateFontSliderFill();
 
   buildLangSelect();
-  serverComponent = RMXServers.mount($("serverPanel"), { onChange: updateSendButton });
+  serverComponent = RMXServers.mount($("serverPanel"), { onChange: function () { connPending = false; updateSendButton(); } });
   updateSendButton(); /* bis zum ersten Check gilt: kein Server → nur Serverpanel */
 
   /* Dokument-Links fuer den Dokumente-Expander uebernehmen (der Scan
      laeuft im Content-Script, siehe waitForDocLinks oben). */
   await Promise.all([prepareArticleSection(), scanCurrentTab(), waitForDocLinks()]);
+  connPending = false;
+  uiReady = true;
   updateSendButton();
 })();
 

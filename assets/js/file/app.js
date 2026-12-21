@@ -934,6 +934,8 @@
     if (e.target.id === 'lang-select') {
       R.setLang(e.target.value);
       if (R.applyI18n) R.applyI18n();
+      /* Runde 83: Hinweis-Schalter-Umchrift beim Sprachwechsel aktualisieren. */
+      if (window.RMXLitHints && RMXLitHints.relabel) RMXLitHints.relabel();
       try { rtf = new Intl.RelativeTimeFormat(R.lang, { numeric: 'auto' }); } catch (err) { /* old browser */ }
       const q = state.filter.q;
       renderFrame(); buildFilterbar(); $('#f-q').value = q; syncFilterFields(); filterFolderSig = ''; render();
