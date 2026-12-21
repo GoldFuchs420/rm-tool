@@ -431,7 +431,7 @@ body.hints-on .rmx-choice small { display: inline; }
 .pill-select .pill-select__input { height: 1px; opacity: 0; pointer-events: none; position: absolute; width: 1px; }
 /* Runde 77: Ordner- und Sprachauswahl auf die Hoehe der schmalen Pills. */
 .rmx-filters .pill-select__btn, .rmx-lang .pill-select__btn { height: 26px; padding: 0 10px; }
-.pill-select__btn { align-items: center; background: #fff; border: 0; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a); color: var(--ark-text-default, #222); cursor: pointer; display: inline-flex; font: inherit; font-size: .875rem; gap: 6px; height: 2.25rem; justify-content: flex-start; max-width: 100%; min-width: 0; padding: 0 12px; }
+.pill-select__btn { align-items: center; background: #fff; border: 0; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--rmx-brown, #6b4f3a); color: var(--ark-text-default, #222); cursor: pointer; display: inline-flex; font: inherit; font-size: .875rem; gap: 6px; height: 2.25rem; white-space: pre; justify-content: flex-start; max-width: 100%; min-width: 0; padding: 0 12px; }
 .pill-select__btn svg { flex: none; height: 14px; transition: transform .15s; width: 14px; }
 .pill-select--open .pill-select__btn svg { transform: rotate(180deg); }
 .pill-select__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -439,7 +439,7 @@ body.hints-on .rmx-choice small { display: inline; }
 .pill-select--disabled .pill-select__btn { background: var(--ark-interaction-tertiary-default, #ececec); box-shadow: inset 0 0 0 1px var(--ark-divider-muted, #9a9a9a); color: var(--ark-text-muted, #9a9a9a); cursor: not-allowed; }
 .pill-select__panel { background: var(--rmx-page, #fff); border-radius: 10px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1), 0 12px 24px rgb(0 0 0 / .08); display: none; flex-direction: column; left: 0; margin-top: 4px; max-height: 280px; max-width: 100%; min-width: 100%; overflow: auto; padding: 4px; position: absolute; top: 100%; z-index: 40; }
 .pill-select--open .pill-select__panel { display: flex; }
-.pill-select__opt { align-items: center; background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; display: flex; font: inherit; font-size: .8125rem; gap: 8px; padding: 3px 8px; text-align: left; }
+.pill-select__opt { align-items: center; background: none; border: 0; border-radius: 8px; color: inherit; cursor: pointer; display: flex; font: inherit; font-size: .8125rem; gap: 8px; padding: 3px 8px; text-align: left; white-space: pre; }
 .pill-select__opt:hover { background: var(--rmx-hover, rgb(0 0 0 / .05)); }
 .pill-select__opt[aria-selected="true"] { background: #f2eae2; color: var(--rmx-brown, #6b4f3a); font-weight: 600; }
 .pill-select__opt--off { color: var(--ark-text-muted, #9a9a9a); cursor: not-allowed; opacity: .5; }

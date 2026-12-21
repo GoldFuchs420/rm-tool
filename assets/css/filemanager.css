@@ -733,4 +733,4 @@
 
 /* Runde 83: keine automatischen Zeilenumbrueche in Buttons und Pills,
    nur manuelle (via Zeilenumbruch im Text). */
-.pill-select__btn, .pill-select__opt, .rmx-btn, .rmx-typebtn, .rmx-choice .txt { white-space: pre; }
+.rmx-btn, .rmx-typebtn, .rmx-choice .txt { white-space: pre; }

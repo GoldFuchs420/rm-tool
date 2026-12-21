@@ -172,7 +172,7 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 
 
 /* Runde 83: keine automatischen Umbrueche in Buttons/Pills des Popups. */
-.pill-select__btn, .pill-select__opt, .ark-button { white-space: pre; }
+.ark-button { white-space: pre; }
 
 /* Runde 83: Hinweis, wenn die Quelle nichts Verwertbares enthaelt. */
 .rmx-nocontent { margin: 10px 0 0; color: var(--ark-text-muted); }
