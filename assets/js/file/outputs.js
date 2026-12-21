@@ -27,14 +27,14 @@
         '<div class="ark-select"><select id="' + p + '-target">' + folders.map(function (f) {
           return '<option value="' + esc(f.id) + '"' + (f.id === target ? ' selected' : '') + '>' + esc(f.label) + '</option>';
         }).join('') + '</select></div></div>' +
-        (withCreate ? '<label class="rmx-choice" id="' + p + '-createrow" hidden><input type="checkbox" class="ark-input-checkbox" id="' + p + '-create"><span class="txt"><span class="responsive-body-md">' + esc(t('createFolders')) + '</span><small>' + esc(t('createFoldersHint')) + '</small></span></label>' : '');
+        (p === 'im' ? '<label class="rmx-choice" id="' + p + '-flatrow" hidden><input type="checkbox" class="ark-input-checkbox" id="' + p + '-flat"><span class="txt"><span class="responsive-body-md">' + esc(t('flatArchive')) + '</span><small>' + esc(t('flatArchiveHint')) + '</small></span></label>' : '');
     };
     out.fieldValues = function (p) {
-      const c = app.$('#' + p + '-create');
+      const c = app.$('#' + p + '-flat');
       const d = app.$('#' + p + '-date'), a = app.$('#' + p + '-ascii');
       const lr = document.querySelector('input[name="' + p + '-len"]:checked');
       const lm = document.querySelector('#' + p + '-lenmax');
-      return { target: app.$('#' + p + '-target').value, create: !!(c && c.checked), datePrefix: !!(d && d.checked), ascii: !!(a && a.checked), len: lr ? lr.value : 'hint', lenmax: lm ? (parseInt(lm.value, 10) || 50) : 50 };
+      return { target: app.$('#' + p + '-target').value, flat: !!(c && c.checked), datePrefix: !!(d && d.checked), ascii: !!(a && a.checked), len: lr ? lr.value : 'hint', lenmax: lm ? (parseInt(lm.value, 10) || 50) : 50 };
     };
 
     /** Naming options like in the export dialog (date prefix, plain characters only). */
@@ -124,7 +124,8 @@
         }
         cur = f.ID;
       }
-      const res = { id: cur, notes: notes };
+      /* Runde 83: fehlende Ordner werden gemeldet und blockieren den Import. */
+      const res = { id: cur, notes: notes, missing: notes.length > 0 };
       memo.cache.set(key, res);
       return res;
     }
@@ -269,9 +270,14 @@
             setState(i, 'working', t('uploading'));
             // 1) target folder (archives keep their folder structure)
             let folder = ctx.target, notes = [];
-            if (item.folderPath && item.folderPath.length) {
-              const r = await resolveFolder(ctx.target, item.folderPath, ctx.create, signal, memo);
+            if (!ctx.flat && item.folderPath && item.folderPath.length) {
+              const r = await resolveFolder(ctx.target, item.folderPath, false, signal, memo);
               folder = r.id; notes = r.notes;
+              /* Runde 83: fehlende Ordner blockieren - kein Ausweichen in den Zielordner. */
+              if (r.missing) {
+                setState(i, 'error', t('foldersMissingTitle') + ': ' + item.folderPath.join('/'), 'warn');
+                return false;
+              }
             }
             await app.reloadFolder(folder);
             const ext = extOf(item.name);
@@ -311,6 +317,28 @@
           }
         },
         async uploadAll() {
+          /* Runde 83: Vorpruefung - fehlende Ordner blockieren den Import,
+             bis sie auf dem Geraet angelegt und die Liste neu geladen wurde. */
+          const ctx0 = getCtx();
+          if (!ctx0.flat) {
+            const memoPf = { cache: new Map() };
+            const missing = new Set();
+            for (let i = 0; i < items.length; i++) {
+              const it = items[i];
+              if (it._uploaded || !it.folderPath || !it.folderPath.length) continue;
+              const r = await resolveFolder(ctx0.target, it.folderPath, false, undefined, memoPf);
+              if (r.missing) missing.add(it.folderPath.join('/'));
+            }
+            if (missing.size) {
+              for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                if (!it._uploaded && it.folderPath && it.folderPath.length && missing.has(it.folderPath.join('/')))
+                  setState(i, 'error', t('foldersMissingTitle') + ': ' + it.folderPath.join('/'), 'warn');
+              }
+              if (ctrl.onBlocked) ctrl.onBlocked(Array.from(missing));
+              return 0;
+            }
+          }
           let ok = 0;
           for (let i = 0; i < items.length; i++) {
             if (abort && abort.signal.aborted) break;

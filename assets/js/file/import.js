@@ -211,6 +211,7 @@
       const d = $('#im-date'); if (d) vals.datePrefix = d.checked;
       const a = $('#im-ascii'); if (a) vals.ascii = a.checked;
       /* Runde 82: Namenslaengen-Option (A strippen / B Hinweis / C belassen) */
+      const fl = $('#im-flat'); if (fl) vals.flat = fl.checked;
       const lr = dlg.querySelector('input[name="im-len"]:checked'); if (lr) vals.len = lr.value;
       const lm = $('#im-lenmax'); if (lm) vals.lenmax = parseInt(lm.value, 10) || 50;
     }
@@ -273,8 +274,11 @@
       paintLeads();
       /* Flatten option (missing folders are created or not) only makes sense with
          several files that bring folder structures with them */
-      const cr = $('#im-createrow');
-      if (cr) cr.hidden = !(items.length > 1 && items.some(function (i) { return i.fromArchive && i.folderPath && i.folderPath.length; }));
+      /* Runde 83: Flat-Option statt "fehlende Ordner anlegen". */
+      const fr = $('#im-flatrow');
+      if (fr) fr.hidden = !(items.some(function (i) { return i.fromArchive && i.folderPath && i.folderPath.length; }));
+      const fl = $('#im-flat');
+      if (fl) fl.checked = app.store('rmx.im.flat') === '1';
       syncFontSlider();
       renderFoot();
     }
@@ -468,10 +472,29 @@
       sum.textContent = fails.length > before ? fails[fails.length - 1] : '';
       if (btn) btn.disabled = false;
     }
+    /* Runde 83: fehlende Ordner - Zusammenfassung mit Hinweis + Reload-Knopf. */
+    function showBlocked(missing) {
+      const sum = $('#im-summary');
+      if (!sum) return;
+      sum.hidden = false;
+      sum.innerHTML = '<strong>' + esc(t('foldersMissingTitle')) + '</strong><br>' +
+        esc(t('foldersMissingFiles', { n: missing.length })) + '<br>' +
+        missing.map(function (m) { return '\u2022 ' + esc(m); }).join('<br>') + '<br>' +
+        esc(t('foldersMissingFix')) + ' ' +
+        '<button type="button" class="ark-button ark-button--secondary ark-button-small" data-im="reloadfolders">' + esc(t('reloadList')) + '</button>';
+    }
+    async function reloadAfterBlocked() {
+      const tv = $('#im-target');
+      await app.reloadFolder(tv ? tv.value : state.folder);
+      if (ctrl && ctrl.refreshNotes) ctrl.refreshNotes();
+      const sum = $('#im-summary');
+      if (sum) { sum.hidden = true; sum.textContent = ''; }
+    }
     async function uploadAll() {
       const sum = $('#im-summary');
       const btn = dlg.querySelector('[data-im="uploadall"]');
       if (btn) btn.disabled = true;
+      if (ctrl) ctrl.onBlocked = showBlocked;
       const ok = await ctrl.uploadAll();
       sum.hidden = false;
       sum.textContent = t('importDone', { ok: ok, n: ctrl.count }) + (ctrl.skipped ? ' ' + t('skippedCount', { n: ctrl.skipped }) : '');
@@ -515,6 +538,7 @@
         case 'stop': if (ctrl) ctrl.abort(); if (abort) abort.abort(); dlg.close(); break;
         case 'add': $('#import-input').click(); break;
         case 'uploadall': uploadAll(); break;
+        case 'reloadfolders': reloadAfterBlocked(); break;
       }
     });
     dlg.addEventListener('keydown', function (e) {
@@ -558,6 +582,12 @@
         const lms = $('#im-lenmax');
         if (lms && e.target.name === 'im-len') lms.disabled = vals.len === 'keep';
         if (ctrl && ctrl.refreshNotes) ctrl.refreshNotes();
+        return;
+      }
+      /* Runde 83: Flat-Option fuer die Sitzung merken. */
+      if (e.target.id === 'im-flat') {
+        readOptions();
+        app.store('rmx.im.flat', vals.flat ? '1' : '0');
         return;
       }
       if (e.target.id === 'im-code') {
