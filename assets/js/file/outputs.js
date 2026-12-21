@@ -84,23 +84,7 @@
     const fmtSize = function (b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
     const lc = function (x) { return String(x).toLowerCase(); };
 
-    /** Experimental: the device interface has no "new folder"; an .rmdoc with a folder metadata is tried. */
-    async function createFolder(parentId, name, signal) {
-      await R.load.jszip();
-      const id = R.uuid();
-      const zip = new window.JSZip();
-      zip.file(id + '.metadata', JSON.stringify({ visibleName: name, type: 'CollectionType', parent: parentId === 'root' ? '' : parentId, version: 0, lastModified: String(Date.now()), pinned: false, synced: false, deleted: false, modified: false, metadatamodified: false }));
-      zip.file(id + '.content', '{}');
-      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-      await R.api.upload(new File([blob], name + '.rmdoc'), parentId, signal);
-      await app.reloadFolder(parentId);
-      const kids = app.children(parentId);
-      const folder = kids.find(function (x) { return app.isFolder(x) && lc(x.VissibleName) === lc(name); });
-      if (folder) return { id: folder.ID };
-      return { junk: kids.some(function (x) { return !app.isFolder(x) && lc(x.VissibleName) === lc(name); }) };
-    }
-
-    /** Walks `parts` below `root`; missing folders are created only if asked for (and possible). */
+    /** Walks `parts` below `root`; missing folders are reported and block the import (Runde 83). */
     async function resolveFolder(root, parts, create, signal, memo) {
       const key = root + '/' + parts.join('/');
       if (memo.cache.has(key)) return memo.cache.get(key);
@@ -108,11 +92,6 @@
       const notes = [];
       for (let i = 0; i < parts.length; i++) {
         let f = app.children(cur).find(function (x) { return app.isFolder(x) && lc(x.VissibleName) === lc(parts[i]); });
-        if (!f && create && !memo.noCreate) {
-          const made = await createFolder(cur, parts[i], signal);
-          if (made.id) f = app.state.items.get(made.id);
-          else { memo.noCreate = true; notes.push(made.junk ? t('createJunk', { name: parts[i] }) : t('createFailed')); }
-        }
         if (!f) {
           /* Runde 63: Fehlt ein Ordner der Zip-Struktur auf dem Gerät (oder
              ließ er sich nicht anlegen), landen die Dateien direkt im im
