@@ -27,14 +27,14 @@
         '<div class="ark-select"><select id="' + p + '-target">' + folders.map(function (f) {
           return '<option value="' + esc(f.id) + '"' + (f.id === target ? ' selected' : '') + '>' + esc(f.label) + '</option>';
         }).join('') + '</select></div></div>' +
-        (withCreate ? '<label class="rmx-choice" id="' + p + '-createrow" hidden><input type="checkbox" class="ark-input-checkbox" id="' + p + '-create"><span class="txt"><span class="responsive-body-md">' + esc(t('createFolders')) + '</span><small>' + esc(t('createFoldersHint')) + '</small></span></label>' : '');
+        (p === 'im' ? '<label class="rmx-choice" id="' + p + '-flatrow" hidden><input type="checkbox" class="ark-input-checkbox" id="' + p + '-flat"><span class="txt"><span class="responsive-body-md">' + esc(t('flatArchive')) + '</span><small>' + esc(t('flatArchiveHint')) + '</small></span></label>' : '');
     };
     out.fieldValues = function (p) {
-      const c = app.$('#' + p + '-create');
+      const c = app.$('#' + p + '-flat');
       const d = app.$('#' + p + '-date'), a = app.$('#' + p + '-ascii');
       const lr = document.querySelector('input[name="' + p + '-len"]:checked');
       const lm = document.querySelector('#' + p + '-lenmax');
-      return { target: app.$('#' + p + '-target').value, create: !!(c && c.checked), datePrefix: !!(d && d.checked), ascii: !!(a && a.checked), len: lr ? lr.value : 'hint', lenmax: lm ? (parseInt(lm.value, 10) || 50) : 50 };
+      return { target: app.$('#' + p + '-target').value, flat: !!(c && c.checked), datePrefix: !!(d && d.checked), ascii: !!(a && a.checked), len: lr ? lr.value : 'hint', lenmax: lm ? (parseInt(lm.value, 10) || 50) : 50 };
     };
 
     /** Naming options like in the export dialog (date prefix, plain characters only). */
@@ -84,23 +84,7 @@
     const fmtSize = function (b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
     const lc = function (x) { return String(x).toLowerCase(); };
 
-    /** Experimental: the device interface has no "new folder"; an .rmdoc with a folder metadata is tried. */
-    async function createFolder(parentId, name, signal) {
-      await R.load.jszip();
-      const id = R.uuid();
-      const zip = new window.JSZip();
-      zip.file(id + '.metadata', JSON.stringify({ visibleName: name, type: 'CollectionType', parent: parentId === 'root' ? '' : parentId, version: 0, lastModified: String(Date.now()), pinned: false, synced: false, deleted: false, modified: false, metadatamodified: false }));
-      zip.file(id + '.content', '{}');
-      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-      await R.api.upload(new File([blob], name + '.rmdoc'), parentId, signal);
-      await app.reloadFolder(parentId);
-      const kids = app.children(parentId);
-      const folder = kids.find(function (x) { return app.isFolder(x) && lc(x.VissibleName) === lc(name); });
-      if (folder) return { id: folder.ID };
-      return { junk: kids.some(function (x) { return !app.isFolder(x) && lc(x.VissibleName) === lc(name); }) };
-    }
-
-    /** Walks `parts` below `root`; missing folders are created only if asked for (and possible). */
+    /** Walks `parts` below `root`; missing folders are reported and block the import (Runde 83). */
     async function resolveFolder(root, parts, create, signal, memo) {
       const key = root + '/' + parts.join('/');
       if (memo.cache.has(key)) return memo.cache.get(key);
@@ -108,11 +92,6 @@
       const notes = [];
       for (let i = 0; i < parts.length; i++) {
         let f = app.children(cur).find(function (x) { return app.isFolder(x) && lc(x.VissibleName) === lc(parts[i]); });
-        if (!f && create && !memo.noCreate) {
-          const made = await createFolder(cur, parts[i], signal);
-          if (made.id) f = app.state.items.get(made.id);
-          else { memo.noCreate = true; notes.push(made.junk ? t('createJunk', { name: parts[i] }) : t('createFailed')); }
-        }
         if (!f) {
           /* Runde 63: Fehlt ein Ordner der Zip-Struktur auf dem Gerät (oder
              ließ er sich nicht anlegen), landen die Dateien direkt im im
@@ -124,7 +103,8 @@
         }
         cur = f.ID;
       }
-      const res = { id: cur, notes: notes };
+      /* Runde 83: fehlende Ordner werden gemeldet und blockieren den Import. */
+      const res = { id: cur, notes: notes, missing: notes.length > 0 };
       memo.cache.set(key, res);
       return res;
     }
@@ -269,9 +249,14 @@
             setState(i, 'working', t('uploading'));
             // 1) target folder (archives keep their folder structure)
             let folder = ctx.target, notes = [];
-            if (item.folderPath && item.folderPath.length) {
-              const r = await resolveFolder(ctx.target, item.folderPath, ctx.create, signal, memo);
+            if (!ctx.flat && item.folderPath && item.folderPath.length) {
+              const r = await resolveFolder(ctx.target, item.folderPath, false, signal, memo);
               folder = r.id; notes = r.notes;
+              /* Runde 83: fehlende Ordner blockieren - kein Ausweichen in den Zielordner. */
+              if (r.missing) {
+                setState(i, 'error', t('foldersMissingTitle') + ': ' + item.folderPath.join('/'), 'warn');
+                return false;
+              }
             }
             await app.reloadFolder(folder);
             const ext = extOf(item.name);
@@ -311,6 +296,28 @@
           }
         },
         async uploadAll() {
+          /* Runde 83: Vorpruefung - fehlende Ordner blockieren den Import,
+             bis sie auf dem Geraet angelegt und die Liste neu geladen wurde. */
+          const ctx0 = getCtx();
+          if (!ctx0.flat) {
+            const memoPf = { cache: new Map() };
+            const missing = new Set();
+            for (let i = 0; i < items.length; i++) {
+              const it = items[i];
+              if (it._uploaded || !it.folderPath || !it.folderPath.length) continue;
+              const r = await resolveFolder(ctx0.target, it.folderPath, false, undefined, memoPf);
+              if (r.missing) missing.add(it.folderPath.join('/'));
+            }
+            if (missing.size) {
+              for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                if (!it._uploaded && it.folderPath && it.folderPath.length && missing.has(it.folderPath.join('/')))
+                  setState(i, 'error', t('foldersMissingTitle') + ': ' + it.folderPath.join('/'), 'warn');
+              }
+              if (ctrl.onBlocked) ctrl.onBlocked(Array.from(missing));
+              return 0;
+            }
+          }
           let ok = 0;
           for (let i = 0; i < items.length; i++) {
             if (abort && abort.signal.aborted) break;

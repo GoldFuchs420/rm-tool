@@ -486,9 +486,10 @@ body:not(.hints-on) .lit-btn-lbl { display: none; }
 
 /* Metadaten-Laden im Quellen-Editor (runde 31): ganz oben, abgesetzt. */
 .lit-metafetch {
-  border: 1px solid rgba(0, 0, 0, .12); border-radius: 8px;
-  padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
-  margin-bottom: 6px;
+  /* Runde 83: keine Box mehr - nur Trennlinie darueber, 5px Polster. */
+  border: 0; border-top: 1px solid rgba(0, 0, 0, .12); border-radius: 0;
+  padding: 5px 0 0; display: flex; flex-direction: column; gap: 6px;
+  margin-bottom: 5px;
 }
 
 /* Papier-Ansichten der Vorschau (runde 31): weisser Grund als Kontrast,

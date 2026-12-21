@@ -169,3 +169,10 @@ body.rmx-nosrv .rmx-popup-section:not(#serverPanel) { display: none; }
 #fontSlider::-moz-range-track { background: linear-gradient(to right, var(--ark-interaction-primary-default) var(--fill, 50%), var(--ark-divider-muted) var(--fill, 50%)); border-radius: 1.5px; height: 3px; }
 #fontSlider::-moz-range-thumb { background: var(--ark-interaction-primary-default); border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); cursor: pointer; height: 16px; width: 16px; }
 #fontSlider:disabled { cursor: default; opacity: .4; }
+
+
+/* Runde 83: keine automatischen Umbrueche in Buttons/Pills des Popups. */
+.ark-button { white-space: pre; }
+
+/* Runde 83: Hinweis, wenn die Quelle nichts Verwertbares enthaelt. */
+.rmx-nocontent { margin: 10px 0 0; color: var(--ark-text-muted); }

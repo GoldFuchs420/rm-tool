@@ -934,6 +934,8 @@
     if (e.target.id === 'lang-select') {
       R.setLang(e.target.value);
       if (R.applyI18n) R.applyI18n();
+      /* Runde 83: Hinweis-Schalter-Umchrift beim Sprachwechsel aktualisieren. */
+      if (window.RMXLitHints && RMXLitHints.relabel) RMXLitHints.relabel();
       try { rtf = new Intl.RelativeTimeFormat(R.lang, { numeric: 'auto' }); } catch (err) { /* old browser */ }
       const q = state.filter.q;
       renderFrame(); buildFilterbar(); $('#f-q').value = q; syncFilterFields(); filterFolderSig = ''; render();
@@ -1075,6 +1077,8 @@
       choice('radio', 'archive', 'single', t('archSingle'), t('archSingleHint'), false) + '</div></fieldset>' +
       '<div class="rmx-keeprow"><button type="button" id="ex-keep" aria-pressed="true">' + icon('folderFull', 16) + '<span class="rmx-btnlabel">' + esc(t('keepStructure')) + '</span></button></div>' +
       '<fieldset class="rmx-fieldset"><legend class="responsive-body-md">' + esc(t('nameTemplate')) + '</legend>' +
+      /* Runde 83: Namensvorschau direkt unter dem Titel, als Block wie die Zusammenfassung. */
+      '<div class="rmx-summary responsive-body-sm" id="ex-sample" style="word-break:break-all"></div>' +
       '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="ex-date"' + (store('rmx.ex.date') === '1' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('datePrefix')) + '</span></span></label>' +
       '<label class="rmx-choice"><input type="checkbox" class="ark-input-checkbox" id="ex-ascii"' + (store('rmx.ex.ascii') === '1' ? ' checked' : '') + '><span class="txt"><span class="responsive-body-md">' + esc(t('asciiNames')) + '</span></span></label>' +
       '<div class="rmx-lengroup" role="radiogroup" aria-label="' + esc(t('nameLen')) + '">' +
@@ -1084,7 +1088,7 @@
       '<div class="rmx-lenrow"><small class="rmx-muted responsive-body-sm" style="flex:none">' + esc(t('nameLenMax')) + '</small>' +
       '<input type="range" class="rmx-lenslider" id="ex-lenmax" min="15" max="255" step="1" value="' + (parseInt(store('rmx.ex.lenmax'), 10) || 50) + '" aria-label="' + esc(t('nameLenMax')) + '" title="' + esc(t('nameLenMax')) + '"' + (store('rmx.ex.len') === 'keep' ? ' disabled' : '') + '>' +
       '<span class="rmx-lenbadge">' + (parseInt(store('rmx.ex.lenmax'), 10) || 50) + '</span></div></div>' +
-      '<small class="rmx-muted responsive-body-sm" id="ex-sample" style="word-break:break-all;margin-top:4px"></small></fieldset>' +
+      '</fieldset>' +
       '</div>' +
       '<div id="ex-run" class="rmx-run" hidden><div class="name responsive-body-md" id="ex-status"></div><div class="rmx-progress" id="ex-bar"><i></i></div><ul class="rmx-errlist" id="ex-errors" hidden></ul></div>' +
       '</div>' +

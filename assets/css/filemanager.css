@@ -724,3 +724,13 @@
 .rmx-lenrow .rmx-lenslider { accent-color: var(--rmx-brown, #6b4f3a); flex: 1 1 auto; min-width: 0; }
 .rmx-lenrow .rmx-lenbadge { flex: none; font-variant-numeric: tabular-nums; min-width: 3ch; text-align: right; }
 .rmx-namehint, .onote { align-items: center; color: var(--rmx-brown, #6b4f3a); display: flex; gap: 6px; margin-top: 4px; }
+
+
+/* Runde 83: Kopfzeilen - Burger/Slogan links, Hinweis/Sprache rechts,
+   5px Abstand zum Aussenrand (oben/unten unveraendert). */
+.rmx-hdr-left { margin-left: 5px; }
+.rmx-hdr-tools { display: flex; align-items: center; gap: 6px; margin-right: 5px; }
+
+/* Runde 83: keine automatischen Zeilenumbrueche in Buttons und Pills,
+   nur manuelle (via Zeilenumbruch im Text). */
+.rmx-btn, .rmx-typebtn, .rmx-choice .txt { white-space: pre; }
